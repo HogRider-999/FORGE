@@ -1,0 +1,26 @@
+# FORGE — Agent instructions
+
+## Mission
+Build FORGE, an independent, local-first, tool-based fitness management app. Read `docs/PRD.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/DESIGN_SYSTEM.md`, and `docs/TESTING.md` before editing code. `docs/ROADMAP.md` governs execution order; the PRD describes the complete target scope, not the first release.
+
+The user's previous project, https://github.com/HogRider-999/LIFT, is a read-only product reference. You may inspect it to understand workflows and identify pitfalls; do not fork, copy, port, reuse its implementation or assets, or treat FORGE as a continuation. Do not modify the old repository. If unavailable, proceed using these documents and record that limitation.
+
+## Autonomous execution
+- Work independently within each milestone. Start with environment/repository inspection. If the directory is empty, initialize a fresh Flutter project; preserve these specification files. If it is not empty, inspect and preserve unrelated existing files; do not overwrite or reset user changes.
+- Deliver the usable training MVP before adding nutrition, physique, recovery, advanced analytics, integrations or synchronization. Produce an installable Android build and runnable Windows build as soon as the training gate is met, where environment permits. Do not postpone basic persistence, minimal export/restore or data integrity to infrastructure milestones.
+- Run the relevant checks after each feature and milestone. Fix defects and regressions before marking work complete. Record actual commands, results, remaining limitations and artifacts in `docs/PROGRESS.md`. Update `CHANGELOG.md` and decision records. Commit coherent changes and tag verified milestones if Git is available. Do not push, publish, spend money, upload personal data or configure external services without explicit authorization.
+- Automatically continue through milestones as capacity permits. If the agent session or environment prevents further execution, leave a usable checkpoint and exact restart instructions; never claim work will continue in the background. If one platform is blocked, do not stall the available platform; clearly label the blocked platform as unverified and keep shared code portable. Ask only for genuinely required permissions, credentials, or irreversible decisions.
+- Resolve minor ambiguities using the simplest safe implementation consistent with the PRD. Record significant decisions in `docs/DECISIONS.md`. Scope changes that contradict confirmed requirements require user approval. Avoid repeated requests for already provided choices.
+
+## Engineering rules
+- Flutter/Dart, feature-first organization with clear presentation/application/domain/data responsibilities. Favor simple, testable code over ceremonial layers. Use typed models and explicit nullability. Avoid unnecessary `dynamic`, God classes, duplication, huge widgets/services, global mutable state, and speculative abstractions.
+- Riverpod and Drift/SQLite are preferred candidates, not an excuse to force incompatible dependencies. Verify current stable Flutter/Dart, package compatibility, platform support, license and maintenance before selecting/pinning packages. Commit lockfile for the app. Record substitutions and reasoning.
+- Prefer standard platform and framework APIs. Use meaningful comments only for non-obvious constraints. Do not hardcode secrets, personal data, machine paths or fake statistics. Never weaken tests to hide failures. Test fixtures must not enter release data. Provide proper empty, loading and error states.
+- All implemented controls must work; hide unreleased features and routes. No placeholder tabs, simulated synchronization or decorative fake metrics. Never silently fabricate missing nutrition or biometric values. No AI coach, recommendation engine, gamification, telemetry, or automatic adjustment of user goals.
+- Preserve history, support tested forward migrations, use transactional writes, and verify import/restore. Design stable IDs now; implement sync engine late. Basic platform storage protections, permission minimization and privacy are mandatory from the first build; advanced encryption and biometrics may be staged, but never describe unencrypted data as encrypted.
+- Support Android + Windows first, responsive Web/PWA for iPhone Safari later. No native iOS app. Do not claim a platform works without a real build/test or label it as unverified. Browser features must degrade honestly.
+- Maintain responsive layouts, keyboard/touch support, accessible contrast and text scaling, English and Traditional Chinese localization, dark/light/system themes, default lime accent. Never hardcode UI strings or theme colors into feature widgets when reusable tokens are appropriate.
+- Do not perform destructive migrations or overwrite user records without explicit UI confirmation and a verified safety backup. No custom cryptography. No secret keys in code, no sensitive diagnostic logging.
+
+## Definition of done
+A milestone is complete only when its acceptance criteria in `docs/ROADMAP.md` and applicable tests in `docs/TESTING.md` pass on verified targets. Report blocked targets separately. A green analyzer alone is insufficient. At handoff state what was actually built, how to run it, where artifacts are, what was tested, and what remains.

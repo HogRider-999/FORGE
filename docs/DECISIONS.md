@@ -1,0 +1,17 @@
+# Decision log
+
+Confirmed product decisions: Flutter; complete fitness platform; tool-based; dashboard; minimalism; lime; dark/light/system; full Training/Analytics/Nutrition/Physique/Recovery scope except exercise demo media; all three training modes; all schedule types; modular adaptive dashboard; full backup; LAN manual + automatic sync and optional personal cloud backup; all settings/security; FORGE name; Android + Windows first, iOS Web only; adaptive desktop; autonomous Codex; all Q31 quality requirements.
+
+## Provisional decisions for implementation
+- Riverpod/Drift and precise dependency versions remain candidates until verified by Codex.
+- Roadmap includes minimal portable backup in Training MVP rather than delaying all backup. Full advanced security still staged; baseline private storage mandatory.
+- Q23 final wording supersedes earlier general cloud options: no mandatory account or hosted synchronization. Personal cloud archive backup optional.
+- Q28 supersedes original HealthKit option: no native iOS, so HealthKit integration not promised on iPhone Web; document capability gap.
+- Use target precedence and data snapshots as described in PRD; confirm behavior through tests.
+- FORGE wordmark/name not trademark-cleared. Branding details, food data providers, cryptographic implementation, and LAN protocol not yet finalized.
+
+## ADR template (append for major decisions)
+Date / status / problem / options / decision / trade-offs / validation / rollback.
+
+## 2026-12-01: initial SQLite adapter (provisional)
+Status: provisional. A small typed sqlite3 adapter with an explicit schema version is used for the first persistent preference; it has reopen and future-version rejection tests. Drift remains an option if the training data model warrants generated typed queries. Reassess maintenance, licenses, Android/Windows native support and migration tests before the Foundation gate; avoid speculative abstractions. No user data migration exists yet.

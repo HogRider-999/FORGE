@@ -1,0 +1,34 @@
+# Progress
+
+Specification prepared; implementation not started. No Flutter build, dependency compatibility check, device test, security audit or repository creation has been performed as part of preparing these files.
+
+Current milestone: v0.1 Foundation (not started).
+
+Next action: inspect the target workspace and Flutter/Dart toolchain, verify Android and Windows tooling, initialize a fresh project while preserving specifications, implement Foundation and run gates. Then complete Training MVP first.
+
+## Milestone record template
+- Version and status (not started / in progress / verified / blocked)
+- Changes and actual artifacts/paths
+- Commands run, exit status, tests passed/failed/not run
+- Platform verification and blockers
+- Known issues, limitations and next exact command/task
+- Commit / tag (if actually created)
+
+## 2026-12-01 environment and initialization (v0.1 in progress)
+- Original C:\Users\FORGE_Codex_Spec is readable but Windows ACL denies writes to egolifter\juda8. Copied specification into C:\Users\juda8\FORGE and initialized a new local Git repository there; original unchanged.
+- Flutter doctor -v: Flutter stable 3.50.1, Dart 3.14.0, Android SDK 36.0.0 and bundled Android Studio JDK available; Android licenses accepted. Flutter/Dart are not on PATH. Visual Studio C++ workload missing, so Windows builds blocked. Android device/build not yet tested. Web not in scope.
+- `flutter --suppress-analytics create --no-overwrite --empty --platforms=android,windows --project-name forge .` completed successfully using C:\Users\juda8\flutter_windows_3.50.1-stable\flutter\bin\flutter.bat. This is only a generated empty scaffold, not a functional application. No milestone has passed; no tests or builds run; no commit or tag.
+- Next: verify package compatibility/licenses, implement v0.1 localization, theme, responsive shell, typed database and migrations, tests and CI; run format, analyze, tests and Android build. Install Visual Studio Desktop development with C++ to verify Windows. Then complete v0.2 and its backup/restore gate before secondary modules. LIFT was not inspected or reused.
+
+## 2026-12-01 Android-first foundation checkpoint (in progress; not a milestone release)
+- Added a versioned SQLite data store with transactional initial schema, persistent theme preference, explicit refusal of newer schema, light/dark/system themes, English/Traditional Chinese labels, startup/save error handling, and Android CI configuration. The UI currently exposes only appearance settings; no training features, backup, or MVP workflow exist yet.
+- Flutter 3.50.1/Dart 3.14; SQLite via sqlite3 3.9.2, path_provider 2.1.6, material_ui 1.12.0 and cupertino_ui 1.1.7. Riverpod/Drift were not selected at this initial stage: the small typed SQLite adapter avoids code generation while preserving versioning; revisit as the data model grows. Package/platform/license/security audit remains outstanding.
+- `dart format --output=none --set-exit-if-changed lib test`: passed. `flutter analyze`: passed. `flutter test`: 3 passed (database reopen, future schema rejection, theme selection). Android emulator API 37 booted; Android release build and app launch still pending at time of this entry. Windows build blocked by missing Visual Studio C++ workload. No verified milestone/tag.
+- Next: complete Android build and launch, test actual storage reopen on Android; complete responsive navigation, localization infrastructure, initial migration and widget coverage and dependency audit before declaring v0.1. Then implement every v0.2 training acceptance criterion, including backup/restore; do not expose unimplemented routes.
+
+### Android verification update
+- `flutter build apk --release`: failed first because automatic NDK installation failed. Installed NDK 28.2.13676358 with Android CLI; the subsequent release build reached AOT compilation but Windows application control blocked Flutter's `gen_snapshot.exe`. Release APK was not produced.
+- `flutter test --no-pub integration_test/database_test.dart -d emulator-5554`: passed on Android API 37 emulator, verifying SQLite write/close/reopen in app-private storage. The initial invocation without `--no-pub` stopped because Windows Developer Mode/symlink support was unavailable; dependencies had resolved.
+- `flutter build apk --debug --no-pub`: passed; installed on emulator and launched with adb; process observed. This debug scaffold is not a training MVP or release artifact. Android backup is disabled until explicit backup/restore exists.
+- `flutter test --no-pub`: 4 passed; `flutter analyze --no-pub`: passed; `dart format --output=none --set-exit-if-changed lib test integration_test`: passed. Integration test and app launch do not constitute full milestone acceptance. CI has not run remotely. Windows build and physical Android devices unverified.
+- To resume: enable Windows Developer Mode (symlinks) and allow Flutter SDK gen_snapshot under the applicable Windows application control policy, then run `flutter pub get`, `flutter build apk --release`, and rerun Android tests. Flutter executable is at C:\Users\juda8\flutter_windows_3.50.1-stable\flutter\bin\flutter.bat. Continue Foundation acceptance review and license/security audit, then implement v0.2 in roadmap order. Do not tag until verified.
