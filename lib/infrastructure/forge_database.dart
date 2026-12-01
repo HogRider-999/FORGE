@@ -1,5 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
+part '../features/training/data/exercise_repository.dart';
+
 class UnsupportedDatabaseVersion implements Exception {
   const UnsupportedDatabaseVersion(this.version);
   final int version;
@@ -9,7 +11,7 @@ class UnsupportedDatabaseVersion implements Exception {
 class ForgeDatabase {
   ForgeDatabase._(this._db);
   final Database _db;
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   static ForgeDatabase open(String path) {
     final db = sqlite3.open(path);
@@ -27,6 +29,26 @@ class ForgeDatabase {
             'CREATE TABLE preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
           );
           db.execute('PRAGMA user_version = 1');
+          db.execute('COMMIT');
+        } catch (_) {
+          db.execute('ROLLBACK');
+          rethrow;
+        }
+      }
+      if (version < 2) {
+        db.execute('BEGIN IMMEDIATE');
+        try {
+          db.execute('''CREATE TABLE exercises (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+            measurement TEXT NOT NULL CHECK(measurement IN ('loadReps', 'bodyweight', 'assisted', 'time', 'distance')),
+            equipment TEXT NOT NULL DEFAULT '',
+            archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0, 1))
+          )''');
+          db.execute(
+            'CREATE INDEX exercises_active_name ON exercises(archived, name)',
+          );
+          db.execute('PRAGMA user_version = 2');
           db.execute('COMMIT');
         } catch (_) {
           db.execute('ROLLBACK');

@@ -1,0 +1,33 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/infrastructure/forge_database.dart';
+import 'package:forge/main.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('create, edit and archive an exercise', (tester) async {
+    final db = ForgeDatabase.open(':memory:');
+    await tester.pumpWidget(ForgeApp(database: db));
+    await tester.tap(find.text('Add exercise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Squat');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsOneWidget);
+    await tester.tap(find.text('Squat'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Front squat');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Front squat'), findsOneWidget);
+    await tester.tap(find.byTooltip('Archive'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive').last);
+    await tester.pumpAndSettle();
+    expect(find.text('No exercises yet.'), findsOneWidget);
+    expect(
+      ExerciseRepository(db).list(includeArchived: true).single.name,
+      'Front squat',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

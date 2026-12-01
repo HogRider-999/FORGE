@@ -2,8 +2,9 @@
 
 ## Current development checkpoint
 
-The application currently provides only the Foundation appearance screen. It is
-not yet a training app and does not support workout recording or backup.
+The application currently provides an appearance screen and a partial custom
+exercise library. It is not yet a training app and does not support workout
+recording or backup.
 
 With Flutter 3.50.1 on PATH, run `flutter pub get`, `flutter test`, and
 `flutter run -d <android-device-id>`. `flutter build apk --release` builds an

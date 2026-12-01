@@ -1,8 +1,28 @@
 # Progress
 
-Current milestone: v0.1 Foundation (in progress). The Android emulator has run
-the foundation app and persistence tests; the Training MVP is not implemented.
+Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
+emulator checks described below. The Training MVP is not yet usable.
 See the dated entries below for actual results and remaining acceptance work.
+
+### Training MVP: exercise library checkpoint (partial, not a release)
+- Added custom exercise creation, editing and confirmed archiving, with five
+  measurement modes, equipment text, UUID v4 IDs and English/Traditional Chinese
+  strings. Archived records remain in SQLite but are hidden from the active list.
+  Built-in exercises, unarchiving, muscle classification, favorites and equipment
+  filtering are not implemented.
+- Schema v2 migrates the v1 preferences database transactionally and retains
+  preferences. Unit tests check v1 migration, reopening, archiving, invalid input,
+  and rollback when v2 table creation fails. Widget tests cover create/edit/archive.
+- `dart format`, `flutter analyze`, and `flutter test` passed (15 tests).
+  `flutter test integration_test/database_test.dart -d emulator-5554` passed.
+  `flutter build apk --release` passed; the debug-signed APK was installed and
+  cold-launched on the API 37 emulator. No physical-device testing was done.
+  `uuid` 4.6.0 was added for IDs; its packaged license is MIT.
+- Outstanding MVP work includes programs/templates and scheduling, sessions,
+  sets, all three modes, previous performance, timer, history, calendar and
+  full portable backup/validated restore. Do not treat this build as a finished
+  workout app or use it for irreplaceable records. Next implement and test the
+  remaining v0.2 acceptance gate, including restore before any usable release.
 
 ### Foundation review checkpoint
 - Centralized the currently shipped English and Traditional Chinese strings;

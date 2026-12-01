@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'core/theme.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
+import 'features/training/presentation/exercise_page.dart';
 import 'infrastructure/forge_database.dart';
 
 Future<void> main() async {
@@ -98,6 +99,11 @@ class _ForgeAppState extends State<ForgeApp> {
         final strings = ForgeStrings.of(context);
         return AppShell(
           destinations: [
+            ShellDestination(
+              label: strings.exercises,
+              icon: Icons.fitness_center,
+              page: ExercisePage(database: widget.database),
+            ),
             ShellDestination(
               label: strings.appearance,
               icon: Icons.palette_outlined,

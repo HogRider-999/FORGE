@@ -34,6 +34,8 @@ void main() {
   testWidgets('theme preference is persisted when selected', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
+    await tester.tap(find.byIcon(Icons.palette_outlined));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<ThemeMode>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dark').last);
@@ -49,7 +51,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
-    expect(find.text('Appearance'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.palette_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Appearance'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -70,7 +74,9 @@ void main() {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
     await tester.pumpAndSettle();
-    expect(find.text('\u5916\u89c0'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.palette_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('\u5916\u89c0'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

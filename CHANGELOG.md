@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Added a partial offline exercise library with user-created movements, editing,
+  archiving, measurement modes, and a tested v1-to-v2 SQLite migration.
 - Added explicit newer-database recovery guidance, centralized current localized
   text, and tested initialization rollback, color contrast and responsive sizes.
 - Initial product, architecture, data, UI, roadmap and test specifications prepared.
