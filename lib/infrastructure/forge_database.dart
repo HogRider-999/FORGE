@@ -1,6 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
 part '../features/training/data/exercise_repository.dart';
+part '../features/training/data/workout_repository.dart';
 
 class UnsupportedDatabaseVersion implements Exception {
   const UnsupportedDatabaseVersion(this.version);
@@ -11,7 +12,7 @@ class UnsupportedDatabaseVersion implements Exception {
 class ForgeDatabase {
   ForgeDatabase._(this._db);
   final Database _db;
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   static ForgeDatabase open(String path) {
     final db = sqlite3.open(path);
@@ -49,6 +50,52 @@ class ForgeDatabase {
             'CREATE INDEX exercises_active_name ON exercises(archived, name)',
           );
           db.execute('PRAGMA user_version = 2');
+          db.execute('COMMIT');
+        } catch (_) {
+          db.execute('ROLLBACK');
+          rethrow;
+        }
+      }
+      if (version < 3) {
+        db.execute('BEGIN IMMEDIATE');
+        try {
+          db.execute('''CREATE TABLE workout_sessions (
+            id TEXT PRIMARY KEY NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('active', 'finished')),
+            started_at_utc TEXT NOT NULL,
+            finished_at_utc TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK((status = 'active' AND finished_at_utc IS NULL) OR
+                  (status = 'finished' AND finished_at_utc IS NOT NULL))
+          )''');
+          db.execute(
+            "CREATE UNIQUE INDEX one_active_workout ON workout_sessions(status) WHERE status = 'active'",
+          );
+          db.execute('''CREATE TABLE session_exercises (
+            id TEXT PRIMARY KEY NOT NULL,
+            session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+            exercise_id TEXT NOT NULL REFERENCES exercises(id),
+            position INTEGER NOT NULL CHECK(position >= 0),
+            name_snapshot TEXT NOT NULL,
+            measurement_snapshot TEXT NOT NULL,
+            equipment_snapshot TEXT NOT NULL,
+            UNIQUE(session_id, position)
+          )''');
+          db.execute('''CREATE TABLE training_sets (
+            id TEXT PRIMARY KEY NOT NULL,
+            session_exercise_id TEXT NOT NULL REFERENCES session_exercises(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            load_kg REAL CHECK(load_kg IS NULL OR load_kg >= 0),
+            repetitions INTEGER CHECK(repetitions IS NULL OR repetitions >= 0),
+            duration_seconds INTEGER CHECK(duration_seconds IS NULL OR duration_seconds >= 0),
+            distance_meters REAL CHECK(distance_meters IS NULL OR distance_meters >= 0),
+            completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0,1)),
+            UNIQUE(session_exercise_id, position)
+          )''');
+          db.execute(
+            'CREATE INDEX workout_history ON workout_sessions(status, started_at_utc DESC)',
+          );
+          db.execute('PRAGMA user_version = 3');
           db.execute('COMMIT');
         } catch (_) {
           db.execute('ROLLBACK');

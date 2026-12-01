@@ -15,9 +15,40 @@ void main() {
     try {
       final first = ForgeDatabase.open(path);
       first.setPreference('theme', 'dark');
+      ExerciseRepository(first).save(
+        const Exercise(
+          id: 'integration-exercise',
+          name: 'Squat',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: '',
+          archived: false,
+        ),
+      );
+      final workouts = WorkoutRepository(first);
+      workouts.start('integration-workout', DateTime.utc(2026));
+      workouts.addExercise(
+        'integration-workout',
+        'integration-session-exercise',
+        'integration-exercise',
+      );
+      workouts.addSet(
+        'integration-session-exercise',
+        const WorkoutSet(
+          id: 'integration-set',
+          loadKg: 40,
+          repetitions: 8,
+          completed: true,
+        ),
+      );
       first.close();
       final second = ForgeDatabase.open(path);
       expect(second.preference('theme'), 'dark');
+      final reopened = WorkoutRepository(second);
+      expect(reopened.active()!.id, 'integration-workout');
+      expect(
+        reopened.sets('integration-session-exercise').single.repetitions,
+        8,
+      );
       second.close();
     } finally {
       if (await dir.exists()) await dir.delete(recursive: true);

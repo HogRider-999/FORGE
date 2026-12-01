@@ -4,6 +4,24 @@ Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
 emulator checks described below. The Training MVP is not yet usable.
 See the dated entries below for actual results and remaining acceptance work.
 
+### Training data checkpoint (partial; no workout UI or usable release)
+- Added schema v3 and typed repositories for one persisted active draft, workout
+  exercise snapshots, ordered sets and finished history. Draft notes and set
+  edits are saved immediately. Existing exercise names, measurement modes and
+  equipment are copied into each session so later library edits do not alter it.
+- Tested v2 migration while retaining settings and exercises; draft reopen,
+  archived/edited source exercise snapshots, set values, same-day sessions,
+  invalid input, single-active-draft constraint and finish-time boundaries.
+- `dart format --output=none --set-exit-if-changed lib test integration_test`,
+  `flutter analyze` and `flutter test` passed (19 tests). Android API 37 emulator
+  integration test passed with an actual draft/set reopen; release APK built and
+  installed and cold-started on that emulator. Physical device remains untested.
+- No training interface has been exposed; programs, sessions UI, modes, timers,
+  history editing, export and restore are still missing. No milestone has been
+  completed or tagged. The APK is debug-signed and is not a finished product.
+  Next implement safe portable backup/restore alongside the session UI, then
+  complete the v0.2 workflow and test all acceptance criteria before release.
+
 ### Training MVP: exercise library checkpoint (partial, not a release)
 - Added custom exercise creation, editing and confirmed archiving, with five
   measurement modes, equipment text, UUID v4 IDs and English/Traditional Chinese

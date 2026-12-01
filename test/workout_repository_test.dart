@@ -1,0 +1,135 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/infrastructure/forge_database.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
+
+void main() {
+  test('v2 migration preserves library and settings', () {
+    final dir = Directory.systemTemp.createTempSync('forge_migration_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = p.join(dir.path, 'data.sqlite');
+    final old = sqlite3.open(path);
+    old.execute(
+      'CREATE TABLE preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
+    );
+    old.execute("INSERT INTO preferences VALUES ('theme', 'dark')");
+    old.execute(
+      '''CREATE TABLE exercises (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+      measurement TEXT NOT NULL, equipment TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0)''',
+    );
+    old.execute(
+      "INSERT INTO exercises VALUES ('ex', 'Squat', 'loadReps', 'Barbell', 0)",
+    );
+    old.execute('PRAGMA user_version = 2');
+    old.close();
+    final db = ForgeDatabase.open(path);
+    expect(db.preference('theme'), 'dark');
+    expect(ExerciseRepository(db).list().single.name, 'Squat');
+    WorkoutRepository(db).start('draft', DateTime.utc(2026));
+    db.close();
+    final reopened = ForgeDatabase.open(path);
+    expect(WorkoutRepository(reopened).active()!.id, 'draft');
+    reopened.close();
+  });
+
+  test(
+    'draft survives reopen and exercise snapshots survive library edits',
+    () {
+      final dir = Directory.systemTemp.createTempSync('forge_workout_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = p.join(dir.path, 'workouts.sqlite');
+      final first = ForgeDatabase.open(path);
+      final exercises = ExerciseRepository(first);
+      exercises.save(
+        const Exercise(
+          id: 'exercise',
+          name: 'Squat',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: 'Barbell',
+          archived: false,
+        ),
+      );
+      final workouts = WorkoutRepository(first);
+      final start = DateTime.utc(2026, 1, 1, 10);
+      workouts.start('workout', start);
+      workouts.saveDraftNote('workout', 'draft note');
+      workouts.addExercise('workout', 'workout-exercise', 'exercise');
+      workouts.addSet(
+        'workout-exercise',
+        const WorkoutSet(
+          id: 'set',
+          loadKg: 42.5,
+          repetitions: 8,
+          completed: true,
+        ),
+      );
+      exercises.save(
+        const Exercise(
+          id: 'exercise',
+          name: 'Changed',
+          measurement: ExerciseMeasurement.time,
+          equipment: '',
+          archived: true,
+        ),
+      );
+      first.close();
+
+      final reopened = ForgeDatabase.open(path);
+      final saved = WorkoutRepository(reopened);
+      expect(saved.active()!.id, 'workout');
+      expect(saved.active()!.note, 'draft note');
+      expect(saved.exercises('workout').single.name, 'Squat');
+      expect(
+        saved.exercises('workout').single.measurement,
+        ExerciseMeasurement.loadReps,
+      );
+      expect(saved.sets('workout-exercise').single.loadKg, 42.5);
+      expect(saved.sets('workout-exercise').single.completed, isTrue);
+      saved.finish(
+        'workout',
+        start.add(const Duration(minutes: 30)),
+        note: 'note',
+      );
+      expect(saved.active(), isNull);
+      expect(saved.history().single.note, 'note');
+      reopened.close();
+    },
+  );
+
+  test('rejects concurrent drafts, invalid sets and backwards finish time', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WorkoutRepository(db);
+    final now = DateTime.utc(2026, 1, 1, 1);
+    repo.start('one', now);
+    repo.saveDraftNote('one', 'preserved');
+    expect(() => repo.start('two', now), throwsA(isA<Exception>()));
+    expect(
+      () => repo.addSet('missing', const WorkoutSet(id: 'set', loadKg: -1)),
+      throwsArgumentError,
+    );
+    expect(
+      () => repo.finish('one', now.subtract(const Duration(microseconds: 1))),
+      throwsStateError,
+    );
+    expect(repo.active()!.id, 'one');
+    repo.finish('one', now.add(const Duration(microseconds: 1)));
+    expect(repo.history().length, 1);
+    expect(repo.history().single.note, 'preserved');
+  });
+
+  test('multiple workouts on one date are retained and sorted by instant', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WorkoutRepository(db);
+    final first = DateTime.utc(2026, 1, 1, 1);
+    final second = first.add(const Duration(microseconds: 1));
+    repo.start('first', first);
+    repo.finish('first', first);
+    repo.start('second', second);
+    repo.finish('second', second);
+    expect(repo.history().map((session) => session.id), ['second', 'first']);
+  });
+}
