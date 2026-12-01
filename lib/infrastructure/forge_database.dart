@@ -1,5 +1,10 @@
 import 'package:sqlite3/sqlite3.dart';
 
+class UnsupportedDatabaseVersion implements Exception {
+  const UnsupportedDatabaseVersion(this.version);
+  final int version;
+}
+
 /// Owns the versioned local database. Callers must close it when finished.
 class ForgeDatabase {
   ForgeDatabase._(this._db);
@@ -13,7 +18,7 @@ class ForgeDatabase {
       final version =
           db.select('PRAGMA user_version').first.values.first as int;
       if (version > schemaVersion) {
-        throw StateError('Database version is newer than this app supports.');
+        throw UnsupportedDatabaseVersion(version);
       }
       if (version == 0) {
         db.execute('BEGIN IMMEDIATE');

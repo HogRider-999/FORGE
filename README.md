@@ -1,5 +1,17 @@
 # FORGE
 
+## Current development checkpoint
+
+The application currently provides only the Foundation appearance screen. It is
+not yet a training app and does not support workout recording or backup.
+
+With Flutter 3.50.1 on PATH, run `flutter pub get`, `flutter test`, and
+`flutter run -d <android-device-id>`. `flutter build apk --release` builds an
+APK; the current Android release configuration uses the debug signing key and
+is for local testing only. Local data is stored in the app-private support
+directory and is not encrypted. Do not enter irreplaceable data before backup
+and restore are implemented and tested.
+
 A planned local-first, user-controlled fitness management app for Android and Windows, with responsive Web for iPhone later. This package contains requirements, not an implemented app.
 
 ## Start development

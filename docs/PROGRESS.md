@@ -1,10 +1,31 @@
 # Progress
 
-Specification prepared; implementation not started. No Flutter build, dependency compatibility check, device test, security audit or repository creation has been performed as part of preparing these files.
+Current milestone: v0.1 Foundation (in progress). The Android emulator has run
+the foundation app and persistence tests; the Training MVP is not implemented.
+See the dated entries below for actual results and remaining acceptance work.
 
-Current milestone: v0.1 Foundation (not started).
-
-Next action: inspect the target workspace and Flutter/Dart toolchain, verify Android and Windows tooling, initialize a fresh project while preserving specifications, implement Foundation and run gates. Then complete Training MVP first.
+### Foundation review checkpoint
+- Centralized the currently shipped English and Traditional Chinese strings;
+  newer database versions now show update guidance and are never migrated.
+- `dart format lib test integration_test`, `flutter analyze`, and `flutter test`
+  passed (11 tests), including rollback of failed initialization, reopen,
+  newer-schema refusal, theme contrast, theme persistence, and compact and
+  expanded layouts. The compact test uses 2x text scale.
+- Android API 37 emulator: `flutter test integration_test/database_test.dart
+  -d emulator-5554` passed; `flutter build apk --release`, installation and cold
+  launch succeeded. This is an emulator result, not a physical-device test. The
+  release build uses debug signing. Windows and CI runs are unverified.
+- Direct dependencies checked locally: sqlite3 is MIT; Flutter packages
+  path, path_provider, material_ui and cupertino_ui carry BSD-style licenses.
+  This is not a complete transitive license or security audit.
+- Implemented an adaptive navigation shell; compact and expanded routing are
+  widget-tested, while only the implemented appearance destination is exposed.
+  The latest release APK was installed and launched on the emulator. Package
+  metadata was checked for license files, but this is not a full security audit.
+- Added a tested empty-state component; real data routes must use appropriate
+  translated messages and actions. Remaining acceptance work: additional
+  localization review, physical-device accessibility and full dependency audit.
+  Training features and backup remain absent. Windows remains unverified.
 
 ## Milestone record template
 - Version and status (not started / in progress / verified / blocked)
