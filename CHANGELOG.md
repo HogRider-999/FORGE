@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Added experimental versioned ZIP export and validated replace restore, with
+  user confirmation, pre-restore safety copies and safety-copy export.
 - Added an internal workout persistence layer with draft recovery, exercise
   snapshots, recorded sets, finish state, and a tested schema migration.
 - Added a partial offline exercise library with user-created movements, editing,

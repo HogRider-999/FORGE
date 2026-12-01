@@ -7,7 +7,10 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  archive: ^4.7.1
+  crypto: ^3.0.8
   cupertino_ui: ^1.1.7
+  file_picker: ^13.4.1
   flutter:
     sdk: flutter
   flutter_localizations:

@@ -2,16 +2,17 @@
 
 ## Current development checkpoint
 
-The application currently provides an appearance screen and a partial custom
-exercise library. It is not yet a training app and does not support workout
-recording or backup.
+The application currently provides an appearance screen, a partial custom
+exercise library, and experimental local backup and restore. It does not yet
+provide workout recording and is not a complete training app.
 
 With Flutter 3.50.1 on PATH, run `flutter pub get`, `flutter test`, and
 `flutter run -d <android-device-id>`. `flutter build apk --release` builds an
 APK; the current Android release configuration uses the debug signing key and
 is for local testing only. Local data is stored in the app-private support
-directory and is not encrypted. Do not enter irreplaceable data before backup
-and restore are implemented and tested.
+directory and is not encrypted. Backup and restore have emulator and automated
+tests but have not been verified on a physical device; retain independent copies.
+See [backup format and limitations](docs/BACKUP.md).
 
 A planned local-first, user-controlled fitness management app for Android and Windows, with responsive Web for iPhone later. This package contains requirements, not an implemented app.
 

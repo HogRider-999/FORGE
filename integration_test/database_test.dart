@@ -49,6 +49,25 @@ void main() {
         reopened.sets('integration-session-exercise').single.repetitions,
         8,
       );
+      final archive = BackupExporter(second)
+          .export(createdAt: DateTime.utc(2026));
+      final clean = ForgeDatabase.open(p.join(dir.path, 'clean.sqlite'));
+      final safety = await BackupRestorer(clean).replace(
+        archive,
+        confirmed: true,
+        safetyDirectory: dir,
+        now: DateTime.utc(2026),
+      );
+      expect(await safety.exists(), isTrue);
+      expect(WorkoutRepository(clean).active()!.id, 'integration-workout');
+      expect(
+        WorkoutRepository(clean)
+            .sets('integration-session-exercise')
+            .single
+            .repetitions,
+        8,
+      );
+      clean.close();
       second.close();
     } finally {
       if (await dir.exists()) await dir.delete(recursive: true);

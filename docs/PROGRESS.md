@@ -4,6 +4,26 @@ Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
 emulator checks described below. The Training MVP is not yet usable.
 See the dated entries below for actual results and remaining acceptance work.
 
+### Portable backup checkpoint (partial MVP)
+- Added schema-3 ZIP export, size and entry checks, JSON type and reference
+  validation, SHA-256 verification, preview and explicit replace confirmation.
+  Restore creates and verifies a private safety copy, detects changes after the
+  snapshot, and performs the replacement transactionally. The latest valid safety
+  copy can be exported. See BACKUP.md for format, limits and security caveats.
+- `flutter analyze` and `flutter test` passed (29 tests). Tests cover corrupt
+  checksums, traversal, symlinks, size limits, duplicate IDs, invalid references,
+  confirmation, concurrent changes, rollback and safety-copy recovery. Android
+  API 37 emulator integration test passed for populated database export/restore.
+  A release APK was built and launched; an empty backup was exported and restored
+  using the Android system picker, and the safety-copy export picker was opened.
+  A physical device and a full clean-install picker round trip are not verified.
+- Archive 4.7.1, crypto 3.0.8 and file_picker 13.4.1 were added. The APK remains
+  debug-signed. Backups are unencrypted and only current-schema replace is
+  supported; merge, selective export, media and future-schema migration are not.
+- The actual workout UI, templates, schedules, logging modes, timer, history and
+  MVP gate remain incomplete. Next implement the shared session controller and
+  UI, test recovery and finish/history, and complete all v0.2 acceptance tests.
+
 ### Training data checkpoint (partial; no workout UI or usable release)
 - Added schema v3 and typed repositories for one persisted active draft, workout
   exercise snapshots, ordered sets and finished history. Draft notes and set

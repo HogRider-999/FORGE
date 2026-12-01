@@ -34,6 +34,27 @@ class ForgeStrings {
   String get assisted => _zh ? '輔助重量' : 'Assisted';
   String get time => _zh ? '時間' : 'Time';
   String get distance => _zh ? '距離' : 'Distance';
+  String get dataPrivacy => _zh ? '資料與隱私' : 'Data and privacy';
+  String get exportData => _zh ? '匯出資料' : 'Export data';
+  String get importData => _zh ? '匯入資料' : 'Import data';
+  String get exportSafety =>
+      _zh ? '匯出最近的還原前安全備份' : 'Export latest safety backup';
+  String get backupNotice => _zh
+      ? '備份包含目前的本機資料，且未加密。請妥善保管檔案。'
+      : 'Backups contain your local data and are not encrypted. Keep them private.';
+  String get exportSuccess => _zh ? '備份已匯出。' : 'Backup exported.';
+  String get backupError => _zh
+      ? '無法完成備份操作，請確認檔案並重試。'
+      : 'Backup operation failed. Check the file and try again.';
+  String get importConfirm => _zh
+      ? '還原會取代目前所有資料。應用程式會先建立本機安全備份。確定繼續？'
+      : 'Restore replaces all current data. A local safety backup will be created first. Continue?';
+  String get restore => _zh ? '確認還原' : 'Restore';
+  String get restoreSuccess => _zh ? '資料已還原。' : 'Data restored.';
+  String get working => _zh ? '處理中…' : 'Working…';
+  String backupCounts(int exercises, int sessions, int sets) => _zh
+      ? '動作：$exercises、訓練：$sessions、組數：$sets'
+      : 'Exercises: $exercises, workouts: $sessions, sets: $sets';
   String get saveError => _zh ? '無法儲存設定。' : 'Could not save settings.';
   String get startupError => _zh
       ? '無法開啟本機資料。請重新啟動應用程式。'

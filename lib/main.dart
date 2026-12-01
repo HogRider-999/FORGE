@@ -10,6 +10,7 @@ import 'core/theme.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
 import 'features/training/presentation/exercise_page.dart';
+import 'features/backup/presentation/backup_page.dart';
 import 'infrastructure/forge_database.dart';
 
 Future<void> main() async {
@@ -63,6 +64,7 @@ class ForgeApp extends StatefulWidget {
 
 class _ForgeAppState extends State<ForgeApp> {
   late ThemeMode mode;
+  int restoreEpoch = 0;
   @override
   void initState() {
     super.initState();
@@ -98,11 +100,31 @@ class _ForgeAppState extends State<ForgeApp> {
       builder: (context) {
         final strings = ForgeStrings.of(context);
         return AppShell(
+          key: ValueKey(restoreEpoch),
           destinations: [
             ShellDestination(
               label: strings.exercises,
               icon: Icons.fitness_center,
               page: ExercisePage(database: widget.database),
+            ),
+            ShellDestination(
+              label: strings.dataPrivacy,
+              icon: Icons.folder_outlined,
+              page: BackupPage(
+                database: widget.database,
+                files: SystemBackupFileAccess(),
+                onRestored: () => setState(() {
+                  mode =
+                      ThemeMode.values
+                          .where(
+                            (m) =>
+                                m.name == widget.database.preference('theme'),
+                          )
+                          .firstOrNull ??
+                      ThemeMode.system;
+                  restoreEpoch++;
+                }),
+              ),
             ),
             ShellDestination(
               label: strings.appearance,

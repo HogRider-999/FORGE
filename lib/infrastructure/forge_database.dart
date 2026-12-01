@@ -1,7 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 part '../features/training/data/exercise_repository.dart';
 part '../features/training/data/workout_repository.dart';
+part '../features/backup/data/backup_export.dart';
+part '../features/backup/data/backup_validation.dart';
+part '../features/backup/data/backup_restore.dart';
 
 class UnsupportedDatabaseVersion implements Exception {
   const UnsupportedDatabaseVersion(this.version);
