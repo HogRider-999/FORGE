@@ -101,13 +101,178 @@ class _ForgeAppState extends State<ForgeApp> {
     home: Builder(
       builder: (context) {
         final strings = ForgeStrings.of(context);
+        final tools = [
+          ShellDestination(
+            label: strings.exercises,
+            icon: Icons.fitness_center,
+            page: ExercisePage(database: widget.database),
+          ),
+          ShellDestination(
+            label: strings.programs,
+            icon: Icons.view_list_outlined,
+            page: ProgramPage(database: widget.database),
+          ),
+          ShellDestination(
+            label: strings.dataPrivacy,
+            icon: Icons.folder_outlined,
+            page: BackupPage(
+              database: widget.database,
+              files: SystemBackupFileAccess(),
+              onRestored: () => setState(() {
+                mode =
+                    ThemeMode.values
+                        .where(
+                          (m) => m.name == widget.database.preference('theme'),
+                        )
+                        .firstOrNull ??
+                    ThemeMode.system;
+                restoreEpoch++;
+              }),
+            ),
+          ),
+          ShellDestination(
+            label: strings.appearance,
+            icon: Icons.palette_outlined,
+            page: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    Text(
+                      strings.appearance,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<ThemeMode>(
+                      initialValue: mode,
+                      decoration: InputDecoration(labelText: strings.theme),
+                      items: [
+                        DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text(strings.system),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.light,
+                          child: Text(strings.light),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text(strings.dark),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        try {
+                          widget.database.setPreference('theme', value.name);
+                          setState(() => mode = value);
+                        } catch (_) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(strings.saveError)),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ];
         return AppShell(
           key: ValueKey(restoreEpoch),
           destinations: [
             ShellDestination(
-              label: strings.exercises,
-              icon: Icons.fitness_center,
-              page: ExercisePage(database: widget.database),
+              label: strings.home,
+              icon: Icons.home_outlined,
+              page: Builder(
+                builder: (context) {
+                  final current = WorkoutRepository(widget.database).active();
+                  final programs = ProgramRepository(widget.database);
+                  final planned = <(String, String)>[];
+                  final today = DateTime.now();
+                  for (final program in programs.programs()) {
+                    final slot = programs.scheduledSlot(program, today);
+                    if (slot == null) continue;
+                    final template = slot.isRest
+                        ? strings.restDay
+                        : programs
+                              .templates(program.id)
+                              .where((t) => t.id == slot.templateId)
+                              .firstOrNull
+                              ?.name;
+                    if (template != null) planned.add((program.name, template));
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Text(
+                        strings.home,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      ListTile(
+                        title: Text(
+                          current == null
+                              ? strings.noWorkout
+                              : strings.resumeWorkout,
+                        ),
+                        subtitle: current == null
+                            ? null
+                            : Text(
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatMediumDate(current.startedAt.toLocal()),
+                              ),
+                        onTap: current == null
+                            ? null
+                            : () =>
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => Scaffold(
+                                        appBar: AppBar(
+                                          title: Text(strings.training),
+                                        ),
+                                        body: WorkoutPage(
+                                          database: widget.database,
+                                        ),
+                                      ),
+                                    ),
+                                  ).then((_) {
+                                    if (mounted) setState(() {});
+                                  }),
+                      ),
+                      if (planned.isNotEmpty)
+                        Text(
+                          strings.today,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      for (final (program, template) in planned)
+                        ListTile(
+                          title: Text(template),
+                          subtitle: Text(program),
+                        ),
+                      for (final tool in tools)
+                        ListTile(
+                          leading: Icon(tool.icon),
+                          title: Text(tool.label),
+                          onTap: () =>
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => Scaffold(
+                                    appBar: AppBar(title: Text(tool.label)),
+                                    body: tool.page,
+                                  ),
+                                ),
+                              ).then((_) {
+                                if (mounted) setState(() {});
+                              }),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
             ShellDestination(
               label: strings.training,
@@ -115,76 +280,9 @@ class _ForgeAppState extends State<ForgeApp> {
               page: WorkoutPage(database: widget.database),
             ),
             ShellDestination(
-              label: strings.programs,
-              icon: Icons.view_list_outlined,
-              page: ProgramPage(database: widget.database),
-            ),
-            ShellDestination(
-              label: strings.dataPrivacy,
-              icon: Icons.folder_outlined,
-              page: BackupPage(
-                database: widget.database,
-                files: SystemBackupFileAccess(),
-                onRestored: () => setState(() {
-                  mode =
-                      ThemeMode.values
-                          .where(
-                            (m) =>
-                                m.name == widget.database.preference('theme'),
-                          )
-                          .firstOrNull ??
-                      ThemeMode.system;
-                  restoreEpoch++;
-                }),
-              ),
-            ),
-            ShellDestination(
-              label: strings.appearance,
-              icon: Icons.palette_outlined,
-              page: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      Text(
-                        strings.appearance,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<ThemeMode>(
-                        initialValue: mode,
-                        decoration: InputDecoration(labelText: strings.theme),
-                        items: [
-                          DropdownMenuItem(
-                            value: ThemeMode.system,
-                            child: Text(strings.system),
-                          ),
-                          DropdownMenuItem(
-                            value: ThemeMode.light,
-                            child: Text(strings.light),
-                          ),
-                          DropdownMenuItem(
-                            value: ThemeMode.dark,
-                            child: Text(strings.dark),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          try {
-                            widget.database.setPreference('theme', value.name);
-                            setState(() => mode = value);
-                          } catch (_) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(strings.saveError)),
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              label: strings.progress,
+              icon: Icons.show_chart,
+              page: WorkoutHistoryPage(database: widget.database),
             ),
           ],
         );

@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/empty_state.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
+import '../../backup/presentation/backup_page.dart';
 import '../application/workout_controller.dart';
+
+part 'workout_history_page.dart';
 
 enum WorkoutView { table, focus, mixed }
 
@@ -22,6 +25,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   late final WorkoutController controller;
   final note = TextEditingController();
   String? noteSession;
+  final previousSets = <(String, ExerciseMeasurement, int), WorkoutSet?>{};
   late WorkoutView view;
   int focusIndex = 0;
   int focusSetIndex = 0;
@@ -49,6 +53,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _syncNote() {
     final session = controller.active;
     if (session?.id != noteSession) {
+      previousSets.clear();
       noteSession = session?.id;
       note.text = session?.note ?? '';
       focusIndex = 0;
@@ -207,12 +212,13 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
-  void _history() {
-    Navigator.of(context).push(
+  Future<void> _history() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _HistoryPage(controller: controller),
+        builder: (_) => WorkoutHistoryPage(database: controller.database),
       ),
     );
+    if (mounted) setState(previousSets.clear);
   }
 
   void _changeView(WorkoutView? next) {
@@ -327,6 +333,30 @@ class _WorkoutPageState extends State<WorkoutPage> {
     int exerciseCount,
   ) {
     final sets = controller.sets(exercise.id);
+    Widget summary(int index, WorkoutSet entry) {
+      final key = (exercise.exerciseId, exercise.measurement, index);
+      final previous = previousSets.putIfAbsent(
+        key,
+        () => controller.workouts.previousComparable(key.$1, key.$2, key.$3),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _setSummary(s, entry),
+            style: view == WorkoutView.focus
+                ? Theme.of(context).textTheme.headlineSmall
+                : null,
+          ),
+          Text(
+            previous == null
+                ? s.noPrevious
+                : s.previousResult(_setSummary(s, previous)),
+          ),
+        ],
+      );
+    }
+
     final visible = view == WorkoutView.focus && sets.isNotEmpty
         ? sets.indexed.where(
             (item) => item.$1 == focusSetIndex.clamp(0, sets.length - 1),
@@ -379,7 +409,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
           if (view == WorkoutView.mixed)
             ExpansionTile(
               title: Text(s.setLabel(index + 1)),
-              subtitle: Text(_setSummary(s, entry)),
+              subtitle: summary(index, entry),
               children: [
                 if (exercise.equipment.isNotEmpty)
                   ListTile(
@@ -403,7 +433,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
           else
             ListTile(
               title: Text(s.setLabel(index + 1)),
-              subtitle: Text(_setSummary(s, entry)),
+              subtitle: summary(index, entry),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -638,98 +668,6 @@ class _RestDialogState extends State<_RestDialog> {
   }
 }
 
-class _HistoryPage extends StatelessWidget {
-  const _HistoryPage({required this.controller});
-  final WorkoutController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ForgeStrings.of(context);
-    final sessions = controller.workouts.history();
-    return Scaffold(
-      appBar: AppBar(title: Text(s.history)),
-      body: sessions.isEmpty
-          ? EmptyState(message: s.noHistory)
-          : ListView.builder(
-              itemCount: sessions.length,
-              itemBuilder: (context, index) {
-                final session = sessions[index];
-                return ListTile(
-                  title: Text(_localDate(context, session.startedAt)),
-                  subtitle: session.note.isEmpty
-                      ? null
-                      : Text(
-                          session.note,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => _HistoryDetailPage(
-                        controller: controller,
-                        session: session,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-    );
-  }
-}
-
-String _localDate(BuildContext context, DateTime instant) {
-  final local = instant.toLocal();
-  final l = MaterialLocalizations.of(context);
-  return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
-}
-
-class _HistoryDetailPage extends StatelessWidget {
-  const _HistoryDetailPage({required this.controller, required this.session});
-  final WorkoutController controller;
-  final WorkoutSession session;
-  @override
-  Widget build(BuildContext context) {
-    final s = ForgeStrings.of(context);
-    final exercises = controller.exercises(session.id);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.history)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('${s.started}: ${_localDate(context, session.startedAt)}'),
-          if (session.programName != null) Text(session.programName!),
-          if (session.templateName != null)
-            Text(
-              session.templateName!,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          if (session.note.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(session.note),
-          ],
-          for (final exercise in exercises) ...[
-            const SizedBox(height: 16),
-            Text(exercise.name, style: Theme.of(context).textTheme.titleLarge),
-            if (controller.sets(exercise.id).isEmpty) Text(s.noSets),
-            for (final (index, entry) in controller.sets(exercise.id).indexed)
-              ListTile(
-                title: Text(s.setLabel(index + 1)),
-                subtitle: Text(_setSummary(s, entry)),
-                trailing: Icon(
-                  entry.completed
-                      ? Icons.check_circle_outline
-                      : Icons.circle_outlined,
-                  semanticLabel: entry.completed ? s.done : s.pending,
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 String _setSummary(ForgeStrings s, WorkoutSet set) {
   final values = <String>[
     if (set.loadKg != null) s.loadValue(set.loadKg.toString()),
@@ -748,10 +686,12 @@ class _SetDialog extends StatefulWidget {
     required this.id,
     this.existing,
     this.previous,
+    this.showPrevious = true,
   });
   final WorkoutExercise exercise;
   final WorkoutSet? existing;
   final WorkoutSet? previous;
+  final bool showPrevious;
   final String id;
   @override
   State<_SetDialog> createState() => _SetDialogState();
@@ -820,12 +760,13 @@ class _SetDialogState extends State<_SetDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(s.previousPerformance),
-              Text(
-                widget.previous == null
-                    ? s.noPrevious
-                    : _setSummary(s, widget.previous!),
-              ),
+              if (widget.showPrevious) Text(s.previousPerformance),
+              if (widget.showPrevious)
+                Text(
+                  widget.previous == null
+                      ? s.noPrevious
+                      : _setSummary(s, widget.previous!),
+                ),
               if (mode == ExerciseMeasurement.loadReps ||
                   mode == ExerciseMeasurement.assisted)
                 field(load, s.loadKg),

@@ -211,6 +211,7 @@ class _BackupPageState extends State<BackupPage> {
       );
       if (!mounted) return;
       _message(ForgeStrings.of(context).restoreSuccess);
+      setState(() => safetyAvailable = true);
       widget.onRestored();
     } catch (_) {
       if (mounted) _message(ForgeStrings.of(context).backupError);

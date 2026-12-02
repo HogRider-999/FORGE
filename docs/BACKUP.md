@@ -22,7 +22,4 @@ to fail so data is not silently omitted. ZIP entry names, types, size limits,
 checksums, data types, constraints and references are checked before replacing
 data. The app currently has no private media or pairing secrets to include.
 
-The Android emulator has exercised an empty backup through the system picker
-and a populated backup/restore through the integration test. Physical-device,
-large-data and independent security review are outstanding. The training MVP is
-not complete; this implementation is not yet a stable release.
+Confirmed history edits and deletions use the same verified safety-copy mechanism. On Android API 37 the system picker exported eight exercises and one completed workout with a 60 kg × 8 set. After uninstalling and installing again, the empty library was verified, the ZIP was selected from Downloads, and the completed set survived restore and cold start with mobile data and Wi-Fi disabled. Physical-device, large-data and independent security review remain outstanding.

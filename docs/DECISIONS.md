@@ -1,5 +1,8 @@
 # Decision log
 
+## 2026-12-02 — Editing completed workouts
+History changes and restore share a verified on-disk safety snapshot and transaction. Draft edits and historical corrections have separate write paths. The calendar groups by the local date on which a session started. Weekly totals count completed sessions starting Monday through Sunday in the current local time zone, and sum elapsed time before rounding down to whole minutes.
+
 ## 2026-12-02: starter exercise names
 The user can add eight independently authored common movements using stable IDs.
 Insertion is idempotent and preserves edits and archived entries. The name is

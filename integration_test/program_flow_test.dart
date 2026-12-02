@@ -49,7 +49,11 @@ void main() {
       await tester.enterText(find.byType(TextFormField).first, 'Test day');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Test day'));
+      await tester.scrollUntilVisible(
+        find.text('Test day'),
+        220,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.tap(find.text('Test day'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));

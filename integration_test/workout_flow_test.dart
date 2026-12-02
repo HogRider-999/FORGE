@@ -21,10 +21,14 @@ void main() {
       var db = ForgeDatabase.open(path);
       await tester.pumpWidget(ForgeApp(database: db));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.fitness_center));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Test squat');
       await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.play_circle_outline));
       await tester.pumpAndSettle();
@@ -77,6 +81,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(WorkoutRepository(db).history().single.id, id);
+      await tester.tap(find.byIcon(Icons.show_chart));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Workout notes'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Corrected note');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(WorkoutRepository(db).history().single.note, 'Corrected note');
       final archive = BackupExporter(db).export(createdAt: DateTime.now());
       final clean = ForgeDatabase.open(p.join(dir.path, 'clean.sqlite'));
       await BackupRestorer(clean).replace(

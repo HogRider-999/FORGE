@@ -6,6 +6,85 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test(
+    'finished workout changes require confirmation and a recoverable snapshot',
+    () async {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      final dir = await Directory.systemTemp.createTemp('forge-history-');
+      addTearDown(() => dir.delete(recursive: true));
+      final repo = WorkoutRepository(db);
+      ExerciseRepository(db).save(
+        const Exercise(
+          id: 'ex',
+          name: 'Squat',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: '',
+          archived: false,
+        ),
+      );
+      final now = DateTime.utc(2026);
+      repo.start('one', now);
+      repo.addExercise('one', 'item', 'ex');
+      repo.addSet('item', const WorkoutSet(id: 'entry', repetitions: 5));
+      repo.finish('one', now, note: 'Original');
+      final edited = const WorkoutSet(id: 'entry', repetitions: 8);
+      expect(() => repo.updateSet(edited), throwsStateError);
+      await expectLater(
+        repo.changeHistory(
+          'one',
+          confirmed: false,
+          safetyDirectory: dir,
+          delete: true,
+        ),
+        throwsArgumentError,
+      );
+      final invalidPath = File(p.join(dir.path, 'file'))..createSync();
+      await expectLater(
+        repo.changeHistory(
+          'one',
+          confirmed: true,
+          safetyDirectory: Directory(invalidPath.path),
+          note: 'Invalid',
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(repo.history().single.note, 'Original');
+      await expectLater(
+        repo.changeHistory(
+          'other',
+          confirmed: true,
+          safetyDirectory: dir,
+          set: edited,
+        ),
+        throwsStateError,
+      );
+      expect(repo.sets('item').single.repetitions, 5);
+      await repo.changeHistory(
+        'one',
+        confirmed: true,
+        safetyDirectory: dir,
+        set: edited,
+      );
+      final beforeDelete = await repo.changeHistory(
+        'one',
+        confirmed: true,
+        safetyDirectory: dir,
+        delete: true,
+      );
+      expect(repo.history(), isEmpty);
+      expect(repo.sets('item'), isEmpty);
+      await BackupRestorer(db).replace(
+        await beforeDelete.readAsBytes(),
+        confirmed: true,
+        safetyDirectory: dir,
+        now: now,
+      );
+      expect(repo.history().single.note, 'Original');
+      expect(repo.sets('item').single.repetitions, 8);
+    },
+  );
+
   test('active workout items can be reordered and removed without affecting history', () {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);

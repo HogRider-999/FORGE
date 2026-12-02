@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Added Home, Training and Progress navigation, today’s planned workouts, weekly totals and calendar filtering.
+- Finished sessions support confirmed set and note corrections and deletion, with a verified recoverable ZIP before each write. Training views show comparable prior sets.
 - Added an optional starter library of eight independently authored movements.
 - Added partial workout logging, three views, rest timing, history, programs,
   templates, schedules, schema v4 and legacy schema-3 backup compatibility.

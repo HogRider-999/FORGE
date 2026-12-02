@@ -1,23 +1,23 @@
 # FORGE
 
-## Current development checkpoint
+## Android training build
 
-The application currently includes a partial exercise library, workout logging,
-programs and schedules, and experimental local backup and restore. The training
-MVP is not yet complete; see [progress](docs/PROGRESS.md) for remaining gaps.
+FORGE stores workouts on the device. Open **Home → Exercises** to add common movements or create one. Use **Training** to start or resume a workout. For a scheduled session open **Home → Programs**, select a program and start its workout. **Progress** shows completed sessions and the training calendar. Tap a session to review its sets, correct a note or delete it. Historical changes save a verified safety copy before writing.
 
-With Flutter 3.50.1 on PATH, run `flutter pub get`, `flutter test`, and
-`flutter run -d <android-device-id>`. `flutter build apk --release` builds an
-APK; the current Android release configuration uses the debug signing key and
-is for local testing only. Local data is stored in the app-private support
-directory and is not encrypted. Backup and restore have emulator and automated
-tests but have not been verified on a physical device; retain independent copies.
-See [backup format and limitations](docs/BACKUP.md).
+**Home → Data and privacy** exports and imports a ZIP using the Android file picker. Keep exported copies outside the app. Both the database and ZIP are unencrypted. Restore previews record counts and asks for confirmation before replacing existing data. The Android emulator clean-install procedure and remaining platform limits are in [progress](docs/PROGRESS.md). See [backup format](docs/BACKUP.md).
 
-A planned local-first, user-controlled fitness management app for Android and Windows, with responsive Web for iPhone later. This package contains requirements, not an implemented app.
+With Flutter 3.50.1 on PATH, run the following commands.
 
-## Start development
-Extract the contents into a new project directory, not the old LIFT repository. Open Codex in that directory and provide the prompt in `START_CODEX.md`. `AGENTS.md` defines the operating rules; `docs/ROADMAP.md` defines the implementation order. Codex must inspect the environment first and document the actual build/setup commands after initialization.
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter test integration_test -d <android-device-id>
+flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Release packaging uses `flutter build apk --release` and currently has debug signing configured. Store distribution requires a separate signing identity.
 
 ## Specification index
 - `AGENTS.md` — autonomous agent instructions and engineering constraints.

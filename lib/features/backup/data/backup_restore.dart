@@ -17,30 +17,7 @@ class BackupRestorer {
     const validator = BackupValidator();
     final payload = validator._validate(input).payload;
 
-    final safetyBytes = BackupExporter(database).export(createdAt: now);
-    validator.validate(safetyBytes);
-    await safetyDirectory.create(recursive: true);
-    final folder = await safetyDirectory.createTemp('forge-safety-');
-    final file = File('${folder.path}${Platform.pathSeparator}backup.zip');
-    await file.writeAsBytes(safetyBytes, flush: true);
-    final saved = await file.readAsBytes();
-    if (sha256.convert(saved) != sha256.convert(safetyBytes)) {
-      throw StateError('Safety backup verification failed');
-    }
-    validator.validate(saved);
-    final savedZip = ZipDecoder().decodeBytes(
-      saved,
-      verify: true,
-      throwOnError: true,
-    );
-    final safetyData = savedZip.findFile('data.json')!.readBytes()!;
-
-    final db = database._db;
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      if (sha256.convert(_snapshotData(db)) != sha256.convert(safetyData)) {
-        throw StateError('Data changed after the safety backup');
-      }
+    return _withSafetyCopy(database, safetyDirectory, now, (db) {
       for (final table in BackupValidator._columns.keys.toList().reversed) {
         db.execute('DELETE FROM $table');
       }
@@ -56,11 +33,46 @@ class BackupRestorer {
       if (db.select('PRAGMA foreign_key_check').isNotEmpty) {
         throw StateError('Restore references are invalid');
       }
-      db.execute('COMMIT');
-      return file;
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
+    });
+  }
+}
+
+Future<File> _withSafetyCopy(
+  ForgeDatabase database,
+  Directory safetyDirectory,
+  DateTime now,
+  void Function(Database) change,
+) async {
+  const validator = BackupValidator();
+  final safetyBytes = BackupExporter(database).export(createdAt: now);
+  validator.validate(safetyBytes);
+  await safetyDirectory.create(recursive: true);
+  final folder = await safetyDirectory.createTemp('forge-safety-');
+  final file = File('${folder.path}${Platform.pathSeparator}backup.zip');
+  await file.writeAsBytes(safetyBytes, flush: true);
+  final saved = await file.readAsBytes();
+  if (sha256.convert(saved) != sha256.convert(safetyBytes)) {
+    throw StateError('Safety backup verification failed');
+  }
+  validator.validate(saved);
+  final savedZip = ZipDecoder().decodeBytes(
+    saved,
+    verify: true,
+    throwOnError: true,
+  );
+  final safetyData = savedZip.findFile('data.json')!.readBytes()!;
+
+  final db = database._db;
+  db.execute('BEGIN IMMEDIATE');
+  try {
+    if (sha256.convert(_snapshotData(db)) != sha256.convert(safetyData)) {
+      throw StateError('Data changed after the safety backup');
     }
+    change(db);
+    db.execute('COMMIT');
+    return file;
+  } catch (_) {
+    db.execute('ROLLBACK');
+    rethrow;
   }
 }

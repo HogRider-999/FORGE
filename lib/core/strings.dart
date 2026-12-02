@@ -10,6 +10,24 @@ class ForgeStrings {
       ForgeStrings(Localizations.localeOf(context));
 
   bool get _zh => locale.languageCode == 'zh';
+  String get historyChange => _zh ? '變更訓練紀錄' : 'Change workout record';
+  String get historyBackupNotice => _zh
+      ? '儲存前會在本機建立可還原的安全備份。'
+      : 'A recoverable safety backup will be saved on this device first.';
+  String get deleteWorkout => _zh ? '刪除這次訓練' : 'Delete workout';
+  String get historyFailure => _zh
+      ? '無法更新訓練紀錄。請檢查儲存空間後再試一次。'
+      : 'Could not update the workout. Check storage and try again.';
+  String get calendar => _zh ? '訓練日曆' : 'Training calendar';
+  String get allDates => _zh ? '所有日期' : 'All dates';
+  String weeklySummary(int sessions, int minutes) => _zh
+      ? '本週完成 $sessions 次訓練，共 $minutes 分鐘'
+      : 'Workouts this week: $sessions · $minutes min';
+  String previousResult(String result) =>
+      _zh ? '上次：$result' : 'Previous: $result';
+  String get home => _zh ? '首頁' : 'Home';
+  String get progress => _zh ? '進度' : 'Progress';
+  String get resumeWorkout => _zh ? '繼續訓練' : 'Resume workout';
   String get appearance => _zh ? '外觀' : 'Appearance';
   String get theme => _zh ? '主題' : 'Theme';
   String get system => _zh ? '跟隨系統' : 'System';

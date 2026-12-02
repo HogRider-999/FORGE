@@ -1,8 +1,15 @@
 # Progress
 
-Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
-emulator checks described below. The Training MVP is not yet usable.
-See the dated entries below for actual results and remaining acceptance work.
+Current milestone: Android v0.2 Training MVP. The offline training workflow is usable in a debug APK. Release-mode packaging is blocked on this Windows host. Earlier entries below describe the state at their respective checkpoints.
+
+## 2026-12-02 Android offline training verification
+
+- Home shows active training and today's scheduled templates or rest days. Progress shows local Monday–Sunday session counts and recorded elapsed minutes, a date filter, and finished workouts. All three logging views show comparable prior performance. Finished sets and notes can be corrected; deleting a finished session requires confirmation. Each change writes and verifies a private safety archive first.
+- `dart format --output=none --set-exit-if-changed lib test integration_test` and `flutter analyze --no-pub` passed. `flutter test --no-pub integration_test -d emulator-5554 --reporter expanded` passed all 47 tests, including all 44 existing/new regression cases running directly on Android and the three database, program and workout integration flows. The program integration test now scrolls to its lazily built template row on a compact screen.
+- A separate API 37 emulator with Wi-Fi and cellular data off exported eight exercises and a completed squat (60 kg × 8) through Android's Downloads picker. Removed the app only on this disposable emulator, installed the app again, verified the empty library, restored the ZIP after the count preview, force-stopped and cold-launched, and read the completed set in Progress. Corrected it to 9 reps, selected the workout day in the calendar, cancelled deletion, then confirmed deletion and verified the empty history.
+- `flutter build apk --debug --no-pub` and `flutter build apk --debug --split-per-abi --no-pub` passed. Universal debug APK installed and cold-started on emulator-5554. ARM64 phone package: `build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk`, SHA-256 `cd83de9bc293782c01edf7a76e2b0ec469c73e82b3bae744dcada8c9679c3ed2`. The English weekly-count label was reworded after the 47-test run. Analyzer, debug APK builds and cold launch were repeated after this wording change. No physical phone was connected.
+- Windows Application Control blocked the SDK's `flutter_tester.exe` and release `gen_snapshot.exe`. Retried the host test and ARM64-only release build with the same result. No host policy was changed. Recheck `flutter test --no-pub` and `flutter build apk --release --no-pub` on a host authorized to run those tools, then install and verify that artifact. No release tag.
+- Remaining product scope includes background timer notifications, additional program scheduling controls and the secondary roadmap modules. Rest deadlines persist locally and are visible after return to the app. The release gate and physical-device verification remain open.
 
 ### Common exercise library checkpoint
 - Added eight independently authored common movements through an explicit

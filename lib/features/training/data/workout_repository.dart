@@ -262,10 +262,44 @@ class WorkoutRepository {
     }
   }
 
-  void updateSet(WorkoutSet set) {
+  void updateSet(WorkoutSet set) => _writeSet(set, 'active');
+
+  Future<File> changeHistory(
+    String sessionId, {
+    required bool confirmed,
+    required Directory safetyDirectory,
+    WorkoutSet? set,
+    String? note,
+    bool delete = false,
+  }) async {
+    if (!confirmed ||
+        [set != null, note != null, delete].where((v) => v).length != 1) {
+      throw ArgumentError('Confirm one history change');
+    }
+    return _withSafetyCopy(database, safetyDirectory, DateTime.now(), (db) {
+      if (set != null) {
+        _writeSet(set, 'finished', sessionId: sessionId);
+      } else {
+        if (delete) {
+          db.execute(
+            "DELETE FROM workout_sessions WHERE id=? AND status='finished'",
+            [sessionId],
+          );
+        } else {
+          db.execute(
+            "UPDATE workout_sessions SET note=? WHERE id=? AND status='finished'",
+            [note, sessionId],
+          );
+        }
+        if (db.updatedRows != 1) throw StateError('Finished session not found');
+      }
+    });
+  }
+
+  void _writeSet(WorkoutSet set, String status, {String? sessionId}) {
     _validateSet(set);
     database._db.execute(
-      'UPDATE training_sets SET load_kg=?, repetitions=?, duration_seconds=?, distance_meters=?, completed=? WHERE id=?',
+      'UPDATE training_sets SET load_kg=?, repetitions=?, duration_seconds=?, distance_meters=?, completed=? WHERE id=? AND session_exercise_id IN (SELECT se.id FROM session_exercises se JOIN workout_sessions ws ON ws.id=se.session_id WHERE ws.status=? AND (? IS NULL OR ws.id=?))',
       [
         set.loadKg,
         set.repetitions,
@@ -273,6 +307,9 @@ class WorkoutRepository {
         set.distanceMeters,
         set.completed ? 1 : 0,
         set.id,
+        status,
+        sessionId,
+        sessionId,
       ],
     );
     if (database._db.updatedRows != 1) throw StateError('Set not found');
