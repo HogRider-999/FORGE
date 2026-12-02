@@ -1,15 +1,14 @@
 # Backup format and current limitations
 
 The Data and privacy page exports a ZIP using the system file picker. It contains
-all data in the current schema: preferences, exercises, workout sessions,
-session exercise snapshots and sets. `manifest.json` identifies format version 1,
-database schema 3, creation time, modules, units and the SHA-256 hash and size of
+all data in the current schema: preferences, exercises, programs, templates,
+schedules, workout sessions, exercise snapshots and sets. `manifest.json` identifies format version 1,
+database schema 4, creation time, modules, units and the SHA-256 hash and size of
 `data.json`. The data is a logical JSON snapshot, not a copy of a live database.
 The archive is **not encrypted**. A hash detects accidental corruption; it does
 not authenticate the archive or protect it from deliberate modification.
 
-Import currently supports only this format and exactly the current database
-schema. It previews record counts and, after explicit confirmation, replaces all
+Import currently supports this format for schemas 3 and 4. It previews record counts and, after explicit confirmation, replaces all
 current records. It does not merge or deduplicate. Before replacement the app
 creates, reads back and validates a private safety backup; it aborts if data
 changes after that snapshot and rolls back if any insert fails. The latest valid

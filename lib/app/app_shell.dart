@@ -55,6 +55,8 @@ class _AppShellState extends State<AppShell> {
           ),
           bottomNavigationBar: showNavigation && !expanded
               ? NavigationBar(
+                  labelBehavior:
+                      NavigationDestinationLabelBehavior.onlyShowSelected,
                   selectedIndex: selected,
                   onDestinationSelected: (index) =>
                       setState(() => selected = index),

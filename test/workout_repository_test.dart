@@ -6,6 +6,90 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('active workout items can be reordered and removed without affecting history', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    ExerciseRepository(db).save(
+      const Exercise(
+        id: 'ex',
+        name: 'Squat',
+        measurement: ExerciseMeasurement.loadReps,
+        equipment: '',
+        archived: false,
+      ),
+    );
+    final repo = WorkoutRepository(db);
+    final now = DateTime.utc(2026);
+    repo.start('draft', now);
+    for (final id in ['a', 'b', 'c']) {
+      repo.addExercise('draft', id, 'ex');
+    }
+    repo.moveExercise('draft', 'a', 2);
+    expect(repo.exercises('draft').map((e) => e.id), ['b', 'c', 'a']);
+    expect(() => repo.moveExercise('draft', 'b', 5), throwsArgumentError);
+    expect(repo.exercises('draft').map((e) => e.id), ['b', 'c', 'a']);
+    for (final id in ['one', 'two', 'three']) {
+      repo.addSet('a', WorkoutSet(id: id));
+    }
+    repo.moveSet('a', 'three', 0);
+    expect(repo.sets('a').map((s) => s.id), ['three', 'one', 'two']);
+    repo.removeSet('a', 'one');
+    expect(repo.sets('a').map((s) => s.id), ['three', 'two']);
+    repo.removeExercise('draft', 'b');
+    expect(repo.exercises('draft').map((e) => e.id), ['c', 'a']);
+    repo.finish('draft', now);
+    expect(() => repo.removeExercise('draft', 'a'), throwsStateError);
+    expect(() => repo.removeSet('a', 'two'), throwsStateError);
+    expect(repo.sets('a').map((s) => s.id), ['three', 'two']);
+  });
+
+  test(
+    'previous performance uses completed comparable position and snapshot mode',
+    () {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      ExerciseRepository(db).save(
+        const Exercise(
+          id: 'ex',
+          name: 'Squat',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: '',
+          archived: false,
+        ),
+      );
+      final repo = WorkoutRepository(db);
+      repo.start('first', DateTime.utc(2026));
+      repo.addExercise('first', 'item', 'ex');
+      repo.addSet(
+        'item',
+        const WorkoutSet(
+          id: 'set1',
+          loadKg: 40,
+          repetitions: 8,
+          completed: true,
+        ),
+      );
+      repo.addSet(
+        'item',
+        const WorkoutSet(id: 'set2', loadKg: 60, repetitions: 5),
+      );
+      repo.finish('first', DateTime.utc(2026, 1, 1, 1));
+      repo.start('second', DateTime.utc(2026, 1, 2));
+      expect(
+        repo.previousComparable('ex', ExerciseMeasurement.loadReps, 0)!.loadKg,
+        40,
+      );
+      expect(
+        repo.previousComparable('ex', ExerciseMeasurement.loadReps, 1),
+        isNull,
+      );
+      expect(
+        repo.previousComparable('ex', ExerciseMeasurement.time, 0),
+        isNull,
+      );
+    },
+  );
+
   test('v2 migration preserves library and settings', () {
     final dir = Directory.systemTemp.createTempSync('forge_migration_');
     addTearDown(() => dir.deleteSync(recursive: true));

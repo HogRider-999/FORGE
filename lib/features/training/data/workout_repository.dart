@@ -6,11 +6,19 @@ class WorkoutSession {
     required this.startedAt,
     required this.finishedAt,
     required this.note,
+    this.templateId,
+    this.templateName,
+    this.programId,
+    this.programName,
   });
   final String id;
   final DateTime startedAt;
   final DateTime? finishedAt;
   final String note;
+  final String? templateId;
+  final String? templateName;
+  final String? programId;
+  final String? programName;
   bool get isFinished => finishedAt != null;
 }
 
@@ -76,6 +84,10 @@ class WorkoutRepository {
         ? null
         : DateTime.parse(row['finished_at_utc'] as String).toUtc(),
     note: row['note'] as String,
+    templateId: row['template_id'] as String?,
+    templateName: row['template_name_snapshot'] as String?,
+    programId: row['program_id'] as String?,
+    programName: row['program_name_snapshot'] as String?,
   );
 
   void start(String id, DateTime at) {
@@ -90,6 +102,16 @@ class WorkoutRepository {
     database._db.execute(
       "UPDATE workout_sessions SET note=? WHERE id=? AND status='active'",
       [note, sessionId],
+    );
+    if (database._db.updatedRows != 1) {
+      throw StateError('Active workout not found');
+    }
+  }
+
+  void discardActive(String sessionId) {
+    database._db.execute(
+      "DELETE FROM workout_sessions WHERE id=? AND status='active'",
+      [sessionId],
     );
     if (database._db.updatedRows != 1) {
       throw StateError('Active workout not found');
@@ -167,6 +189,48 @@ class WorkoutRepository {
       )
       .toList(growable: false);
 
+  /// The same exercise, measurement mode and set position from a finished workout.
+  WorkoutSet? previousComparable(
+    String exerciseId,
+    ExerciseMeasurement mode,
+    int position,
+  ) {
+    if (position < 0) throw ArgumentError('Set position must be nonnegative');
+    final rows = database._db
+        .select(
+          '''SELECT ts.*, s.started_at_utc, s.id AS workout_id,
+        se.position AS exercise_position FROM training_sets ts
+      JOIN session_exercises se ON se.id = ts.session_exercise_id
+      JOIN workout_sessions s ON s.id = se.session_id
+      WHERE s.status = 'finished' AND se.exercise_id = ? AND se.measurement_snapshot = ?
+        AND ts.position = ? AND ts.completed = 1''',
+          [exerciseId, mode.name, position],
+        )
+        .toList();
+    rows.sort((a, b) {
+      final byDate = DateTime.parse(b['started_at_utc'] as String)
+          .compareTo(DateTime.parse(a['started_at_utc'] as String));
+      if (byDate != 0) return byDate;
+      final byWorkout = (a['workout_id'] as String).compareTo(
+        b['workout_id'] as String,
+      );
+      if (byWorkout != 0) return byWorkout;
+      return (b['exercise_position'] as int).compareTo(
+        a['exercise_position'] as int,
+      );
+    });
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return WorkoutSet(
+      id: row['id'] as String,
+      loadKg: (row['load_kg'] as num?)?.toDouble(),
+      repetitions: row['repetitions'] as int?,
+      durationSeconds: row['duration_seconds'] as int?,
+      distanceMeters: (row['distance_meters'] as num?)?.toDouble(),
+      completed: true,
+    );
+  }
+
   void addSet(String exerciseId, WorkoutSet set) {
     _validateSet(set);
     final db = database._db;
@@ -212,6 +276,138 @@ class WorkoutRepository {
       ],
     );
     if (database._db.updatedRows != 1) throw StateError('Set not found');
+  }
+
+  void removeExercise(String sessionId, String exerciseId) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireActiveSession(sessionId);
+      db.execute('DELETE FROM session_exercises WHERE id=? AND session_id=?', [
+        exerciseId,
+        sessionId,
+      ]);
+      if (db.updatedRows != 1) throw StateError('Exercise not found');
+      _reorder('session_exercises', 'session_id', sessionId);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void moveExercise(String sessionId, String exerciseId, int destination) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireActiveSession(sessionId);
+      _reorder(
+        'session_exercises',
+        'session_id',
+        sessionId,
+        movingId: exerciseId,
+        destination: destination,
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void removeSet(String sessionExerciseId, String setId) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireActiveExercise(sessionExerciseId);
+      db.execute(
+        'DELETE FROM training_sets WHERE id=? AND session_exercise_id=?',
+        [setId, sessionExerciseId],
+      );
+      if (db.updatedRows != 1) throw StateError('Set not found');
+      _reorder('training_sets', 'session_exercise_id', sessionExerciseId);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void moveSet(String sessionExerciseId, String setId, int destination) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireActiveExercise(sessionExerciseId);
+      _reorder(
+        'training_sets',
+        'session_exercise_id',
+        sessionExerciseId,
+        movingId: setId,
+        destination: destination,
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void _requireActiveSession(String id) {
+    if (database._db.select(
+      "SELECT id FROM workout_sessions WHERE id=? AND status='active'",
+      [id],
+    ).isEmpty) {
+      throw StateError('Active workout required');
+    }
+  }
+
+  void _requireActiveExercise(String id) {
+    if (database._db.select(
+      "SELECT se.id FROM session_exercises se JOIN workout_sessions s ON s.id=se.session_id WHERE se.id=? AND s.status='active'",
+      [id],
+    ).isEmpty) {
+      throw StateError('Active session exercise required');
+    }
+  }
+
+  // All rows are shifted above the current maximum before assigning contiguous
+  // positions; this avoids transient uniqueness collisions during a reorder.
+  void _reorder(
+    String table,
+    String parentColumn,
+    String parentId, {
+    String? movingId,
+    int? destination,
+  }) {
+    final db = database._db;
+    final rows = db.select(
+      'SELECT id, position FROM $table WHERE $parentColumn=? ORDER BY position',
+      [parentId],
+    );
+    final ids = rows.map((row) => row['id'] as String).toList();
+    if (movingId != null) {
+      final old = ids.indexOf(movingId);
+      if (old < 0 ||
+          destination == null ||
+          destination < 0 ||
+          destination >= ids.length) {
+        throw ArgumentError('Invalid reorder destination');
+      }
+      ids.insert(destination, ids.removeAt(old));
+    }
+    if (rows.isEmpty) return;
+    final maxPosition = rows.last['position'] as int;
+    if (maxPosition > 1000000000) throw StateError('Invalid item position');
+    db.execute('UPDATE $table SET position=position+? WHERE $parentColumn=?', [
+      maxPosition + 1,
+      parentId,
+    ]);
+    for (final (index, id) in ids.indexed) {
+      db.execute(
+        'UPDATE $table SET position=? WHERE id=? AND $parentColumn=?',
+        [index, id, parentId],
+      );
+    }
   }
 
   void _validateSet(WorkoutSet set) {

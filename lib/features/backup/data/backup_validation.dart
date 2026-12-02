@@ -6,12 +6,18 @@ class BackupPreview {
   final Map<String, int> counts;
 }
 
+class _ValidatedBackup {
+  const _ValidatedBackup(this.preview, this.payload);
+  final BackupPreview preview;
+  final Map<String, dynamic> payload;
+}
+
 class BackupValidator {
   const BackupValidator();
   static const _maxArchiveBytes = 10 * 1024 * 1024;
   static const _maxEntryBytes = 20 * 1024 * 1024;
   static const _maxRows = 100000;
-  static const _columns = <String, Map<String, String>>{
+  static const _columnsV3 = <String, Map<String, String>>{
     'preferences': {'key': 'text', 'value': 'text'},
     'exercises': {
       'id': 'text',
@@ -48,7 +54,79 @@ class BackupValidator {
     },
   };
 
-  BackupPreview validate(Uint8List bytes) {
+  static const _columns = <String, Map<String, String>>{
+    'preferences': {'key': 'text', 'value': 'text'},
+    'exercises': {
+      'id': 'text',
+      'name': 'text',
+      'measurement': 'text',
+      'equipment': 'text',
+      'archived': 'int',
+    },
+    'programs': {
+      'id': 'text',
+      'name': 'text',
+      'schedule_kind': 'text',
+      'cycle_position': 'int',
+      'archived': 'int',
+    },
+    'workout_templates': {
+      'id': 'text',
+      'program_id': 'text',
+      'name': 'text',
+      'position': 'int',
+      'note': 'text',
+      'archived': 'int',
+    },
+    'template_exercises': {
+      'id': 'text',
+      'template_id': 'text',
+      'exercise_id': 'text',
+      'position': 'int',
+      'target_sets': 'int',
+    },
+    'schedule_slots': {
+      'id': 'text',
+      'program_id': 'text',
+      'position': 'int',
+      'weekday': 'int?',
+      'template_id': 'text?',
+    },
+    'workout_sessions': {
+      'id': 'text',
+      'status': 'text',
+      'started_at_utc': 'text',
+      'finished_at_utc': 'text?',
+      'note': 'text',
+      'template_id': 'text?',
+      'template_name_snapshot': 'text?',
+      'program_id': 'text?',
+      'program_name_snapshot': 'text?',
+    },
+    'session_exercises': {
+      'id': 'text',
+      'session_id': 'text',
+      'exercise_id': 'text',
+      'position': 'int',
+      'name_snapshot': 'text',
+      'measurement_snapshot': 'text',
+      'equipment_snapshot': 'text',
+    },
+    'training_sets': {
+      'id': 'text',
+      'session_exercise_id': 'text',
+      'position': 'int',
+      'load_kg': 'number?',
+      'repetitions': 'int?',
+      'duration_seconds': 'int?',
+      'distance_meters': 'number?',
+      'completed': 'int',
+    },
+  };
+
+  BackupPreview validate(Uint8List bytes) => _validate(bytes).preview;
+
+  _ValidatedBackup _validate(Uint8List bytes) {
     if (bytes.isEmpty || bytes.length > _maxArchiveBytes) {
       throw const FormatException('Invalid archive size');
     }
@@ -105,7 +183,8 @@ class BackupValidator {
         manifest['format_version'] is! int ||
         manifest['format_version'] != 1 ||
         manifest['schema_version'] is! int ||
-        manifest['schema_version'] != ForgeDatabase.schemaVersion) {
+        (manifest['schema_version'] != 3 &&
+            manifest['schema_version'] != ForgeDatabase.schemaVersion)) {
       throw const FormatException('Unsupported backup format');
     }
     final created = manifest['created_at_utc'];
@@ -134,11 +213,48 @@ class BackupValidator {
         entries.single['sha256'] != sha256.convert(dataBytes).toString()) {
       throw const FormatException('Backup checksum mismatch');
     }
-    final payload = jsonDecode(utf8.decode(dataBytes));
-    if (payload is! Map<String, dynamic> ||
-        payload.length != _columns.length ||
-        !payload.keys.toSet().containsAll(_columns.keys)) {
+    final rawPayload = jsonDecode(utf8.decode(dataBytes));
+    final sourceColumns = manifest['schema_version'] == 3
+        ? _columnsV3
+        : _columns;
+    if (rawPayload is! Map<String, dynamic> ||
+        rawPayload.length != sourceColumns.length ||
+        !rawPayload.keys.toSet().containsAll(sourceColumns.keys)) {
       throw const FormatException('Unexpected data schema');
+    }
+    var sourceCount = 0;
+    for (final entry in sourceColumns.entries) {
+      final rows = rawPayload[entry.key];
+      if (rows is! List || (sourceCount += rows.length) > _maxRows) {
+        throw const FormatException('Invalid row count');
+      }
+      for (final row in rows) {
+        if (row is! Map<String, dynamic> ||
+            row.length != entry.value.length ||
+            !row.keys.toSet().containsAll(entry.value.keys)) {
+          throw const FormatException('Invalid record');
+        }
+      }
+    }
+    final payload = <String, dynamic>{...rawPayload};
+    if (manifest['schema_version'] == 3) {
+      payload.addAll({
+        'programs': <Object>[],
+        'workout_templates': <Object>[],
+        'template_exercises': <Object>[],
+        'schedule_slots': <Object>[],
+      });
+      payload['workout_sessions'] = (rawPayload['workout_sessions'] as List)
+          .map(
+            (row) => <String, dynamic>{
+              ...row as Map<String, dynamic>,
+              'template_id': null,
+              'template_name_snapshot': null,
+              'program_id': null,
+              'program_name_snapshot': null,
+            },
+          )
+          .toList();
     }
     final temporary = ForgeDatabase.open(':memory:');
     final db = temporary._db;
@@ -200,8 +316,37 @@ class BackupValidator {
       if (db.select('PRAGMA foreign_key_check').isNotEmpty) {
         throw const FormatException('Invalid references');
       }
+      if (db.select(
+            '''SELECT s.id FROM schedule_slots s
+          JOIN programs p ON p.id=s.program_id
+          LEFT JOIN workout_templates t ON t.id=s.template_id
+          WHERE (t.id IS NOT NULL AND t.program_id != s.program_id)
+            OR (p.schedule_kind='weekly' AND (s.weekday IS NULL OR s.position != s.weekday-1))
+            OR (p.schedule_kind='rotating' AND s.weekday IS NOT NULL)
+            OR p.schedule_kind='flexible' LIMIT 1''',
+          ).isNotEmpty ||
+          db.select(
+            '''SELECT p.id FROM programs p LEFT JOIN schedule_slots s ON s.program_id=p.id
+            GROUP BY p.id HAVING (p.schedule_kind='rotating' AND COUNT(s.id)>0 AND
+              (MIN(s.position)!=0 OR MAX(s.position)!=COUNT(s.id)-1 OR p.cycle_position>=COUNT(s.id)))
+            OR (p.schedule_kind!='rotating' AND p.cycle_position!=0)
+            OR (p.schedule_kind='rotating' AND COUNT(s.id)=0 AND p.cycle_position!=0) LIMIT 1''',
+          ).isNotEmpty ||
+          db.select(
+            '''SELECT id FROM workout_sessions WHERE
+            (template_id IS NULL AND template_name_snapshot IS NOT NULL) OR
+            (template_id IS NOT NULL AND template_name_snapshot IS NULL) OR
+            (program_id IS NULL AND program_name_snapshot IS NOT NULL) OR
+            (program_id IS NOT NULL AND program_name_snapshot IS NULL) LIMIT 1''',
+          ).isNotEmpty ||
+          db.select(
+            '''SELECT s.id FROM workout_sessions s JOIN workout_templates t ON t.id=s.template_id
+            WHERE s.program_id IS NULL OR s.program_id != t.program_id LIMIT 1''',
+          ).isNotEmpty) {
+        throw const FormatException('Invalid program relationships');
+      }
       db.execute('ROLLBACK');
-      return BackupPreview(Map.unmodifiable(counts));
+      return _ValidatedBackup(BackupPreview(Map.unmodifiable(counts)), payload);
     } catch (_) {
       if (db.autocommit == false) db.execute('ROLLBACK');
       rethrow;

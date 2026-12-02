@@ -5,9 +5,11 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
 
 part '../features/training/data/exercise_repository.dart';
 part '../features/training/data/workout_repository.dart';
+part '../features/training/data/program_repository.dart';
 part '../features/backup/data/backup_export.dart';
 part '../features/backup/data/backup_validation.dart';
 part '../features/backup/data/backup_restore.dart';
@@ -21,7 +23,7 @@ class UnsupportedDatabaseVersion implements Exception {
 class ForgeDatabase {
   ForgeDatabase._(this._db);
   final Database _db;
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   static ForgeDatabase open(String path) {
     final db = sqlite3.open(path);
@@ -111,6 +113,60 @@ class ForgeDatabase {
           rethrow;
         }
       }
+      if (version < 4) {
+        db.execute('BEGIN IMMEDIATE');
+        try {
+          db.execute('''CREATE TABLE programs (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+            schedule_kind TEXT NOT NULL CHECK(schedule_kind IN ('weekly','rotating','flexible')),
+            cycle_position INTEGER NOT NULL DEFAULT 0 CHECK(cycle_position >= 0),
+            archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))
+          )''');
+          db.execute('''CREATE TABLE workout_templates (
+            id TEXT PRIMARY KEY NOT NULL,
+            program_id TEXT NOT NULL REFERENCES programs(id),
+            name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+            position INTEGER NOT NULL CHECK(position >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)),
+            UNIQUE(program_id, position)
+          )''');
+          db.execute('''CREATE TABLE template_exercises (
+            id TEXT PRIMARY KEY NOT NULL,
+            template_id TEXT NOT NULL REFERENCES workout_templates(id),
+            exercise_id TEXT NOT NULL REFERENCES exercises(id),
+            position INTEGER NOT NULL CHECK(position >= 0),
+            target_sets INTEGER NOT NULL CHECK(target_sets BETWEEN 1 AND 20),
+            UNIQUE(template_id, position)
+          )''');
+          db.execute('''CREATE TABLE schedule_slots (
+            id TEXT PRIMARY KEY NOT NULL,
+            program_id TEXT NOT NULL REFERENCES programs(id),
+            position INTEGER NOT NULL CHECK(position >= 0),
+            weekday INTEGER CHECK(weekday IS NULL OR weekday BETWEEN 1 AND 7),
+            template_id TEXT REFERENCES workout_templates(id),
+            UNIQUE(program_id, position), UNIQUE(program_id, weekday)
+          )''');
+          db.execute(
+            'ALTER TABLE workout_sessions ADD COLUMN template_id TEXT REFERENCES workout_templates(id)',
+          );
+          db.execute(
+            'ALTER TABLE workout_sessions ADD COLUMN template_name_snapshot TEXT',
+          );
+          db.execute(
+            'ALTER TABLE workout_sessions ADD COLUMN program_id TEXT REFERENCES programs(id)',
+          );
+          db.execute(
+            'ALTER TABLE workout_sessions ADD COLUMN program_name_snapshot TEXT',
+          );
+          db.execute('PRAGMA user_version = 4');
+          db.execute('COMMIT');
+        } catch (_) {
+          db.execute('ROLLBACK');
+          rethrow;
+        }
+      }
       return ForgeDatabase._(db);
     } catch (_) {
       db.close();
@@ -130,6 +186,19 @@ class ForgeDatabase {
       'INSERT INTO preferences (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       [key, value],
     );
+  }
+
+  void setPreferences(Map<String, String> values) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      for (final entry in values.entries) {
+        setPreference(entry.key, entry.value);
+      }
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   void close() => _db.close();

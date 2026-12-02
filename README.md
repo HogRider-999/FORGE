@@ -2,9 +2,9 @@
 
 ## Current development checkpoint
 
-The application currently provides an appearance screen, a partial custom
-exercise library, and experimental local backup and restore. It does not yet
-provide workout recording and is not a complete training app.
+The application currently includes a partial exercise library, workout logging,
+programs and schedules, and experimental local backup and restore. The training
+MVP is not yet complete; see [progress](docs/PROGRESS.md) for remaining gaps.
 
 With Flutter 3.50.1 on PATH, run `flutter pub get`, `flutter test`, and
 `flutter run -d <android-device-id>`. `flutter build apk --release` builds an

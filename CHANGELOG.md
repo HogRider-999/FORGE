@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Added partial workout logging, three views, rest timing, history, programs,
+  templates, schedules, schema v4 and legacy schema-3 backup compatibility.
 - Added experimental versioned ZIP export and validated replace restore, with
   user confirmation, pre-restore safety copies and safety-copy export.
 - Added an internal workout persistence layer with draft recovery, exercise

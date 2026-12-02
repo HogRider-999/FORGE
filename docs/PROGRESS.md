@@ -4,6 +4,27 @@ Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
 emulator checks described below. The Training MVP is not yet usable.
 See the dated entries below for actual results and remaining acceptance work.
 
+### 2026-12-02 Android training checkpoint (v0.2 still in progress)
+- Added an ad hoc workout screen with persisted drafts, sets and notes; table,
+  focus and mixed views share the same data. Added exercise/set reordering and
+  confirmed removal, deadline-based rest timers, previous comparable sets,
+  finish/discard confirmation, and read-only history.
+- Added programs, templates, weekly/rotating/flexible schedules, manual cycle
+  advancement and scheduled template starts. Starting a template snapshots its
+  program, template and exercises and creates target sets transactionally.
+  Schema v4 and backup import of schema v3 are covered by automated tests.
+- `flutter analyze` and `flutter test` passed (41 tests). On the API 37 Android
+  emulator, `integration_test/program_flow_test.dart` and
+  `integration_test/workout_flow_test.dart` passed, and the release APK was
+  built, installed and cold-started. It is debug-signed; no physical-device
+  testing has been performed.
+- The v0.2 gate is not complete: built-in exercise data, history editing and
+  deletion, a calendar, complete template/program editing and schedule changes,
+  richer accessibility and full clean-install restore verification remain.
+  Notifications for rest timers are not implemented. No milestone tag was made.
+  Next complete these gaps, rerun the full offline acceptance workflow and only
+  then mark the Android training MVP complete.
+
 ### Portable backup checkpoint (partial MVP)
 - Added schema-3 ZIP export, size and entry checks, JSON type and reference
   validation, SHA-256 verification, preview and explicit replace confirmation.

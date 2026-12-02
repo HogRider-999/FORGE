@@ -15,15 +15,7 @@ class BackupRestorer {
     if (!confirmed) throw StateError('Explicit confirmation required');
     final input = Uint8List.fromList(source);
     const validator = BackupValidator();
-    validator.validate(input);
-    final archive = ZipDecoder().decodeBytes(
-      input,
-      verify: true,
-      throwOnError: true,
-    );
-    final payload = jsonDecode(
-      utf8.decode(archive.findFile('data.json')!.readBytes()!),
-    ) as Map<String, dynamic>;
+    final payload = validator._validate(input).payload;
 
     final safetyBytes = BackupExporter(database).export(createdAt: now);
     validator.validate(safetyBytes);

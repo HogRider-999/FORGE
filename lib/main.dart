@@ -10,6 +10,8 @@ import 'core/theme.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
 import 'features/training/presentation/exercise_page.dart';
+import 'features/training/presentation/workout_page.dart';
+import 'features/training/presentation/program_page.dart';
 import 'features/backup/presentation/backup_page.dart';
 import 'infrastructure/forge_database.dart';
 
@@ -106,6 +108,16 @@ class _ForgeAppState extends State<ForgeApp> {
               label: strings.exercises,
               icon: Icons.fitness_center,
               page: ExercisePage(database: widget.database),
+            ),
+            ShellDestination(
+              label: strings.training,
+              icon: Icons.play_circle_outline,
+              page: WorkoutPage(database: widget.database),
+            ),
+            ShellDestination(
+              label: strings.programs,
+              icon: Icons.view_list_outlined,
+              page: ProgramPage(database: widget.database),
             ),
             ShellDestination(
               label: strings.dataPrivacy,

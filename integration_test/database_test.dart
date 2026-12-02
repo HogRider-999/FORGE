@@ -24,6 +24,29 @@ void main() {
           archived: false,
         ),
       );
+      final programs = ProgramRepository(first);
+      programs.createProgram(
+        'integration-program',
+        'Program',
+        ProgramSchedule.weekly,
+      );
+      programs.createTemplate(
+        'integration-template',
+        'integration-program',
+        'Day',
+      );
+      programs.addExercise(
+        'integration-template-item',
+        'integration-template',
+        'integration-exercise',
+        3,
+      );
+      programs.setWeekly(
+        'integration-monday',
+        'integration-program',
+        1,
+        'integration-template',
+      );
       final workouts = WorkoutRepository(first);
       workouts.start('integration-workout', DateTime.utc(2026));
       workouts.addExercise(
@@ -60,6 +83,11 @@ void main() {
       );
       expect(await safety.exists(), isTrue);
       expect(WorkoutRepository(clean).active()!.id, 'integration-workout');
+      expect(ProgramRepository(clean).programs().single.name, 'Program');
+      expect(
+        ProgramRepository(clean).slots('integration-program').single.templateId,
+        'integration-template',
+      );
       expect(
         WorkoutRepository(clean)
             .sets('integration-session-exercise')
