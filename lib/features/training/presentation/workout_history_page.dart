@@ -9,35 +9,13 @@ class WorkoutHistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<WorkoutHistoryPage> {
-  late final controller = WorkoutController(widget.database);
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
+  late final workouts = WorkoutRepository(widget.database);
   DateTime? selected;
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
-    final history = controller.workouts.history();
-    final today = DateTime.now();
-    final monday = DateTime(
-      today.year,
-      today.month,
-      today.day - today.weekday + 1,
-    );
-    final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
-    final weekly = history.where(
-      (item) =>
-          !item.startedAt.isBefore(monday) &&
-          item.startedAt.isBefore(nextMonday),
-    );
-    final seconds = weekly.fold<int>(
-      0,
-      (sum, item) =>
-          sum + item.finishedAt!.difference(item.startedAt).inSeconds,
-    );
+    final history = workouts.history();
+    final week = workouts.weekTotals(DateTime.now());
     final sessions = history
         .where(
           (item) =>
@@ -87,7 +65,7 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                 if (index == 0 && selected == null) {
                   return Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(s.weeklySummary(weekly.length, seconds ~/ 60)),
+                    child: Text(s.weeklySummary(week.sessions, week.minutes)),
                   );
                 }
                 final session = sessions[index - (selected == null ? 1 : 0)];
@@ -103,15 +81,15 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                   onTap: () async {
                     await Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => _HistoryDetailPage(
-                          controller: controller,
+                        builder: (_) => WorkoutRecordPage(
+                          workouts: workouts,
                           session: session,
                         ),
                       ),
                     );
                     if (mounted) {
                       setState(() {
-                        if (!controller.workouts.history().any(
+                        if (!workouts.history().any(
                           (item) => DateUtils.isSameDay(
                             selected,
                             item.startedAt.toLocal(),
@@ -135,15 +113,19 @@ String _localDate(BuildContext context, DateTime instant) {
   return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
 }
 
-class _HistoryDetailPage extends StatefulWidget {
-  const _HistoryDetailPage({required this.controller, required this.session});
-  final WorkoutController controller;
+class WorkoutRecordPage extends StatefulWidget {
+  const WorkoutRecordPage({
+    super.key,
+    required this.workouts,
+    required this.session,
+  });
+  final WorkoutRepository workouts;
   final WorkoutSession session;
   @override
-  State<_HistoryDetailPage> createState() => _HistoryDetailState();
+  State<WorkoutRecordPage> createState() => _HistoryDetailState();
 }
 
-class _HistoryDetailState extends State<_HistoryDetailPage> {
+class _HistoryDetailState extends State<WorkoutRecordPage> {
   bool busy = false;
   late String note = widget.session.note;
 
@@ -175,7 +157,7 @@ class _HistoryDetailState extends State<_HistoryDetailPage> {
     if (confirmed != true || !mounted) return;
     setState(() => busy = true);
     try {
-      await widget.controller.workouts.changeHistory(
+      await widget.workouts.changeHistory(
         widget.session.id,
         confirmed: true,
         safetyDirectory: await SystemBackupFileAccess().safetyDirectory(),
@@ -230,9 +212,9 @@ class _HistoryDetailState extends State<_HistoryDetailPage> {
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
-    final controller = widget.controller;
+    final workouts = widget.workouts;
     final session = widget.session;
-    final exercises = controller.exercises(session.id);
+    final exercises = workouts.exercises(session.id);
     return Scaffold(
       appBar: AppBar(
         title: Text(s.history),
@@ -264,8 +246,8 @@ class _HistoryDetailState extends State<_HistoryDetailPage> {
           for (final exercise in exercises) ...[
             const SizedBox(height: 16),
             Text(exercise.name, style: Theme.of(context).textTheme.titleLarge),
-            if (controller.sets(exercise.id).isEmpty) Text(s.noSets),
-            for (final (index, entry) in controller.sets(exercise.id).indexed)
+            if (workouts.sets(exercise.id).isEmpty) Text(s.noSets),
+            for (final (index, entry) in workouts.sets(exercise.id).indexed)
               ListTile(
                 onTap: busy
                     ? null

@@ -111,7 +111,8 @@ void main() {
     await tester.tap(find.byType(SwitchListTile));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('50.0 kg · 8 reps'), findsOneWidget);
+    expect(find.text('50.0'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
     final repo = WorkoutRepository(db);
     expect(repo.active()!.note, 'Draft note');
     final sessionId = repo.active()!.id;
@@ -144,7 +145,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text('50.0 kg · 8 reps'), findsOneWidget);
+    expect(find.text('50.0'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
     expect(find.text('Draft note'), findsOneWidget);
     expect(find.textContaining('Rest remaining'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));

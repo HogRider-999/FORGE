@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Android training MVP (2026-12-03)
+- Added a training dashboard with direct scheduled and ad hoc starts, draft recovery, weekly measurements and the latest workout.
+- Applied the FORGE palette, typography, compact navigation, form and button styles to shared screens. Table logging shows measurement-specific columns alongside the previous comparable set.
 - Added Home, Training and Progress navigation, today’s planned workouts, weekly totals and calendar filtering.
 - Finished sessions support confirmed set and note corrections and deletion, with a verified recoverable ZIP before each write. Training views show comparable prior sets.
 - Added an optional starter library of eight independently authored movements.

@@ -58,6 +58,50 @@ class WorkoutRepository {
   const WorkoutRepository(this.database);
   final ForgeDatabase database;
 
+  ({int sessions, int sets, int minutes}) weekTotals(DateTime date) {
+    final local = date.toLocal();
+    final monday = DateTime(
+      local.year,
+      local.month,
+      local.day - local.weekday + 1,
+    );
+    final next = DateTime(monday.year, monday.month, monday.day + 7);
+    final row = database._db
+        .select(
+          """
+      WITH sessions AS (
+        SELECT *, CASE WHEN substr(started_at_utc,20,1)='.' THEN
+          substr(started_at_utc,1,19) || ltrim(substr(started_at_utc,21),'0123456789')
+          ELSE started_at_utc END AS whole_second FROM workout_sessions WHERE status='finished'
+      ), week AS (
+        SELECT id, started_at_utc, finished_at_utc FROM sessions
+        WHERE unixepoch(whole_second)>=? AND unixepoch(whole_second)<?
+      )
+      SELECT COUNT(*) AS sessions, COALESCE(SUM(ROUND((julianday(finished_at_utc)-julianday(started_at_utc))*86400000)),0) AS ms,
+        (SELECT COUNT(*) FROM week w JOIN session_exercises e ON e.session_id=w.id
+        JOIN training_sets t ON t.session_exercise_id=e.id WHERE t.completed=1) AS sets FROM week
+    """,
+          [
+            monday.millisecondsSinceEpoch ~/ 1000,
+            next.millisecondsSinceEpoch ~/ 1000,
+          ],
+        )
+        .single;
+    return (
+      sessions: row['sessions'] as int,
+      sets: row['sets'] as int,
+      minutes: (row['ms'] as num) ~/ 60000,
+    );
+  }
+
+  WorkoutSession? latestFinished() {
+    final rows = database._db.select("""
+      SELECT * FROM workout_sessions WHERE status='finished'
+      ORDER BY julianday(finished_at_utc) DESC, id LIMIT 1
+    """);
+    return rows.isEmpty ? null : _session(rows.first);
+  }
+
   WorkoutSession? active() {
     final rows = database._db.select(
       "SELECT * FROM workout_sessions WHERE status = 'active'",

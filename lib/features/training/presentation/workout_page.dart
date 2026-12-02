@@ -9,6 +9,7 @@ import '../../backup/presentation/backup_page.dart';
 import '../application/workout_controller.dart';
 
 part 'workout_history_page.dart';
+part 'workout_set_table.dart';
 
 enum WorkoutView { table, focus, mixed }
 
@@ -333,12 +334,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
     int exerciseCount,
   ) {
     final sets = controller.sets(exercise.id);
-    Widget summary(int index, WorkoutSet entry) {
+    WorkoutSet? previousAt(int index) {
       final key = (exercise.exerciseId, exercise.measurement, index);
-      final previous = previousSets.putIfAbsent(
+      return previousSets.putIfAbsent(
         key,
         () => controller.workouts.previousComparable(key.$1, key.$2, key.$3),
       );
+    }
+
+    Widget summary(int index, WorkoutSet entry) {
+      final previous = previousAt(index);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -405,43 +410,35 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ),
             ],
           ),
-        for (final (index, entry) in visible)
-          if (view == WorkoutView.mixed)
-            ExpansionTile(
-              title: Text(s.setLabel(index + 1)),
-              subtitle: summary(index, entry),
-              children: [
-                if (exercise.equipment.isNotEmpty)
-                  ListTile(
-                    title: Text(s.equipment),
-                    subtitle: Text(exercise.equipment),
-                  ),
-                ListTile(title: Text(entry.completed ? s.done : s.pending)),
-                TextButton(
-                  onPressed: () => _editSet(exercise, entry),
-                  child: Text(s.editSet),
-                ),
-                _actions(
-                  s,
-                  canMoveUp: index > 0,
-                  canMoveDown: index < sets.length - 1,
-                  onSelected: (action) =>
-                      _setAction(action, exercise, entry, index),
-                ),
-              ],
-            )
-          else
-            ListTile(
-              title: Text(s.setLabel(index + 1)),
-              subtitle: summary(index, entry),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+        if (view == WorkoutView.table && sets.isNotEmpty)
+          _WorkoutSetTable(
+            sets: sets,
+            measurement: exercise.measurement,
+            previous: previousAt,
+            edit: (set) => _editSet(exercise, set),
+            menu: (index, set) => _actions(
+              s,
+              canMoveUp: index > 0,
+              canMoveDown: index < sets.length - 1,
+              onSelected: (action) => _setAction(action, exercise, set, index),
+            ),
+          ),
+        if (view != WorkoutView.table)
+          for (final (index, entry) in visible)
+            if (view == WorkoutView.mixed)
+              ExpansionTile(
+                title: Text(s.setLabel(index + 1)),
+                subtitle: summary(index, entry),
                 children: [
-                  Icon(
-                    entry.completed
-                        ? Icons.check_circle_outline
-                        : Icons.circle_outlined,
-                    semanticLabel: entry.completed ? s.done : s.pending,
+                  if (exercise.equipment.isNotEmpty)
+                    ListTile(
+                      title: Text(s.equipment),
+                      subtitle: Text(exercise.equipment),
+                    ),
+                  ListTile(title: Text(entry.completed ? s.done : s.pending)),
+                  TextButton(
+                    onPressed: () => _editSet(exercise, entry),
+                    child: Text(s.editSet),
                   ),
                   _actions(
                     s,
@@ -451,9 +448,31 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         _setAction(action, exercise, entry, index),
                   ),
                 ],
+              )
+            else
+              ListTile(
+                title: Text(s.setLabel(index + 1)),
+                subtitle: summary(index, entry),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      entry.completed
+                          ? Icons.check_circle_outline
+                          : Icons.circle_outlined,
+                      semanticLabel: entry.completed ? s.done : s.pending,
+                    ),
+                    _actions(
+                      s,
+                      canMoveUp: index > 0,
+                      canMoveDown: index < sets.length - 1,
+                      onSelected: (action) =>
+                          _setAction(action, exercise, entry, index),
+                    ),
+                  ],
+                ),
+                onTap: () => _editSet(exercise, entry),
               ),
-              onTap: () => _editSet(exercise, entry),
-            ),
         OutlinedButton(
           onPressed: () => _editSet(exercise),
           child: Text(s.addSet),

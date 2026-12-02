@@ -2,7 +2,7 @@
 
 ## Android training build
 
-FORGE stores workouts on the device. Open **Home → Exercises** to add common movements or create one. Use **Training** to start or resume a workout. For a scheduled session open **Home → Programs**, select a program and start its workout. **Progress** shows completed sessions and the training calendar. Tap a session to review its sets, correct a note or delete it. Historical changes save a verified safety copy before writing.
+FORGE stores workouts on the device. Home shows today’s scheduled training, a start or resume action, the latest finished workout, and this week’s completed workouts, sets and minutes. The initial theme is dark. Appearance offers light and system modes as well. Open **Home → Exercises** to add common movements or create one. Use **Training** to start or resume a workout. For a scheduled session open **Home → Programs**, select a program and start its workout. **Progress** shows completed sessions and the training calendar. Tap a session to review its sets, correct a note or delete it. Historical changes save a verified safety copy before writing.
 
 **Home → Data and privacy** exports and imports a ZIP using the Android file picker. Keep exported copies outside the app. Both the database and ZIP are unencrypted. Restore previews record counts and asks for confirmation before replacing existing data. The Android emulator clean-install procedure and remaining platform limits are in [progress](docs/PROGRESS.md). See [backup format](docs/BACKUP.md).
 
@@ -13,11 +13,11 @@ flutter pub get
 flutter analyze
 flutter test
 flutter test integration_test -d <android-device-id>
-flutter build apk --debug
-adb install -r build/app/outputs/flutter-apk/app-debug.apk
+flutter build apk --release --no-tree-shake-icons
+adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Release packaging uses `flutter build apk --release` and currently has debug signing configured. Store distribution requires a separate signing identity.
+The release configuration currently uses the debug signing key. This build retains the complete bundled icon font. Store distribution requires a separate signing identity.
 
 ## Specification index
 - `AGENTS.md` — autonomous agent instructions and engineering constraints.

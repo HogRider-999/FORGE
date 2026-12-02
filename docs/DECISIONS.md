@@ -1,5 +1,8 @@
 # Decision log
 
+## 2026-12-03 — Dashboard and visual defaults
+Use the specified dark palette for new installations, with light, dark, and system choices retained. Render elapsed training time and completed sets from finished local sessions starting in the current local Monday–Sunday week. Rest days come from program slots. Both Home and Progress read the same weekly totals. No schema migration is required.
+
 ## 2026-12-02 — Editing completed workouts
 History changes and restore share a verified on-disk safety snapshot and transaction. Draft edits and historical corrections have separate write paths. The calendar groups by the local date on which a session started. Weekly totals count completed sessions starting Monday through Sunday in the current local time zone, and sum elapsed time before rounding down to whole minutes.
 

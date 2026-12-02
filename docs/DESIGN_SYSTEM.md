@@ -6,7 +6,7 @@ Style: professional minimalist, not a reskin of LIFT. Default accent Lime Green.
 |---|---|---|
 | background | #0A0A0A | #FAFAFA |
 | surface | #171717 | #FFFFFF |
-| border | #404040 | #D4D4D4 |
+| border | #292929 | #D4D4D4 |
 | text primary | #FAFAFA | #171717 |
 | text secondary | #A3A3A3 | #525252 |
 | brand accent | #A3E635 | #A3E635 |

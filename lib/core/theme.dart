@@ -1,22 +1,113 @@
 import 'package:material_ui/material_ui.dart';
 
 class ForgeTheme {
+  static const lime = Color(0xffa3e635);
+  static const radius = BorderRadius.all(Radius.circular(8));
+
   static ThemeData make(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: const Color(0xffa3e635),
-          brightness: brightness,
-        ).copyWith(
-          surface: dark ? const Color(0xff171717) : const Color(0xffffffff),
-          primary: dark ? const Color(0xffa3e635) : const Color(0xff4d7c0f),
+    final canvas = dark ? const Color(0xff0a0a0a) : const Color(0xfffafafa);
+    final panel = dark ? const Color(0xff171717) : const Color(0xffffffff);
+    final ink = dark ? const Color(0xfffafafa) : const Color(0xff171717);
+    final muted = dark ? const Color(0xffa3a3a3) : const Color(0xff525252);
+    final line = dark ? const Color(0xff292929) : const Color(0xffd4d4d4);
+    final accent = dark ? lime : const Color(0xff4d7c0f);
+    final scheme = ColorScheme.fromSeed(seedColor: lime, brightness: brightness)
+        .copyWith(
+          primary: accent,
+          onPrimary: dark ? canvas : panel,
+          surface: panel,
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          outline: muted,
+          outlineVariant: line,
+          surfaceContainer: panel,
+          surfaceContainerHigh: panel,
+          surfaceContainerHighest: panel,
+          surfaceTint: Colors.transparent,
+          secondary: accent,
+          secondaryContainer: line,
+          onSecondaryContainer: ink,
         );
-    return ThemeData(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: dark
-          ? const Color(0xff0a0a0a)
-          : const Color(0xfffafafa),
-      useMaterial3: true,
+    final shape = RoundedRectangleBorder(borderRadius: radius);
+    final border = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: muted),
+    );
+    final base = ThemeData(colorScheme: scheme);
+    final type = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    return base.copyWith(
+      scaffoldBackgroundColor: canvas,
+      dividerColor: line,
+      textTheme: type.copyWith(
+        headlineMedium: type.headlineMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1,
+        ),
+        titleLarge: type.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+        ),
+        labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      appBarTheme: AppBarThemeData(
+        backgroundColor: canvas,
+        foregroundColor: ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: panel,
+        height: 64,
+        indicatorColor: line,
+        indicatorShape: shape,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? accent : muted,
+          ),
+        ),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: panel,
+        indicatorColor: line,
+        indicatorShape: shape,
+        selectedIconTheme: IconThemeData(color: accent),
+        unselectedIconTheme: IconThemeData(color: muted),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: shape,
+          backgroundColor: lime,
+          foregroundColor: const Color(0xff0a0a0a),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: ink,
+          shape: shape,
+          side: BorderSide(color: muted),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: shape),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: panel,
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(color: accent, width: 2),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: panel,
+        shape: shape.copyWith(side: BorderSide(color: line)),
+      ),
+      dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
     );
   }
 }

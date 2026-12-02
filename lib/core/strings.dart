@@ -25,6 +25,16 @@ class ForgeStrings {
       : 'Workouts this week: $sessions · $minutes min';
   String previousResult(String result) =>
       _zh ? '上次：$result' : 'Previous: $result';
+  String get activeTraining => _zh ? '進行中的訓練' : 'Workout in progress';
+  String get lastWorkout => _zh ? '最近一次訓練' : 'Last workout';
+  String get thisWeek => _zh ? '本週訓練' : 'This week';
+  String get finishedSessions => _zh ? '完成訓練' : 'Workouts';
+  String get finishedSets => _zh ? '完成組數' : 'Completed sets';
+  String get minutes => _zh ? '分鐘' : 'Minutes';
+  String get todayTraining => _zh ? '今日訓練' : 'Today’s training';
+  String get workoutStartError => _zh
+      ? '無法開始訓練。請檢查課表中的動作是否已封存。'
+      : 'Could not start the workout. Check the program for archived exercises.';
   String get home => _zh ? '首頁' : 'Home';
   String get progress => _zh ? '進度' : 'Progress';
   String get resumeWorkout => _zh ? '繼續訓練' : 'Resume workout';
@@ -156,6 +166,11 @@ class ForgeStrings {
       _zh ? '休息剩餘 $time' : 'Rest remaining $time';
   String setLabel(int index) => _zh ? '第 $index 組' : 'Set $index';
   String get noRecordedValues => _zh ? '尚未輸入數值' : 'No values recorded';
+  String get previousColumn => _zh ? '上次' : 'Previous';
+  String get repsColumn => _zh ? '次數' : 'Reps';
+  String get kgUnit => _zh ? '公斤' : 'kg';
+  String get metersUnit => _zh ? '公尺' : 'm';
+  String get secondsUnit => _zh ? '秒' : 's';
   String get previousPerformance => _zh ? '上次紀錄' : 'Previous performance';
   String get noPrevious => _zh ? '沒有可比較的紀錄' : 'No comparable previous record';
   String get done => _zh ? '已完成' : 'Completed';

@@ -6,6 +6,34 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test('dashboard counts only finished sessions starting in this local week and completed sets', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WorkoutRepository(db);
+    final monday = DateTime(2026, 1, 5);
+    repo.start('old', monday.subtract(const Duration(microseconds: 1)));
+    repo.finish('old', monday);
+    repo.start('first', monday);
+    ExerciseRepository(db).save(
+      const Exercise(
+        id: 'squat',
+        name: 'Squat',
+        measurement: ExerciseMeasurement.loadReps,
+        equipment: '',
+        archived: false,
+      ),
+    );
+    repo.addExercise('first', 'one', 'squat');
+    repo.addSet(
+      'one',
+      const WorkoutSet(id: 'done', loadKg: 40, repetitions: 6, completed: true),
+    );
+    repo.addSet('one', const WorkoutSet(id: 'draft'));
+    repo.finish('first', monday.add(const Duration(minutes: 45)));
+    repo.start('active', monday);
+    expect(repo.weekTotals(monday), (sessions: 1, sets: 1, minutes: 45));
+  });
+
   test(
     'finished workout changes require confirmation and a recoverable snapshot',
     () async {

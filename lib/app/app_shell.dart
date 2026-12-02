@@ -33,7 +33,18 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final expanded = constraints.maxWidth >= 720;
         return Scaffold(
-          appBar: AppBar(title: const Text('FORGE')),
+          appBar: AppBar(
+            toolbarHeight: 52,
+            title: Text(
+              'FORGE',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w900, letterSpacing: 2.2),
+            ),
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(),
+            ),
+          ),
           body: Row(
             children: [
               if (showNavigation && expanded)
@@ -55,8 +66,7 @@ class _AppShellState extends State<AppShell> {
           ),
           bottomNavigationBar: showNavigation && !expanded
               ? NavigationBar(
-                  labelBehavior:
-                      NavigationDestinationLabelBehavior.onlyShowSelected,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                   selectedIndex: selected,
                   onDestinationSelected: (index) =>
                       setState(() => selected = index),

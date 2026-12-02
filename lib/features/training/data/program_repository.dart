@@ -615,6 +615,29 @@ class ProgramRepository {
     }
   }
 
+  List<({String programName, String? templateName, String? templateId})>
+  dashboardSchedule(DateTime today) => database._db
+      .select(
+        """
+      SELECT p.name AS program_name,t.name AS template_name,ss.template_id FROM programs p
+      JOIN schedule_slots ss ON ss.program_id=p.id
+      LEFT JOIN workout_templates t ON t.id=ss.template_id
+      WHERE p.archived=0 AND (ss.template_id IS NULL OR t.archived=0) AND
+        ((p.schedule_kind='weekly' AND ss.weekday=?) OR
+         (p.schedule_kind='rotating' AND ss.position=p.cycle_position))
+      ORDER BY p.name COLLATE NOCASE,p.id
+    """,
+        [today.toLocal().weekday],
+      )
+      .map(
+        (r) => (
+          programName: r['program_name'] as String,
+          templateName: r['template_name'] as String?,
+          templateId: r['template_id'] as String?,
+        ),
+      )
+      .toList();
+
   ScheduleSlot? scheduledSlot(TrainingProgram program, DateTime localDate) {
     final all = slots(program.id);
     if (program.schedule == ProgramSchedule.flexible || all.isEmpty) {

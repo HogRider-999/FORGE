@@ -5,6 +5,30 @@ import 'package:forge/core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'dashboard starts a scheduled workout and resumes the same draft',
+    (tester) async {
+      final db = ForgeDatabase.open(':memory:');
+      final programs = ProgramRepository(db);
+      programs.createProgram('weekly', 'Weekly', ProgramSchedule.weekly);
+      programs.createTemplate('day', 'weekly', 'Pull session');
+      programs.setWeekly('slot', 'weekly', DateTime.now().weekday, 'day');
+      await tester.pumpWidget(ForgeApp(database: db));
+      expect(find.text('Pull session'), findsOneWidget);
+      await tester.tap(find.byTooltip('Start scheduled workout'));
+      await tester.pumpAndSettle();
+      final repo = WorkoutRepository(db);
+      final id = repo.active()!.id;
+      expect(repo.active()!.templateId, 'day');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resume workout'));
+      await tester.pumpAndSettle();
+      expect(repo.active()!.id, id);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test('theme foreground and primary colors have readable contrast', () {
     for (final brightness in Brightness.values) {
       final scheme = ForgeTheme.make(brightness).colorScheme;
@@ -34,6 +58,8 @@ void main() {
   testWidgets('theme preference is persisted when selected', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
+    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<ThemeMode>));
@@ -51,6 +77,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
+    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Appearance'), findsWidgets);
@@ -73,6 +101,8 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();

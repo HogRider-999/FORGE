@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'features/training/presentation/training_dashboard.dart';
 import 'core/theme.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
@@ -74,7 +75,7 @@ class _ForgeAppState extends State<ForgeApp> {
         ThemeMode.values
             .where((m) => m.name == widget.database.preference('theme'))
             .firstOrNull ??
-        ThemeMode.system;
+        ThemeMode.dark;
   }
 
   @override
@@ -125,7 +126,7 @@ class _ForgeAppState extends State<ForgeApp> {
                           (m) => m.name == widget.database.preference('theme'),
                         )
                         .firstOrNull ??
-                    ThemeMode.system;
+                    ThemeMode.dark;
                 restoreEpoch++;
               }),
             ),
@@ -185,94 +186,7 @@ class _ForgeAppState extends State<ForgeApp> {
             ShellDestination(
               label: strings.home,
               icon: Icons.home_outlined,
-              page: Builder(
-                builder: (context) {
-                  final current = WorkoutRepository(widget.database).active();
-                  final programs = ProgramRepository(widget.database);
-                  final planned = <(String, String)>[];
-                  final today = DateTime.now();
-                  for (final program in programs.programs()) {
-                    final slot = programs.scheduledSlot(program, today);
-                    if (slot == null) continue;
-                    final template = slot.isRest
-                        ? strings.restDay
-                        : programs
-                              .templates(program.id)
-                              .where((t) => t.id == slot.templateId)
-                              .firstOrNull
-                              ?.name;
-                    if (template != null) planned.add((program.name, template));
-                  }
-                  return ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Text(
-                        strings.home,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      ListTile(
-                        title: Text(
-                          current == null
-                              ? strings.noWorkout
-                              : strings.resumeWorkout,
-                        ),
-                        subtitle: current == null
-                            ? null
-                            : Text(
-                                MaterialLocalizations.of(
-                                  context,
-                                ).formatMediumDate(current.startedAt.toLocal()),
-                              ),
-                        onTap: current == null
-                            ? null
-                            : () =>
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => Scaffold(
-                                        appBar: AppBar(
-                                          title: Text(strings.training),
-                                        ),
-                                        body: WorkoutPage(
-                                          database: widget.database,
-                                        ),
-                                      ),
-                                    ),
-                                  ).then((_) {
-                                    if (mounted) setState(() {});
-                                  }),
-                      ),
-                      if (planned.isNotEmpty)
-                        Text(
-                          strings.today,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      for (final (program, template) in planned)
-                        ListTile(
-                          title: Text(template),
-                          subtitle: Text(program),
-                        ),
-                      for (final tool in tools)
-                        ListTile(
-                          leading: Icon(tool.icon),
-                          title: Text(tool.label),
-                          onTap: () =>
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => Scaffold(
-                                    appBar: AppBar(title: Text(tool.label)),
-                                    body: tool.page,
-                                  ),
-                                ),
-                              ).then((_) {
-                                if (mounted) setState(() {});
-                              }),
-                        ),
-                    ],
-                  );
-                },
-              ),
+              page: TrainingDashboard(database: widget.database, tools: tools),
             ),
             ShellDestination(
               label: strings.training,
