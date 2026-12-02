@@ -6,6 +6,37 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
+  test(
+    'common movements are idempotent and never overwrite archived edits',
+    () {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      final repo = ExerciseRepository(db);
+      repo.addCommonExercises(traditionalChinese: true);
+      expect(repo.list().length, 8);
+      final squat = repo.list().firstWhere((e) => e.name == '深蹲');
+      repo.save(
+        Exercise(
+          id: squat.id,
+          name: '自訂深蹲',
+          measurement: squat.measurement,
+          equipment: '槓鈴',
+          archived: true,
+        ),
+      );
+      repo.addCommonExercises(traditionalChinese: false);
+      expect(repo.list().length, 7);
+      expect(repo.list(includeArchived: true).length, 8);
+      expect(
+        repo
+            .list(includeArchived: true)
+            .firstWhere((e) => e.id == squat.id)
+            .name,
+        '自訂深蹲',
+      );
+    },
+  );
+
   test('failed v1 to v2 migration leaves v1 data intact', () {
     final dir = Directory.systemTemp.createTempSync('forge_migration_');
     addTearDown(() => dir.deleteSync(recursive: true));

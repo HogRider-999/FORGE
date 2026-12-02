@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added an optional starter library of eight independently authored movements.
 - Added partial workout logging, three views, rest timing, history, programs,
   templates, schedules, schema v4 and legacy schema-3 backup compatibility.
 - Added experimental versioned ZIP export and validated replace restore, with

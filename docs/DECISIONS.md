@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-02: starter exercise names
+The user can add eight independently authored common movements using stable IDs.
+Insertion is idempotent and preserves edits and archived entries. The name is
+chosen for the current English/Traditional Chinese locale at insertion time;
+dynamic localized labels remain future work. No third-party assets were reused.
+
 Confirmed product decisions: Flutter; complete fitness platform; tool-based; dashboard; minimalism; lime; dark/light/system; full Training/Analytics/Nutrition/Physique/Recovery scope except exercise demo media; all three training modes; all schedule types; modular adaptive dashboard; full backup; LAN manual + automatic sync and optional personal cloud backup; all settings/security; FORGE name; Android + Windows first, iOS Web only; adaptive desktop; autonomous Codex; all Q31 quality requirements.
 
 ## Provisional decisions for implementation

@@ -32,6 +32,22 @@ class _ExercisePageState extends State<ExercisePage> {
     }
   }
 
+  void _addCommon() {
+    final strings = ForgeStrings.of(context);
+    try {
+      repository.addCommonExercises(
+        traditionalChinese:
+            Localizations.localeOf(context).languageCode == 'zh',
+      );
+      setState(_reload);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.commonExercisesAdded)));
+    } catch (_) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.saveError)));
+    }
+  }
+
   Future<void> _edit([Exercise? exercise]) async {
     final result = await showDialog<Exercise>(
       context: context,
@@ -89,9 +105,15 @@ class _ExercisePageState extends State<ExercisePage> {
     if (items.isEmpty) {
       return EmptyState(
         message: strings.noExercises,
-        action: FilledButton(
-          onPressed: _edit,
-          child: Text(strings.addExercise),
+        action: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FilledButton(onPressed: _edit, child: Text(strings.addExercise)),
+            TextButton(
+              onPressed: _addCommon,
+              child: Text(strings.addCommonExercises),
+            ),
+          ],
         ),
       );
     }
@@ -102,12 +124,19 @@ class _ExercisePageState extends State<ExercisePage> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: _edit,
-                  child: Text(strings.addExercise),
-                ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _addCommon,
+                    child: Text(strings.addCommonExercises),
+                  ),
+                  FilledButton(
+                    onPressed: _edit,
+                    child: Text(strings.addExercise),
+                  ),
+                ],
               ),
             ),
             Expanded(

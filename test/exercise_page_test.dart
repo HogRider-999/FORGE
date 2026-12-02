@@ -4,6 +4,18 @@ import 'package:forge/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('common library can be added without duplicates', (tester) async {
+    final db = ForgeDatabase.open(':memory:');
+    await tester.pumpWidget(ForgeApp(database: db));
+    await tester.tap(find.text('Add common exercises'));
+    await tester.pumpAndSettle();
+    expect(ExerciseRepository(db).list().length, 8);
+    await tester.tap(find.text('Add common exercises'));
+    await tester.pumpAndSettle();
+    expect(ExerciseRepository(db).list().length, 8);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('create, edit and archive an exercise', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));

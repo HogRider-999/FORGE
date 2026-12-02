@@ -148,6 +148,10 @@ class ForgeStrings {
   String distanceValue(String value) => _zh ? '$value 公尺' : '$value m';
   String get noExercises => _zh ? '尚未建立動作。' : 'No exercises yet.';
   String get addExercise => _zh ? '新增動作' : 'Add exercise';
+  String get addCommonExercises => _zh ? '加入常用動作' : 'Add common exercises';
+  String get commonExercisesAdded => _zh
+      ? '常用動作已加入；既有及封存的動作保持不變。'
+      : 'Common exercises added; existing and archived entries were kept.';
   String get editExercise => _zh ? '編輯動作' : 'Edit exercise';
   String get exerciseName => _zh ? '動作名稱' : 'Exercise name';
   String get equipment => _zh ? '器材（選填）' : 'Equipment (optional)';

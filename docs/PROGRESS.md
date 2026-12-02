@@ -4,6 +4,19 @@ Current milestone: v0.2 Training MVP (in progress), after the Foundation Android
 emulator checks described below. The Training MVP is not yet usable.
 See the dated entries below for actual results and remaining acceptance work.
 
+### Common exercise library checkpoint
+- Added eight independently authored common movements through an explicit
+  library action. Stable IDs and insert-only initialization preserve user edits
+  and archived entries. Names are selected in English or Traditional Chinese
+  when added; they do not automatically change when the locale changes.
+- `flutter analyze` passed and the full suite passed (42 tests) before the new
+  widget test; `flutter test test/exercise_page_test.dart` passed (2 tests)
+  after it was added. Android release APK built and installed on the emulator;
+  the activity launch returned `Status: ok`. Physical-device testing remains
+  outstanding. The APK uses debug signing.
+- History editing/deletion, calendar, automatic localized exercise labels and
+  other v0.2 acceptance gaps remain. No milestone is marked complete.
+
 ### 2026-12-02 Android training checkpoint (v0.2 still in progress)
 - Added an ad hoc workout screen with persisted drafts, sets and notes; table,
   focus and mixed views share the same data. Added exercise/set reordering and
