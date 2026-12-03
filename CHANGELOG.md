@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Began the Soft Minimal theme refresh with revised light colors and control radii.
+
 ## 0.2.0 — Android training MVP (2026-12-03)
 - Added a training dashboard with direct scheduled and ad hoc starts, draft recovery, weekly measurements and the latest workout.
 - Applied the FORGE palette, typography, compact navigation, form and button styles to shared screens. Table logging shows measurement-specific columns alongside the previous comparable set.

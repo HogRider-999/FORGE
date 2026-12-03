@@ -1,5 +1,30 @@
 # Progress
 
+## 2026-12-03 redesign audit and theme checkpoint (in progress)
+
+- The redesign reference package is present as an untracked user directory. Its
+  acceptance criteria require a four-item floating navigation, a customizable
+  dashboard, a dedicated active workout, richer exercise data and timer controls.
+  These remain outstanding. The existing schema is version 4 and existing workout
+  and backup flows remain in place. No migration was performed.
+- The read-only LIFT public README at revision
+  `87436eb1c72603d7e8e222a5af3939785767e9ce` describes training records, tabs
+  and dark mode. FORGE already has these capabilities as well as local programs
+  and validated backup. This comparison is limited to the README; interaction
+  and feature audit remains open. R17 labels remain unknown and unresolved.
+- Applied initial Soft Minimal colors and corner radii in the shared theme.
+  Baseline and post-change `flutter test --no-pub` each passed 46 tests.
+  `flutter analyze lib test integration_test` passed. Full `flutter analyze`
+  reports six lint infos in the illustrative, untracked reference snippets.
+  Android release build passed with `flutter build apk --release
+  --no-tree-shake-icons` after a no-pub attempt failed on a stale generated
+  integration-test plugin registrant. The APK is debug-signed and was not
+  installed or visually inspected in this checkpoint. Windows release build
+  failed because Visual Studio is unavailable.
+- Next: finish auditing the visual references and LIFT workflows, implement the
+  responsive shell and training hierarchy, then complete the redesign acceptance
+  checklist. Do not mark the redesign complete or tag it before verification.
+
 ## 2026-12-03 — Android Training MVP 0.2.0
 
 - Continued from 693d746. Home now starts ad hoc or scheduled workouts, resumes the one persisted draft, opens the latest completed workout and shows local Monday–Sunday workout counts, completed sets and elapsed minutes. Explicit rest days have no start action. Dashboard and history use the same totals.

@@ -2,15 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 class ForgeTheme {
   static const lime = Color(0xffa3e635);
-  static const radius = BorderRadius.all(Radius.circular(8));
+  static const radius = BorderRadius.all(Radius.circular(18));
 
   static ThemeData make(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final canvas = dark ? const Color(0xff0a0a0a) : const Color(0xfffafafa);
+    final canvas = dark ? const Color(0xff0a0a0a) : const Color(0xfff7f7f5);
     final panel = dark ? const Color(0xff171717) : const Color(0xffffffff);
     final ink = dark ? const Color(0xfffafafa) : const Color(0xff171717);
-    final muted = dark ? const Color(0xffa3a3a3) : const Color(0xff525252);
-    final line = dark ? const Color(0xff292929) : const Color(0xffd4d4d4);
+    final muted = dark ? const Color(0xffa3a3a3) : const Color(0xff575757);
+    final line = dark ? const Color(0xff292929) : const Color(0xffe1e1dd);
+    final elevated = dark ? const Color(0xff202020) : const Color(0xfff0f0ed);
     final accent = dark ? lime : const Color(0xff4d7c0f);
     final scheme = ColorScheme.fromSeed(seedColor: lime, brightness: brightness)
         .copyWith(
@@ -22,16 +23,19 @@ class ForgeTheme {
           outline: muted,
           outlineVariant: line,
           surfaceContainer: panel,
-          surfaceContainerHigh: panel,
-          surfaceContainerHighest: panel,
+          surfaceContainerHigh: elevated,
+          surfaceContainerHighest: elevated,
           surfaceTint: Colors.transparent,
           secondary: accent,
           secondaryContainer: line,
           onSecondaryContainer: ink,
         );
     final shape = RoundedRectangleBorder(borderRadius: radius);
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     final border = OutlineInputBorder(
-      borderRadius: radius,
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: muted),
     );
     final base = ThemeData(colorScheme: scheme);
@@ -41,14 +45,14 @@ class ForgeTheme {
       dividerColor: line,
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.5,
         ),
         titleLarge: type.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
-        labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       appBarTheme: AppBarThemeData(
         backgroundColor: canvas,
@@ -78,7 +82,7 @@ class ForgeTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
-          shape: shape,
+          shape: buttonShape,
           backgroundColor: lime,
           foregroundColor: const Color(0xff0a0a0a),
         ),
@@ -87,12 +91,12 @@ class ForgeTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
           foregroundColor: ink,
-          shape: shape,
+          shape: buttonShape,
           side: BorderSide(color: muted),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: shape),
+        style: TextButton.styleFrom(shape: buttonShape),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,

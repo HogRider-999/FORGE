@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-03 — Redesign references
+The redesign overrides earlier visual tokens where specified. Preserve schema 4
+and stored sessions while introducing the design in incremental changes. R17
+option labels are unavailable; no interpretation has been assumed.
+
 ## 2026-12-03 — Dashboard and visual defaults
 Use the specified dark palette for new installations, with light, dark, and system choices retained. Render elapsed training time and completed sets from finished local sessions starting in the current local Monday–Sunday week. Rest days come from program slots. Both Home and Progress read the same weekly totals. No schema migration is required.
 
