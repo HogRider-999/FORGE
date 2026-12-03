@@ -190,13 +190,41 @@ class _ForgeAppState extends State<ForgeApp> {
             ),
             ShellDestination(
               label: strings.training,
-              icon: Icons.play_circle_outline,
+              icon: Icons.fitness_center,
               page: WorkoutPage(database: widget.database),
             ),
             ShellDestination(
               label: strings.progress,
               icon: Icons.show_chart,
               page: WorkoutHistoryPage(database: widget.database),
+            ),
+            ShellDestination(
+              label: strings.more,
+              icon: Icons.more_horiz,
+              page: ListView(
+                children: [
+                  ListTile(
+                    title: Text(
+                      strings.more,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  for (final tool in tools.skip(2))
+                    ListTile(
+                      leading: Icon(tool.icon),
+                      title: Text(tool.label),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(title: Text(tool.label)),
+                            body: tool.page,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         );

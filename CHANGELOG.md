@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added floating icon navigation and a More entry for existing settings.
 - Began the Soft Minimal theme refresh with revised light colors and control radii.
 
 ## 0.2.0 — Android training MVP (2026-12-03)

@@ -1,5 +1,17 @@
 # Progress
 
+## Android navigation checkpoint
+- Added a floating icon-only navigation capsule with Home, Training, Progress
+  and More, removed the fixed wordmark, and retained the adaptive navigation rail.
+  More opens the implemented appearance and backup pages. Training workspace and
+  dedicated workout routing are still pending, as is preserving tab state.
+- `flutter analyze lib test integration_test` passed and 46 host tests passed.
+  Android emulator workout integration passed after correcting stale history
+  caused by an initial IndexedStack implementation. Release APK built with
+  `flutter build apk --release --no-tree-shake-icons`; it is debug-signed.
+  Windows is deferred as requested. Continue with the training workspace and
+  preserve refreshed data while implementing tab-state retention.
+
 ## 2026-12-03 redesign audit and theme checkpoint (in progress)
 
 - The redesign reference package is present as an untracked user directory. Its

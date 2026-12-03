@@ -7,7 +7,7 @@ void main() {
   testWidgets('common library can be added without duplicates', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
-    await tester.tap(find.byIcon(Icons.fitness_center));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Exercises'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add common exercises'));
     await tester.pumpAndSettle();
@@ -21,7 +21,7 @@ void main() {
   testWidgets('create, edit and archive an exercise', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
-    await tester.tap(find.byIcon(Icons.fitness_center));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Exercises'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add exercise'));
     await tester.pumpAndSettle();

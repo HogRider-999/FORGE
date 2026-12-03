@@ -21,7 +21,7 @@ void main() {
       var db = ForgeDatabase.open(path);
       await tester.pumpWidget(ForgeApp(database: db));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.fitness_center));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Exercises'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
@@ -30,7 +30,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.play_circle_outline));
+      await tester.tap(find.byTooltip('Training'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start workout'));
       await tester.pumpAndSettle();
@@ -65,7 +65,7 @@ void main() {
       db = ForgeDatabase.open(path);
       await tester.pumpWidget(ForgeApp(database: db));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.play_circle_outline));
+      await tester.tap(find.byTooltip('Training'));
       await tester.pumpAndSettle();
       expect(WorkoutRepository(db).active()!.note, 'Test note');
       expect(WorkoutRepository(db).sets(exerciseId).single.repetitions, 8);

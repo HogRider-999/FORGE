@@ -33,18 +33,6 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final expanded = constraints.maxWidth >= 720;
         return Scaffold(
-          appBar: AppBar(
-            toolbarHeight: 52,
-            title: Text(
-              'FORGE',
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w900, letterSpacing: 2.2),
-            ),
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(),
-            ),
-          ),
           body: Row(
             children: [
               if (showNavigation && expanded)
@@ -65,18 +53,47 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
           bottomNavigationBar: showNavigation && !expanded
-              ? NavigationBar(
-                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  selectedIndex: selected,
-                  onDestinationSelected: (index) =>
-                      setState(() => selected = index),
-                  destinations: [
-                    for (final item in destinations)
-                      NavigationDestination(
-                        icon: Icon(item.icon),
-                        label: item.label,
+              ? SafeArea(
+                  minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Center(
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (index, item) in destinations.indexed)
+                              Expanded(
+                                child: Semantics(
+                                  selected: index == selected,
+                                  child: IconButton(
+                                    tooltip: item.label,
+                                    color: index == selected
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                    onPressed: () =>
+                                        setState(() => selected = index),
+                                    icon: Icon(item.icon),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
+                    ),
+                  ),
                 )
               : null,
         );

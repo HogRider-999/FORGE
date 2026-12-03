@@ -1,5 +1,10 @@
 # Decision log
 
+## Android navigation checkpoint
+Tab pages currently rebuild on selection because an IndexedStack kept stale
+history after a completed session. Reintroduce retained tab state with explicit
+cross-page refresh before claiming the navigation requirement is complete.
+
 ## 2026-12-03 — Redesign references
 The redesign overrides earlier visual tokens where specified. Preserve schema 4
 and stored sessions while introducing the design in incremental changes. R17

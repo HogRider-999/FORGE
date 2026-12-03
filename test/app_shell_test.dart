@@ -29,10 +29,12 @@ void main() {
       );
       expect(find.text('First page'), findsOneWidget);
       expect(
-        find.byType(width < 720 ? NavigationBar : NavigationRail),
+        width < 720 ? find.byTooltip('Second') : find.byType(NavigationRail),
         findsOneWidget,
       );
-      await tester.tap(find.text('Second'));
+      await tester.tap(
+        width < 720 ? find.byTooltip('Second') : find.text('Second'),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Second page'), findsOneWidget);
       expect(tester.takeException(), isNull);
