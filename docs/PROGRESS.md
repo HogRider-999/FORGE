@@ -1,5 +1,10 @@
 # Progress
 
+## Exercise search checkpoint
+- Exercise list filters existing names and equipment case-insensitively and shows
+  an empty result message. Analyzer, two exercise widget tests and Android release
+  build passed. Android device verification and muscle/favorite filters remain.
+
 ## Android set steppers checkpoint
 - Set editing provides accessible +/- controls using 0.5 for decimal measurements
   and 1 for integer measurements. Existing numeric validation remains in place.

@@ -47,6 +47,10 @@ class ForgeStrings {
   String get light => _zh ? '淺色' : 'Light';
   String get dark => _zh ? '深色' : 'Dark';
   String get exercises => _zh ? '動作庫' : 'Exercises';
+  String get searchExercises =>
+      _zh ? '搜尋動作或器材' : 'Search exercises or equipment';
+  String get noMatchingExercises =>
+      _zh ? '找不到符合的動作。' : 'No matching exercises.';
   String get training => _zh ? '訓練' : 'Training';
   String get programs => _zh ? '課表' : 'Programs';
   String get noPrograms => _zh ? '尚未建立課表。' : 'No programs yet.';

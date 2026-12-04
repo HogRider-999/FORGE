@@ -16,6 +16,7 @@ class ExercisePage extends StatefulWidget {
 class _ExercisePageState extends State<ExercisePage> {
   late ExerciseRepository repository;
   List<Exercise>? exercises;
+  String query = '';
 
   @override
   void initState() {
@@ -117,11 +118,29 @@ class _ExercisePageState extends State<ExercisePage> {
         ),
       );
     }
+    final needle = query.trim().toLowerCase();
+    final filtered = items
+        .where(
+          (exercise) =>
+              exercise.name.toLowerCase().contains(needle) ||
+              exercise.equipment.toLowerCase().contains(needle),
+        )
+        .toList();
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                decoration: InputDecoration(
+                  labelText: strings.searchExercises,
+                  prefixIcon: const Icon(Icons.search),
+                ),
+                onChanged: (value) => setState(() => query = value),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Wrap(
@@ -140,24 +159,26 @@ class _ExercisePageState extends State<ExercisePage> {
               ),
             ),
             Expanded(
-              child: ListView.builder(
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final exercise = items[index];
-                  return ListTile(
-                    title: Text(exercise.name),
-                    subtitle: Text(
-                      _measurementLabel(strings, exercise.measurement),
+              child: filtered.isEmpty
+                  ? Center(child: Text(strings.noMatchingExercises))
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final exercise = filtered[index];
+                        return ListTile(
+                          title: Text(exercise.name),
+                          subtitle: Text(
+                            _measurementLabel(strings, exercise.measurement),
+                          ),
+                          onTap: () => _edit(exercise),
+                          trailing: IconButton(
+                            tooltip: strings.archive,
+                            icon: const Icon(Icons.archive_outlined),
+                            onPressed: () => _archive(exercise),
+                          ),
+                        );
+                      },
                     ),
-                    onTap: () => _edit(exercise),
-                    trailing: IconButton(
-                      tooltip: strings.archive,
-                      icon: const Icon(Icons.archive_outlined),
-                      onPressed: () => _archive(exercise),
-                    ),
-                  );
-                },
-              ),
             ),
           ],
         ),

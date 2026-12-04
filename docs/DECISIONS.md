@@ -1,5 +1,9 @@
 # Decision log
 
+## Exercise search
+Search filters the existing locally loaded active exercise records by name and
+equipment. No schema changes or inferred muscle classifications are introduced.
+
 ## Measurement steppers
 Set dialogs use increments of 0.5 for decimal values and 1 for integer values,
 with zero as a lower bound. Manually entered values remain unrestricted by step.

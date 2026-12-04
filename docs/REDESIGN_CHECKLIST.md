@@ -11,11 +11,12 @@
 - [~] Workout modes and persisted drafts exist. Rest timer supports pause,
   resume, ±15/30 seconds and overtime. Smart input, auto-start, notification,
   reset, advanced techniques and summary remain pending.
-- [~] Exercise library supports custom creation and archiving. Search, filters and favorites remain pending.
+- [~] Exercise library supports custom creation, archiving, and search by name
+  or equipment. Muscle filters, equipment filter controls and favorites remain pending.
 - [ ] Redesign accessibility, motion, Android visual and full acceptance regression remain pending.
 - [ ] Windows release follows Android completion as requested.
 
-Latest completed base commit: b1093ef. Set editing now has accessible stepper
-controls in addition to numeric entry. Analyzer, four targeted widget tests and
-Android release build passed. Next: validate the input flow on Android, implement
-direct table entry with persistence and the remaining timer controls.
+Latest completed base commit: a241e2a. Search by name or equipment has targeted
+widget coverage, analyzer and Android release build passed. Next: validate search
+and set steppers on Android, implement direct table entry with persistence and the
+remaining timer controls.

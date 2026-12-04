@@ -12,6 +12,15 @@ void main() {
     await tester.tap(find.text('Add common exercises'));
     await tester.pumpAndSettle();
     expect(ExerciseRepository(db).list().length, 8);
+    await tester.enterText(find.byType(TextField), 'bench');
+    await tester.pumpAndSettle();
+    expect(find.text('Bench press'), findsOneWidget);
+    expect(find.text('Squat'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'no match');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching exercises.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add common exercises'));
     await tester.pumpAndSettle();
     expect(ExerciseRepository(db).list().length, 8);
