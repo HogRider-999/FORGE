@@ -1,5 +1,11 @@
 # Progress
 
+## Android set steppers checkpoint
+- Set editing provides accessible +/- controls using 0.5 for decimal measurements
+  and 1 for integer measurements. Existing numeric validation remains in place.
+  Analyzer, four workout widget tests and release build passed. Android visual
+  testing at narrow widths and direct table entry remain pending.
+
 ## Android set entry checkpoint
 - New sets prefill the preceding set in the same session exercise, retaining
   editable values and defaulting completion to false. Analyzer, 49 host tests,

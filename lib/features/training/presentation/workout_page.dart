@@ -798,15 +798,43 @@ class _SetDialogState extends State<_SetDialog> {
           : null;
     }
 
-    TextFormField field(
+    Widget field(
       TextEditingController controller,
       String label, {
       bool integer = false,
-    }) => TextFormField(
-      controller: controller,
-      decoration: InputDecoration(labelText: label),
-      keyboardType: TextInputType.numberWithOptions(decimal: !integer),
-      validator: (value) => validate(value, integer: integer),
+    }) => Row(
+      children: [
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            decoration: InputDecoration(labelText: label),
+            keyboardType: TextInputType.numberWithOptions(decimal: !integer),
+            validator: (value) => validate(value, integer: integer),
+          ),
+        ),
+        for (final direction in [-1, 1])
+          IconButton(
+            tooltip: direction < 0
+                ? s.decreaseValue(label)
+                : s.increaseValue(label),
+            icon: Icon(direction < 0 ? Icons.remove : Icons.add),
+            onPressed: () {
+              final current = double.tryParse(controller.text.trim());
+              if (controller.text.trim().isNotEmpty &&
+                  (current == null ||
+                      !current.isFinite ||
+                      current < 0 ||
+                      (integer && current != current.truncateToDouble()))) {
+                return;
+              }
+              final adjusted = (current ?? 0) + direction * (integer ? 1 : 0.5);
+              final value = adjusted < 0 ? 0 : adjusted;
+              controller.text = integer
+                  ? value.toInt().toString()
+                  : value.toString();
+            },
+          ),
+      ],
     );
     return AlertDialog(
       title: Text(widget.existing == null ? s.addSet : s.editSet),

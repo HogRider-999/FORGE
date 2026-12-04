@@ -1,5 +1,9 @@
 # Decision log
 
+## Measurement steppers
+Set dialogs use increments of 0.5 for decimal values and 1 for integer values,
+with zero as a lower bound. Manually entered values remain unrestricted by step.
+
 ## Prefilling new sets
 Copy values from the preceding set within the current exercise only, without
 copying its completion state. Prior-session performance remains separately shown.

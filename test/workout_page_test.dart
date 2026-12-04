@@ -35,13 +35,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('40.0'), findsWidgets);
     expect(find.text('8'), findsWidgets);
+    await tester.tap(find.byTooltip('Increase Load (kg)'));
+    await tester.tap(find.byTooltip('Decrease Repetitions'));
+    expect(find.text('40.5'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
     expect(
       tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
       isFalse,
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(repo.sets('item').last.repetitions, 8);
+    expect(repo.sets('item').last.loadKg, 40.5);
+    expect(repo.sets('item').last.repetitions, 7);
     expect(repo.sets('item').last.completed, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });

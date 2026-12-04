@@ -15,7 +15,7 @@
 - [ ] Redesign accessibility, motion, Android visual and full acceptance regression remain pending.
 - [ ] Windows release follows Android completion as requested.
 
-Latest completed base commit: 51ecf4b. Adding a set now copies the previous set
-in that exercise and leaves it incomplete. Analyzer and 49 host tests passed,
-as did the Android release build. Next: implement direct set entry and the
-remaining timer controls. Validate the new input flow on Android.
+Latest completed base commit: b1093ef. Set editing now has accessible stepper
+controls in addition to numeric entry. Analyzer, four targeted widget tests and
+Android release build passed. Next: validate the input flow on Android, implement
+direct table entry with persistence and the remaining timer controls.

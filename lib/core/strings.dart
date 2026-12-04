@@ -139,6 +139,8 @@ class ForgeStrings {
   String get removeSetPrompt => _zh ? '移除這一組？' : 'Remove this set?';
   String get editSet => _zh ? '編輯組數' : 'Edit set';
   String get loadKg => _zh ? '重量（公斤）' : 'Load (kg)';
+  String decreaseValue(String label) => _zh ? '減少$label' : 'Decrease $label';
+  String increaseValue(String label) => _zh ? '增加$label' : 'Increase $label';
   String get reps => _zh ? '次數' : 'Repetitions';
   String get seconds => _zh ? '時間（秒）' : 'Time (seconds)';
   String get meters => _zh ? '距離（公尺）' : 'Distance (meters)';
