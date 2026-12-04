@@ -1,5 +1,10 @@
 # Decision log
 
+## Android insets
+Apply the system safe area to the shell body and retain the separate bottom safe
+area for the capsule. The navigation occupies layout space so content can scroll
+without being covered. Reduce-motion disables the selected-indicator animation.
+
 ## Android navigation checkpoint
 Tab pages currently rebuild on selection because an IndexedStack kept stale
 history after a completed session. Reintroduce retained tab state with explicit

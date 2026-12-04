@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added system inset handling and an animated selected navigation indicator.
 - Added floating icon navigation and a More entry for existing settings.
 - Began the Soft Minimal theme refresh with revised light colors and control radii.
 

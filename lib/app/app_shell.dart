@@ -33,24 +33,27 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final expanded = constraints.maxWidth >= 720;
         return Scaffold(
-          body: Row(
-            children: [
-              if (showNavigation && expanded)
-                NavigationRail(
-                  selectedIndex: selected,
-                  onDestinationSelected: (index) =>
-                      setState(() => selected = index),
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final item in destinations)
-                      NavigationRailDestination(
-                        icon: Icon(item.icon),
-                        label: Text(item.label),
-                      ),
-                  ],
-                ),
-              Expanded(child: destinations[selected].page),
-            ],
+          body: SafeArea(
+            bottom: false,
+            child: Row(
+              children: [
+                if (showNavigation && expanded)
+                  NavigationRail(
+                    selectedIndex: selected,
+                    onDestinationSelected: (index) =>
+                        setState(() => selected = index),
+                    labelType: NavigationRailLabelType.all,
+                    destinations: [
+                      for (final item in destinations)
+                        NavigationRailDestination(
+                          icon: Icon(item.icon),
+                          label: Text(item.label),
+                        ),
+                    ],
+                  ),
+                Expanded(child: destinations[selected].page),
+              ],
+            ),
           ),
           bottomNavigationBar: showNavigation && !expanded
               ? SafeArea(
@@ -69,27 +72,65 @@ class _AppShellState extends State<AppShell> {
                             color: Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final (index, item) in destinations.indexed)
-                              Expanded(
-                                child: Semantics(
-                                  selected: index == selected,
-                                  child: IconButton(
-                                    tooltip: item.label,
-                                    color: index == selected
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                    onPressed: () =>
-                                        setState(() => selected = index),
-                                    icon: Icon(item.icon),
+                        child: SizedBox(
+                          height: 60,
+                          child: Stack(
+                            children: [
+                              AnimatedAlign(
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                alignment: AlignmentDirectional(
+                                  -1 + 2 * selected / (destinations.length - 1),
+                                  0,
+                                ),
+                                child: FractionallySizedBox(
+                                  widthFactor: 1 / destinations.length,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: .13),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                          ],
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final (index, item)
+                                      in destinations.indexed)
+                                    Expanded(
+                                      child: Semantics(
+                                        selected: index == selected,
+                                        child: IconButton(
+                                          tooltip: item.label,
+                                          color: index == selected
+                                              ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                              : Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                          onPressed: () =>
+                                              setState(() => selected = index),
+                                          icon: Icon(item.icon),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

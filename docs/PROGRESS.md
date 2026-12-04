@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-05 Android safe-area checkpoint
+- Shell content now respects top and lateral system insets. The floating
+  navigation reserves space and has a reduced-motion-aware animated indicator.
+  Added a regression test using a 360dp viewport and simulated cutout and gesture
+  insets. `flutter analyze lib test integration_test` passed, all 47 host tests
+  passed, and `flutter build apk --release --no-tree-shake-icons` succeeded.
+- No Android device or emulator was connected for this checkpoint. Physical
+  inset, keyboard and visual verification remain open. See REDESIGN_CHECKLIST.md
+  for outstanding work. Windows remains deferred until the Android work is done.
+
 ## Android navigation checkpoint
 - Added a floating icon-only navigation capsule with Home, Training, Progress
   and More, removed the fixed wordmark, and retained the adaptive navigation rail.

@@ -3,6 +3,46 @@ import 'package:forge/app/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('content respects cutout and navigation respects gesture inset', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            padding: EdgeInsets.only(top: 48, bottom: 30),
+          ),
+          child: AppShell(
+            destinations: [
+              ShellDestination(
+                label: 'Home',
+                icon: Icons.home,
+                page: Text('Content'),
+              ),
+              ShellDestination(
+                label: 'Training',
+                icon: Icons.fitness_center,
+                page: Text('Training page'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.text('Content')).dy,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester.getBottomLeft(find.byTooltip('Training')).dy,
+      lessThanOrEqualTo(770),
+    );
+  });
   for (final width in [400.0, 1000.0]) {
     testWidgets('navigation selects pages at width $width', (tester) async {
       tester.view.physicalSize = Size(width, 800);
