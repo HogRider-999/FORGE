@@ -1,5 +1,10 @@
 # Decision log
 
+## Training program selection
+The training workspace stores the selected existing program ID in preferences.
+If that program has been archived, the first available program is shown. Starting
+a workout still uses the repository's existing transactional snapshot.
+
 ## Android insets
 Apply the system safe area to the shell body and retain the separate bottom safe
 area for the capsule. The navigation occupies layout space so content can scroll

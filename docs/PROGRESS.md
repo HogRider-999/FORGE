@@ -1,5 +1,16 @@
 # Progress
 
+## Android training workspace checkpoint
+- Training now presents a persisted program selector, today's scheduled workout
+  or rest, an exercise preview and template starts. Empty and active workouts open
+  a separate screen. Program and exercise management are reachable here.
+- Host suite passed 47 tests before the new targeted widget test, which also
+  passed. Analyzer passed. Android emulator workout integration passed with
+  restart, mode switching and restore. Release APK built successfully, with debug
+  signing. Skip/change-day, full cycle editing, dashboard customization and
+  remaining redesign acceptance items are still open. Home still retains its
+  previous shortcut links pending dashboard work. Windows remains deferred.
+
 ## 2026-12-05 Android safe-area checkpoint
 - Shell content now respects top and lateral system insets. The floating
   navigation reserves space and has a reduced-motion-aware animated indicator.

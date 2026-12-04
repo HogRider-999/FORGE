@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'features/training/presentation/training_dashboard.dart';
+import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
@@ -191,7 +192,7 @@ class _ForgeAppState extends State<ForgeApp> {
             ShellDestination(
               label: strings.training,
               icon: Icons.fitness_center,
-              page: WorkoutPage(database: widget.database),
+              page: TrainingWorkspace(database: widget.database),
             ),
             ShellDestination(
               label: strings.progress,

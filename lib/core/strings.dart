@@ -36,6 +36,8 @@ class ForgeStrings {
       ? '無法開始訓練。請檢查課表中的動作是否已封存。'
       : 'Could not start the workout. Check the program for archived exercises.';
   String get home => _zh ? '首頁' : 'Home';
+  String get activeProgram => _zh ? '目前課表' : 'Active program';
+  String get startEmptyWorkout => _zh ? '開始空白訓練' : 'Start empty workout';
   String get more => _zh ? '更多' : 'More';
   String get progress => _zh ? '進度' : 'Progress';
   String get resumeWorkout => _zh ? '繼續訓練' : 'Resume workout';

@@ -32,7 +32,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Training'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Start workout'));
+      await tester.tap(find.text('Start empty workout'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Test note');
       await tester.ensureVisible(find.text('Add exercise'));
@@ -67,6 +67,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Training'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Resume workout'));
+      await tester.pumpAndSettle();
       expect(WorkoutRepository(db).active()!.note, 'Test note');
       expect(WorkoutRepository(db).sets(exerciseId).single.repetitions, 8);
       await tester.ensureVisible(find.text('Finish workout'));
@@ -81,6 +83,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(WorkoutRepository(db).history().single.id, id);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.show_chart));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Test note'));
