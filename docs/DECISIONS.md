@@ -1,5 +1,9 @@
 # Decision log
 
+## Prefilling new sets
+Copy values from the preceding set within the current exercise only, without
+copying its completion state. Prior-session performance remains separately shown.
+
 ## Rest pause persistence
 Store a paused duration alongside the existing deadline representation in the
 rest timer preference. Both representations are tied to the active session.

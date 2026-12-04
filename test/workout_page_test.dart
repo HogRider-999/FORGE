@@ -4,6 +4,47 @@ import 'package:forge/infrastructure/forge_database.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('new set copies current exercise values without completion', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    ExerciseRepository(db).save(
+      const Exercise(
+        id: 'ex',
+        name: 'Squat',
+        measurement: ExerciseMeasurement.loadReps,
+        equipment: '',
+        archived: false,
+      ),
+    );
+    final repo = WorkoutRepository(db);
+    repo.start('draft', DateTime.now());
+    repo.addExercise('draft', 'item', 'ex');
+    repo.addSet(
+      'item',
+      const WorkoutSet(id: 'one', loadKg: 40, repetitions: 8, completed: true),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WorkoutPage(database: db)),
+      ),
+    );
+    await tester.ensureVisible(find.text('Add set'));
+    await tester.tap(find.text('Add set'));
+    await tester.pumpAndSettle();
+    expect(find.text('40.0'), findsWidgets);
+    expect(find.text('8'), findsWidgets);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(repo.sets('item').last.repetitions, 8);
+    expect(repo.sets('item').last.completed, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('discarding a draft requires confirmation', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);

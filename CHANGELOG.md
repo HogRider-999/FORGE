@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New sets prefill values from the preceding set without completing it.
 - Added pause, resume, adjustment and overtime display for the rest timer.
 - Added an initial program-oriented training workspace and dedicated workout route.
 - Added system inset handling and an animated selected navigation indicator.

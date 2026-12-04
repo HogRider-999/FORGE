@@ -141,6 +141,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       builder: (_) => _SetDialog(
         exercise: exercise,
         existing: existing,
+        initialValues: existing == null ? currentSets.lastOrNull : null,
         previous: previous,
         id: existing?.id ?? controller.newId(),
       ),
@@ -730,11 +731,13 @@ class _SetDialog extends StatefulWidget {
     required this.exercise,
     required this.id,
     this.existing,
+    this.initialValues,
     this.previous,
     this.showPrevious = true,
   });
   final WorkoutExercise exercise;
   final WorkoutSet? existing;
+  final WorkoutSet? initialValues;
   final WorkoutSet? previous;
   final bool showPrevious;
   final String id;
@@ -750,16 +753,24 @@ class _SetDialogState extends State<_SetDialog> {
   void initState() {
     super.initState();
     load = TextEditingController(
-      text: widget.existing?.loadKg?.toString() ?? '',
+      text: (widget.existing ?? widget.initialValues)?.loadKg?.toString() ?? '',
     );
     reps = TextEditingController(
-      text: widget.existing?.repetitions?.toString() ?? '',
+      text:
+          (widget.existing ?? widget.initialValues)?.repetitions?.toString() ??
+          '',
     );
     duration = TextEditingController(
-      text: widget.existing?.durationSeconds?.toString() ?? '',
+      text:
+          (widget.existing ?? widget.initialValues)?.durationSeconds
+              ?.toString() ??
+          '',
     );
     distance = TextEditingController(
-      text: widget.existing?.distanceMeters?.toString() ?? '',
+      text:
+          (widget.existing ?? widget.initialValues)?.distanceMeters
+              ?.toString() ??
+          '',
     );
     completed = widget.existing?.completed ?? false;
   }

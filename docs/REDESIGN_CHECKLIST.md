@@ -15,7 +15,7 @@
 - [ ] Redesign accessibility, motion, Android visual and full acceptance regression remain pending.
 - [ ] Windows release follows Android completion as requested.
 
-Latest completed base commit: a6000df. Tests at timer checkpoint: analyzer,
-48 host tests, Android workout integration and Android release build passed.
-Next: copy the current exercise's previous set when adding a set without marking
-it complete, then implement direct set entry and the remaining timer controls.
+Latest completed base commit: 51ecf4b. Adding a set now copies the previous set
+in that exercise and leaves it incomplete. Analyzer and 49 host tests passed,
+as did the Android release build. Next: implement direct set entry and the
+remaining timer controls. Validate the new input flow on Android.

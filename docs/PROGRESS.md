@@ -1,5 +1,11 @@
 # Progress
 
+## Android set entry checkpoint
+- New sets prefill the preceding set in the same session exercise, retaining
+  editable values and defaulting completion to false. Analyzer, 49 host tests,
+  and the debug-signed release build passed. Android interaction for the new
+  prefill remains to be verified. Direct table entry and steppers remain pending.
+
 ## Android rest timer checkpoint
 - Added expandable controls for pause, resume, ±15/30 seconds, and signed overtime.
   Paused remaining time is stored in the existing preference and legacy deadline
