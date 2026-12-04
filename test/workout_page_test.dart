@@ -4,6 +4,55 @@ import 'package:forge/infrastructure/forge_database.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'exercise picker filters by equipment and adds the selected exercise',
+    (tester) async {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      final library = ExerciseRepository(db);
+      library.save(
+        const Exercise(
+          id: 'a',
+          name: 'Squat',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: 'Barbell',
+          archived: false,
+        ),
+      );
+      library.save(
+        const Exercise(
+          id: 'b',
+          name: 'Row',
+          measurement: ExerciseMeasurement.loadReps,
+          equipment: 'Cable',
+          archived: false,
+        ),
+      );
+      final repo = WorkoutRepository(db);
+      repo.start('draft', DateTime.now());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: WorkoutPage(database: db)),
+        ),
+      );
+      await tester.ensureVisible(find.text('Add exercise'));
+      await tester.tap(find.text('Add exercise'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.byType(TextField),
+        ),
+        'cable',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Squat'), findsNothing);
+      await tester.tap(find.text('Row'));
+      await tester.pumpAndSettle();
+      expect(repo.exercises('draft').single.exerciseId, 'b');
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets('new set copies current exercise values without completion', (
     tester,
   ) async {

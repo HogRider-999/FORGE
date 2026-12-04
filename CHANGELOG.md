@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added searchable exercise selection within an active workout.
 - Added exercise search by name and equipment.
 - Added accessible numeric steppers to set editing.
 - New sets prefill values from the preceding set without completing it.

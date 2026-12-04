@@ -1,5 +1,9 @@
 # Decision log
 
+## Workout exercise search
+The workout picker searches the existing active library by name and equipment,
+with selection still routed through the existing session snapshot operation.
+
 ## Exercise search
 Search filters the existing locally loaded active exercise records by name and
 equipment. No schema changes or inferred muscle classifications are introduced.

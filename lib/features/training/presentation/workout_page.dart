@@ -104,17 +104,43 @@ class _WorkoutPageState extends State<WorkoutPage> {
           .showSnackBar(SnackBar(content: Text(s.noAvailableExercises)));
       return;
     }
+    var query = '';
     final selected = await showDialog<Exercise>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(s.addToWorkout),
-        children: [
-          for (final exercise in available)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, exercise),
-              child: Text(exercise.name),
-            ),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          final needle = query.trim().toLowerCase();
+          final matches = available.where(
+            (exercise) =>
+                exercise.name.toLowerCase().contains(needle) ||
+                exercise.equipment.toLowerCase().contains(needle),
+          );
+          return SimpleDialog(
+            title: Text(s.addToWorkout),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: TextField(
+                  decoration: InputDecoration(
+                    labelText: s.searchExercises,
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (value) => update(() => query = value),
+                ),
+              ),
+              if (matches.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(s.noMatchingExercises),
+                ),
+              for (final exercise in matches)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, exercise),
+                  child: Text(exercise.name),
+                ),
+            ],
+          );
+        },
       ),
     );
     if (mounted && selected != null) {

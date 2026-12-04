@@ -16,7 +16,7 @@
 - [ ] Redesign accessibility, motion, Android visual and full acceptance regression remain pending.
 - [ ] Windows release follows Android completion as requested.
 
-Latest completed base commit: a241e2a. Search by name or equipment has targeted
-widget coverage, analyzer and Android release build passed. Next: validate search
-and set steppers on Android, implement direct table entry with persistence and the
-remaining timer controls.
+Latest completed base commit: 990b254. The workout exercise picker now filters
+names and equipment, with widget coverage and Android workout-flow regression.
+Analyzer and Android release build passed. Next: validate picker search and set
+steppers on Android, implement direct table entry and remaining timer controls.

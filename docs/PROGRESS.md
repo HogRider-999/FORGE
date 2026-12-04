@@ -1,5 +1,11 @@
 # Progress
 
+## Workout exercise picker checkpoint
+- Added name and equipment filtering to the active workout exercise picker.
+  Analyzer, five targeted workout widget tests, Android emulator workout flow,
+  and debug-signed release APK build passed. Filtering itself is widget-tested;
+  physical-device and narrow-screen visual verification remain open.
+
 ## Exercise search checkpoint
 - Exercise list filters existing names and equipment case-insensitively and shows
   an empty result message. Analyzer, two exercise widget tests and Android release
