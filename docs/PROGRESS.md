@@ -1,5 +1,12 @@
 # Progress
 
+## Android rest timer checkpoint
+- Added expandable controls for pause, resume, ±15/30 seconds, and signed overtime.
+  Paused remaining time is stored in the existing preference and legacy deadline
+  records remain readable. Analyzer, 48 host tests, Android workout integration,
+  and debug-signed Android release build passed. Timer reset, automatic start,
+  notification and a fixed bottom presentation remain pending.
+
 ## Android training workspace checkpoint
 - Training now presents a persisted program selector, today's scheduled workout
   or rest, an exercise preview and template starts. Empty and active workouts open

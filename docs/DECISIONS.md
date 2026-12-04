@@ -1,5 +1,10 @@
 # Decision log
 
+## Rest pause persistence
+Store a paused duration alongside the existing deadline representation in the
+rest timer preference. Both representations are tied to the active session.
+Old deadline-only values remain readable and backup requires no schema change.
+
 ## Training program selection
 The training workspace stores the selected existing program ID in preferences.
 If that program has been archived, the first available program is shown. Starting

@@ -506,13 +506,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
       );
     }
     final exercises = controller.exercises(session.id);
-    final deadline = controller.restDeadline(session.id);
-    final remainingMs = deadline
-        ?.difference(DateTime.now().toUtc())
-        .inMilliseconds;
-    final remainingSeconds = remainingMs == null || remainingMs <= 0
+    final remainingMs = controller.restRemaining(session.id)?.inMilliseconds;
+    final remainingSeconds = remainingMs == null
         ? 0
-        : (remainingMs + 999) ~/ 1000;
+        : (remainingMs.abs() + 999) ~/ 1000;
     final clock =
         '${(remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(remainingSeconds % 60).toString().padLeft(2, '0')}';
     final elapsedSeconds = DateTime.now()
@@ -543,15 +540,44 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   _run(() => controller.saveNote(session.id, value)),
             ),
             TextButton(onPressed: _history, child: Text(s.history)),
-            if (deadline != null) ...[
-              Text(
-                remainingSeconds == 0 ? s.restComplete : s.restRemaining(clock),
+            if (remainingMs != null)
+              ExpansionTile(
+                title: Text(
+                  remainingMs < 0
+                      ? s.restOvertime(clock)
+                      : s.restRemaining(clock),
+                ),
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final seconds in [-30, -15, 15, 30])
+                        TextButton(
+                          onPressed: () => _run(
+                            () => controller.adjustRest(session.id, seconds),
+                          ),
+                          child: Text(seconds > 0 ? '+$seconds' : '$seconds'),
+                        ),
+                      TextButton(
+                        onPressed: () => _run(
+                          () => controller.restPaused(session.id)
+                              ? controller.resumeRest(session.id)
+                              : controller.pauseRest(session.id),
+                        ),
+                        child: Text(
+                          controller.restPaused(session.id)
+                              ? s.resumeTimer
+                              : s.pauseTimer,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _run(controller.dismissRest),
+                        child: Text(s.cancelRest),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: () => _run(controller.dismissRest),
-                child: Text(s.cancelRest),
-              ),
-            ],
             const SizedBox(height: 16),
             DropdownButtonFormField<WorkoutView>(
               initialValue: view,

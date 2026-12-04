@@ -165,6 +165,9 @@ class ForgeStrings {
       _zh ? '請輸入 1 至 86400 秒。' : 'Enter a value from 1 to 86400 seconds.';
   String get cancelRest => _zh ? '結束休息計時' : 'Dismiss rest timer';
   String get restComplete => _zh ? '休息時間結束' : 'Rest complete';
+  String get pauseTimer => _zh ? '暫停' : 'Pause';
+  String get resumeTimer => _zh ? '繼續' : 'Resume';
+  String restOvertime(String clock) => _zh ? '超時 $clock' : 'Overtime $clock';
   String restRemaining(String time) =>
       _zh ? '休息剩餘 $time' : 'Rest remaining $time';
   String setLabel(int index) => _zh ? '第 $index 組' : 'Set $index';

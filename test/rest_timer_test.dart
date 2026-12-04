@@ -26,6 +26,14 @@ void main() {
     workouts.addExercise('draft', 'item', 'squat');
     final controller = WorkoutController(first);
     controller.startRest('draft', 'squat', 120, now: now);
+    controller.pauseRest('draft', now: now.add(const Duration(seconds: 30)));
+    expect(
+      controller.restRemaining('draft', now: now.add(const Duration(hours: 2))),
+      const Duration(seconds: 90),
+    );
+    controller.adjustRest('draft', -15, now: now);
+    expect(controller.restRemaining('draft'), const Duration(seconds: 75));
+    controller.resumeRest('draft', now: now.add(const Duration(seconds: 45)));
     expect(
       controller.restDeadline('draft'),
       now.add(const Duration(seconds: 120)),

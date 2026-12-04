@@ -45,6 +45,73 @@ class WorkoutController extends ChangeNotifier {
     }
   }
 
+  Duration? restRemaining(String sessionId, {DateTime? now}) {
+    final raw = database.preference('rest_timer');
+    if (raw == null || raw.isEmpty || raw.length > 1024) return null;
+    try {
+      final value = jsonDecode(raw);
+      if (value is! Map || value['session_id'] != sessionId) return null;
+      final paused = value['paused_ms'];
+      if (paused is int) {
+        return Duration(milliseconds: paused);
+      }
+      final deadline = restDeadline(sessionId);
+      return deadline?.difference((now ?? DateTime.now()).toUtc());
+    } on FormatException {
+      return null;
+    }
+  }
+
+  bool restPaused(String sessionId) =>
+      restRemaining(sessionId) != null && restDeadline(sessionId) == null;
+
+  void pauseRest(String sessionId, {DateTime? now}) {
+    final deadline = restDeadline(sessionId);
+    if (deadline == null || active?.id != sessionId) return;
+    final remaining = deadline.difference((now ?? DateTime.now()).toUtc());
+    database.setPreference(
+      'rest_timer',
+      jsonEncode({
+        'session_id': sessionId,
+        'paused_ms': remaining.inMilliseconds,
+      }),
+    );
+    notifyListeners();
+  }
+
+  void resumeRest(String sessionId, {DateTime? now}) {
+    if (!restPaused(sessionId) || active?.id != sessionId) return;
+    final remaining = restRemaining(sessionId, now: now)!;
+    final deadline = (now ?? DateTime.now()).toUtc().add(remaining);
+    database.setPreference(
+      'rest_timer',
+      jsonEncode({
+        'session_id': sessionId,
+        'deadline': deadline.toIso8601String(),
+      }),
+    );
+    notifyListeners();
+  }
+
+  void adjustRest(String sessionId, int seconds, {DateTime? now}) {
+    if (active?.id != sessionId) return;
+    final remaining = restRemaining(sessionId, now: now);
+    if (remaining == null) return;
+    final adjusted = (remaining + Duration(seconds: seconds)).inMilliseconds;
+    final paused = restPaused(sessionId);
+    final value = <String, Object>{'session_id': sessionId};
+    if (paused) {
+      value['paused_ms'] = adjusted;
+    } else {
+      value['deadline'] = (now ?? DateTime.now())
+          .toUtc()
+          .add(Duration(milliseconds: adjusted))
+          .toIso8601String();
+    }
+    database.setPreference('rest_timer', jsonEncode(value));
+    notifyListeners();
+  }
+
   void startRest(
     String sessionId,
     String exerciseId,
