@@ -1,5 +1,13 @@
 # Progress
 
+## V3 Home checkpoint
+- Added a localized Overview heading, weekly calendar based on completed local
+  sessions, and an honest recent-workouts empty state. Scoped analyzer and six
+  dashboard tests passed. Debug APK installed and cold-launched on Android
+  emulator; capture compared to the V3 empty Home reference. The reference still
+  differs in card proportions, controls and customization. A debug-signed release
+  APK built successfully. Populated-state visual review remains open.
+
 ## V3 training empty state checkpoint
 - Updated the training workspace's empty-program card, library rows and quick
   start. Actual data provides the exercise count. Two training workspace widget

@@ -58,7 +58,11 @@ void main() {
   testWidgets('theme preference is persisted when selected', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
-    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.palette_outlined),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();
@@ -77,7 +81,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
-    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.palette_outlined),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();
@@ -102,7 +110,11 @@ void main() {
     final db = ForgeDatabase.open(':memory:');
     await tester.pumpWidget(ForgeApp(database: db));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byIcon(Icons.palette_outlined));
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.palette_outlined),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.palette_outlined));
     await tester.pumpAndSettle();

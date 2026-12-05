@@ -1,5 +1,9 @@
 # Decision log
 
+## Home calendar
+Calendar indicators use completed session start dates in the current local week.
+They do not infer planned activity or include active drafts.
+
 ## V3 training empty state
 The create-program action opens existing program management. Exercise counts
 come from the local active library; no reference demo values are included.

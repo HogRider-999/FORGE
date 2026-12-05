@@ -36,6 +36,10 @@ class ForgeStrings {
       ? '無法開始訓練。請檢查課表中的動作是否已封存。'
       : 'Could not start the workout. Check the program for archived exercises.';
   String get home => _zh ? '首頁' : 'Home';
+  String get overview => _zh ? '總覽' : 'Overview';
+  String get recentWorkouts => _zh ? '近期訓練' : 'Recent workouts';
+  String get recentWorkoutsEmpty =>
+      _zh ? '已完成的訓練會顯示在這裡。' : 'Your completed sessions will appear here.';
   String get activeProgram => _zh ? '目前課表' : 'Active program';
   String get trainingWorkspace => _zh ? '你的訓練工作區' : 'Your training workspace';
   String get firstProgram => _zh ? '建立第一份課表' : 'Build your first program';
@@ -43,7 +47,8 @@ class ForgeStrings {
       ? '將訓練日、動作和休息日安排成課表。'
       : 'Organize training days, exercises and rest days into a plan.';
   String get workoutLibrary => _zh ? '訓練庫' : 'Workout library';
-  String get managePrograms => _zh ? '建立與管理訓練課表' : 'Create and manage training plans';
+  String get managePrograms =>
+      _zh ? '建立與管理訓練課表' : 'Create and manage training plans';
   String exerciseCount(int count) => _zh ? '$count 個動作' : '$count exercises';
   String get quickStart => _zh ? '快速開始' : 'Quick start';
   String get startEmptyWorkout => _zh ? '開始空白訓練' : 'Start empty workout';

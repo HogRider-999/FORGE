@@ -122,6 +122,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     final recent = workouts.latestFinished();
     final schedule = ProgramRepository(widget.database).dashboardSchedule(now);
     final week = workouts.weekTotals(now);
+    final history = workouts.history();
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
     final today = panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,6 +208,72 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
+            Text(s.overview, style: theme.textTheme.headlineMedium),
+            Text(
+              MaterialLocalizations.of(context).formatFullDate(now),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            panel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.calendar, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (var i = 0; i < 7; i++)
+                        Expanded(
+                          child: Builder(
+                            builder: (context) {
+                              final date = DateTime(
+                                monday.year,
+                                monday.month,
+                                monday.day + i,
+                              );
+                              final trained = history.any(
+                                (session) => DateUtils.isSameDay(
+                                  session.startedAt.toLocal(),
+                                  date,
+                                ),
+                              );
+                              return Column(
+                                children: [
+                                  Text(
+                                    MaterialLocalizations.of(context)
+                                        .narrowWeekdays[(i + 1) % 7],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${date.day}',
+                                    style: TextStyle(
+                                      color: DateUtils.isSameDay(now, date)
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  Icon(
+                                    trained
+                                        ? Icons.circle
+                                        : Icons.circle_outlined,
+                                    size: 8,
+                                    color: trained
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.outlineVariant,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             LayoutBuilder(
               builder: (_, box) => box.maxWidth >= 760
                   ? Row(
@@ -256,6 +324,21 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         );
                         if (mounted) setState(() {});
                       },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ] else ...[
+              panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.recentWorkouts, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(
+                      s.recentWorkoutsEmpty,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),

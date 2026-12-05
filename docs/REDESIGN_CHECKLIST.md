@@ -1,6 +1,11 @@
 # Redesign implementation checklist
 
 ## UI reference V3 audit (2026-12-06)
+- [~] Home now shows Overview, date, a real weekly training calendar and a
+  recent-workouts empty state. Six dashboard/widget tests and scoped analyzer
+  passed. Android debug capture `build/verification/v3-home.png` was compared
+  with `screens/empty_home.png`. Card sizes, action layout, customization and
+  shortcut removal remain; populated visual comparison is still required.
 - [~] Training empty state now has a program card, library rows and quick start.
   Targeted empty and scheduled-flow widget tests, analyzer and Android release
   build passed. Emulator capture `build/verification/v3-training.png` shows the

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added Overview title and a local-data weekly training calendar.
 - Began V3 training workspace empty-state layout.
 - Added searchable exercise selection within an active workout.
 - Added exercise search by name and equipment.
