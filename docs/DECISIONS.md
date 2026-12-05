@@ -1,5 +1,9 @@
 # Decision log
 
+## V3 training empty state
+The create-program action opens existing program management. Exercise counts
+come from the local active library; no reference demo values are included.
+
 ## Workout exercise search
 The workout picker searches the existing active library by name and equipment,
 with selection still routed through the existing session snapshot operation.

@@ -78,13 +78,64 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
       padding: const EdgeInsets.all(20),
       children: [
         Text(s.training, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 16),
+        Text(
+          s.trainingWorkspace,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 24),
         if (active != null)
           FilledButton(
             onPressed: busy ? null : () => start(),
             child: Text(s.resumeWorkout),
           ),
-        if (program == null) Text(s.noPrograms),
+        if (program == null) ...[
+          Text(s.activeProgram, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.view_list_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  s.firstProgram,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.firstProgramDescription,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => open(
+                      s.programs,
+                      ProgramPage(database: widget.database),
+                    ),
+                    icon: const Icon(Icons.add),
+                    label: Text(s.addProgram),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (program != null) ...[
           DropdownButtonFormField<String>(
             initialValue: program.id,
@@ -142,22 +193,44 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
               ),
             ),
         ],
-        const SizedBox(height: 16),
-        OutlinedButton(
-          onPressed: () =>
-              open(s.programs, ProgramPage(database: widget.database)),
-          child: Text(s.programs),
+        const SizedBox(height: 24),
+        Text(s.workoutLibrary, style: Theme.of(context).textTheme.titleLarge),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.view_list_outlined),
+          title: Text(s.programs),
+          subtitle: Text(s.managePrograms),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => open(s.programs, ProgramPage(database: widget.database)),
         ),
-        OutlinedButton(
-          onPressed: () =>
-              open(s.exercises, ExercisePage(database: widget.database)),
-          child: Text(s.exercises),
-        ),
-        if (active == null)
-          TextButton(
-            onPressed: busy ? null : () => start(),
-            child: Text(s.startEmptyWorkout),
+        const Divider(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.fitness_center),
+          title: Text(s.exercises),
+          subtitle: Text(
+            s.exerciseCount(ExerciseRepository(widget.database).list().length),
           ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () =>
+              open(s.exercises, ExercisePage(database: widget.database)),
+        ),
+        if (active == null) ...[
+          const SizedBox(height: 24),
+          Text(s.quickStart, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHigh,
+              side: BorderSide.none,
+            ),
+            onPressed: busy ? null : () => start(),
+            icon: const Icon(Icons.add),
+            label: Text(s.startEmptyWorkout),
+          ),
+        ],
       ],
     );
   }

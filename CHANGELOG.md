@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Began V3 training workspace empty-state layout.
 - Added searchable exercise selection within an active workout.
 - Added exercise search by name and equipment.
 - Added accessible numeric steppers to set editing.

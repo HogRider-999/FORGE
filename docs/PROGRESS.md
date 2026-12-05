@@ -1,5 +1,12 @@
 # Progress
 
+## V3 training empty state checkpoint
+- Updated the training workspace's empty-program card, library rows and quick
+  start. Actual data provides the exercise count. Two training workspace widget
+  tests, scoped analyzer and debug-signed release build passed. An emulator image
+  was compared with the empty-training reference before the final row styling;
+  recapture, populated-state comparison and remaining V3 screens are pending.
+
 ## Workout exercise picker checkpoint
 - Added name and equipment filtering to the active workout exercise picker.
   Analyzer, five targeted workout widget tests, Android emulator workout flow,
