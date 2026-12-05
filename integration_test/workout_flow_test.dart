@@ -21,7 +21,9 @@ void main() {
       var db = ForgeDatabase.open(path);
       await tester.pumpWidget(ForgeApp(database: db));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Exercises'));
+      await tester.tap(find.byTooltip('Training'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exercises'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();

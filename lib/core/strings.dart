@@ -186,6 +186,7 @@ class ForgeStrings {
   String get cancelRest => _zh ? '結束休息計時' : 'Dismiss rest timer';
   String get restComplete => _zh ? '休息時間結束' : 'Rest complete';
   String get pauseTimer => _zh ? '暫停' : 'Pause';
+  String get resetTimer => _zh ? '重新計時' : 'Reset';
   String get resumeTimer => _zh ? '繼續' : 'Resume';
   String restOvertime(String clock) => _zh ? '超時 $clock' : 'Overtime $clock';
   String restRemaining(String time) =>

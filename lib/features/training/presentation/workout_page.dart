@@ -578,6 +578,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   Wrap(
                     alignment: WrapAlignment.center,
                     children: [
+                      if (controller.restTarget(session.id) != null)
+                        TextButton(
+                          onPressed: () =>
+                              _run(() => controller.resetRest(session.id)),
+                          child: Text(s.resetTimer),
+                        ),
                       for (final seconds in [-30, -15, 15, 30])
                         TextButton(
                           onPressed: () => _run(

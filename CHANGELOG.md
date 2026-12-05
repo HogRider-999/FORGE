@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added reset to the original target for newly started rest timers.
 - Added Overview title and a local-data weekly training calendar.
 - Began V3 training workspace empty-state layout.
 - Added searchable exercise selection within an active workout.

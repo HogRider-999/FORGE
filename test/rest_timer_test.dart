@@ -33,6 +33,13 @@ void main() {
     );
     controller.adjustRest('draft', -15, now: now);
     expect(controller.restRemaining('draft'), const Duration(seconds: 75));
+    expect(controller.restTarget('draft'), 120);
+    controller.resetRest('draft', now: now);
+    expect(
+      controller.restDeadline('draft'),
+      now.add(const Duration(seconds: 120)),
+    );
+    controller.pauseRest('draft', now: now.add(const Duration(seconds: 45)));
     controller.resumeRest('draft', now: now.add(const Duration(seconds: 45)));
     expect(
       controller.restDeadline('draft'),
@@ -47,6 +54,7 @@ void main() {
     first.close();
     final reopened = ForgeDatabase.open(path);
     final restored = WorkoutController(reopened);
+    expect(restored.restTarget('draft'), 120);
     expect(restored.defaultRestSeconds('squat'), 120);
     expect(restored.defaultRestSeconds('other'), 90);
     expect(

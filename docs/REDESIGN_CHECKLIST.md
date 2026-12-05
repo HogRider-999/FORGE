@@ -29,13 +29,15 @@
 - [~] Progress: history and date filter work. Overview, records and analytics remain pending.
 - [~] Workout modes and persisted drafts exist. Rest timer supports pause,
   resume, ±15/30 seconds and overtime. Smart input, auto-start, notification,
-  reset, advanced techniques and summary remain pending.
+  advanced techniques and summary remain pending. Newly started timers can reset
+  to their recorded target; older timers without a target retain their existing
+  controls and can be restarted from an exercise.
 - [~] Exercise library supports custom creation, archiving, and search by name
   or equipment. Muscle filters, equipment filter controls and favorites remain pending.
 - [ ] Redesign accessibility, motion, Android visual and full acceptance regression remain pending.
 - [ ] Windows release follows Android completion as requested.
 
-Latest completed base commit: 990b254. The workout exercise picker now filters
-names and equipment, with widget coverage and Android workout-flow regression.
-Analyzer and Android release build passed. Next: validate picker search and set
-steppers on Android, implement direct table entry and remaining timer controls.
+Latest completed base commit: 339b8be. Timer reset and existing exercise-entry
+tests are updated. Scoped analyzer, 51 host tests, Android workout integration
+and release build passed. Next: verify timer controls visually on Android, then
+implement direct table entry and the remaining training requirements.

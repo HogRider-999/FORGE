@@ -65,6 +65,36 @@ class WorkoutController extends ChangeNotifier {
   bool restPaused(String sessionId) =>
       restRemaining(sessionId) != null && restDeadline(sessionId) == null;
 
+  int? restTarget(String sessionId) {
+    final raw = database.preference('rest_timer');
+    if (raw == null || raw.isEmpty || raw.length > 1024) return null;
+    try {
+      final value = jsonDecode(raw);
+      if (value is! Map || value['session_id'] != sessionId) return null;
+      final target = value['target_seconds'];
+      return target is int && target >= 1 && target <= 86400 ? target : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void resetRest(String sessionId, {DateTime? now}) {
+    final target = restTarget(sessionId);
+    if (target == null || active?.id != sessionId) return;
+    database.setPreference(
+      'rest_timer',
+      jsonEncode({
+        'session_id': sessionId,
+        'target_seconds': target,
+        'deadline': (now ?? DateTime.now())
+            .toUtc()
+            .add(Duration(seconds: target))
+            .toIso8601String(),
+      }),
+    );
+    notifyListeners();
+  }
+
   void pauseRest(String sessionId, {DateTime? now}) {
     final deadline = restDeadline(sessionId);
     if (deadline == null || active?.id != sessionId) return;
@@ -73,6 +103,8 @@ class WorkoutController extends ChangeNotifier {
       'rest_timer',
       jsonEncode({
         'session_id': sessionId,
+        if (restTarget(sessionId) case final int target)
+          'target_seconds': target,
         'paused_ms': remaining.inMilliseconds,
       }),
     );
@@ -87,6 +119,8 @@ class WorkoutController extends ChangeNotifier {
       'rest_timer',
       jsonEncode({
         'session_id': sessionId,
+        if (restTarget(sessionId) case final int target)
+          'target_seconds': target,
         'deadline': deadline.toIso8601String(),
       }),
     );
@@ -100,6 +134,9 @@ class WorkoutController extends ChangeNotifier {
     final adjusted = (remaining + Duration(seconds: seconds)).inMilliseconds;
     final paused = restPaused(sessionId);
     final value = <String, Object>{'session_id': sessionId};
+    if (restTarget(sessionId) case final int target) {
+      value['target_seconds'] = target;
+    }
     if (paused) {
       value['paused_ms'] = adjusted;
     } else {
@@ -131,6 +168,7 @@ class WorkoutController extends ChangeNotifier {
       'rest_default:$exerciseId': seconds.toString(),
       'rest_timer': jsonEncode({
         'session_id': sessionId,
+        'target_seconds': seconds,
         'deadline': deadline.toIso8601String(),
       }),
     });

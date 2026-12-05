@@ -1,5 +1,10 @@
 # Decision log
 
+## Timer reset target
+The original duration is persisted with new timers and preserved when paused,
+resumed or adjusted. Legacy timers have no reliable original duration, so reset
+is unavailable until a timer is newly started.
+
 ## Home calendar
 Calendar indicators use completed session start dates in the current local week.
 They do not infer planned activity or include active drafts.

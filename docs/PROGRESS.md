@@ -1,5 +1,13 @@
 # Progress
 
+## Rest timer reset checkpoint
+- Newly started timers persist their original duration and can reset to that
+  duration after pause or adjustment. Existing timers without a recorded target
+  keep working and omit the reset action. Scoped analyzer, 51 host tests, Android
+  emulator workout integration and a debug-signed release APK build passed.
+  Android visual and direct reset interaction remain unverified. Exercise tests
+  now scroll to their real entry point after Home grew a calendar.
+
 ## V3 Home checkpoint
 - Added a localized Overview heading, weekly calendar based on completed local
   sessions, and an honest recent-workouts empty state. Scoped analyzer and six
