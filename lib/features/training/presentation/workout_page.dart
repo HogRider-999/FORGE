@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/empty_state.dart';
+import '../../../core/forge_components.dart';
+import 'package:flutter/services.dart' show HapticFeedback, TextInputFormatter;
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 import '../../backup/presentation/backup_page.dart';
 import '../application/workout_controller.dart';
+import 'exercise_page.dart';
 
 part 'workout_history_page.dart';
 part 'workout_set_table.dart';
@@ -31,6 +34,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
   int focusIndex = 0;
   int focusSetIndex = 0;
   Timer? refreshTimer;
+  int? lastRestRemaining;
+  bool restNotified = false;
 
   @override
   void initState() {
@@ -47,7 +52,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
     _syncNote();
     controller.addListener(_changed);
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && noteSession != null) setState(() {});
+      if (mounted && noteSession != null) {
+        final remaining=controller.restRemaining(noteSession!)?.inMilliseconds;
+        if (remaining==null||remaining>0){restNotified=false;}
+        if (remaining!=null&&remaining<=0&&!restNotified&&lastRestRemaining!=null&&lastRestRemaining!>0&&!controller.restPaused(noteSession!)) {
+          restNotified=true;
+          if(widget.database.preference('haptic_enabled')!='false') HapticFeedback.mediumImpact();
+        }
+        lastRestRemaining=remaining;
+        setState(() {});
+      }
     });
   }
 
@@ -55,6 +69,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final session = controller.active;
     if (session?.id != noteSession) {
       previousSets.clear();
+      lastRestRemaining=null; restNotified=false;
       noteSession = session?.id;
       note.text = session?.note ?? '';
       focusIndex = 0;
@@ -100,10 +115,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
     if (!mounted) return;
     if (available.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(s.noAvailableExercises)));
-      return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:Text(s.exercises)),body:ExercisePage(database:widget.database))));
+      if(!mounted)return;
+      available=controller.availableExercises;
+      if(available.isEmpty)return;
     }
+    available.sort((a,b)=>a.favorite==b.favorite?a.name.toLowerCase().compareTo(b.name.toLowerCase()):a.favorite?-1:1);
     var query = '';
     final selected = await showDialog<Exercise>(
       context: context,
@@ -112,8 +129,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
           final needle = query.trim().toLowerCase();
           final matches = available.where(
             (exercise) =>
-                exercise.name.toLowerCase().contains(needle) ||
-                exercise.equipment.toLowerCase().contains(needle),
+                ExerciseRepository.matches(exercise,needle),
           );
           return SimpleDialog(
             title: Text(s.addToWorkout),
@@ -167,7 +183,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       builder: (_) => _SetDialog(
         exercise: exercise,
         existing: existing,
-        initialValues: existing == null ? currentSets.lastOrNull : null,
+        initialValues: existing == null ? (currentSets.lastOrNull??previous) : null,
         previous: previous,
         id: existing?.id ?? controller.newId(),
       ),
@@ -179,28 +195,104 @@ class _WorkoutPageState extends State<WorkoutPage> {
       } else {
         controller.updateSet(result);
       }
+      if(result.completed && existing?.completed!=true) _afterComplete(exercise);
     });
   }
 
+  bool _hasMeasurements(WorkoutExercise exercise,WorkoutSet set)=>switch(exercise.measurement){
+    ExerciseMeasurement.loadReps||ExerciseMeasurement.assisted=>set.loadKg!=null&&set.repetitions!=null,
+    ExerciseMeasurement.bodyweight=>set.repetitions!=null,
+    ExerciseMeasurement.time=>set.durationSeconds!=null,
+    ExerciseMeasurement.distance=>set.distanceMeters!=null,
+  };
+  void _afterComplete(WorkoutExercise exercise){
+    final session=controller.active;
+    if(session==null)return;
+    if(widget.database.preference('haptic_enabled')!='false') HapticFeedback.selectionClick();
+    if(widget.database.preference('auto_rest')!='false') controller.startRest(session.id,exercise.exerciseId,controller.defaultRestSeconds(exercise.exerciseId));
+  }
+  void _quickValue(WorkoutExercise exercise, WorkoutSet set, String field, num? value) {
+    final latest = controller.sets(exercise.id).where((v) => v.id == set.id).firstOrNull;
+    if (latest == null || latest.completed) return;
+    _run(() => controller.updateSet(WorkoutSet(
+      id: latest.id, loadKg: field == 'load' ? value?.toDouble() : latest.loadKg,
+      repetitions: field == 'reps' ? value?.toInt() : latest.repetitions,
+      durationSeconds: field == 'duration' ? value?.toInt() : latest.durationSeconds,
+      distanceMeters: field == 'distance' ? value?.toDouble() : latest.distanceMeters,
+      type: latest.type, rir: latest.rir, rpe: latest.rpe, failure: latest.failure,
+      technique: latest.technique, note: latest.note,
+    )));
+  }
+
+  void _appendSet(WorkoutExercise exercise) {
+    final sets = controller.sets(exercise.id);
+    final prior = sets.lastOrNull ?? controller.workouts.previousComparable(exercise.exerciseId, exercise.measurement, sets.length);
+    _run(() => controller.addSet(exercise.id, WorkoutSet(id: controller.newId(),
+      loadKg: prior?.loadKg, repetitions: prior?.repetitions,
+      durationSeconds: prior?.durationSeconds, distanceMeters: prior?.distanceMeters)));
+    if (view == WorkoutView.focus && mounted) setState(() => focusSetIndex = controller.sets(exercise.id).length - 1);
+  }
+
+  void _toggleComplete(WorkoutExercise exercise,WorkoutSet set){
+    set = controller.sets(exercise.id).where((v) => v.id == set.id).firstOrNull ?? set;
+    if(!set.completed&&!_hasMeasurements(exercise,set)){_editSet(exercise,set);return;}
+    _run(() {
+      controller.updateSet(set.withCompletion(!set.completed));
+      if (!set.completed) {
+        _afterComplete(exercise);
+        if (view == WorkoutView.focus && widget.database.preference('auto_advance_focus') != 'false') {
+          final session = controller.active;
+          if (session != null) {
+            final list = controller.exercises(session.id);
+            final current = list.indexWhere((e) => e.id == exercise.id);
+            for (var i = current; i >= 0 && i < list.length; i++) {
+              final pending = controller.sets(list[i].id);
+              final start = i == current ? pending.indexWhere((v) => v.id == set.id) + 1 : 0;
+              final next = pending.indexWhere((v) => !v.completed, start);
+              if (next >= 0) { setState(() { focusIndex = i; focusSetIndex = next; }); break; }
+            }
+          }
+        }
+      }
+    });
+  }
   Future<void> _finish(WorkoutSession session) async {
-    final s = ForgeStrings.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(s.finishPrompt),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(s.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(s.finishWorkout),
-          ),
-        ],
-      ),
-    );
-    if (mounted && confirmed == true) _run(() => controller.finish(session.id));
+    final s=ForgeStrings.of(context);
+    final exercises=controller.exercises(session.id);
+    final rows=[for(final e in exercises) for(final (i,set) in controller.sets(e.id).indexed) if(set.completed)(e,i,set)];
+    final completed=rows.length, working=rows.where((r)=>r.$3.type!=TrainingSetType.warmup).length;
+    final volume=rows.where((r)=>r.$1.measurement==ExerciseMeasurement.loadReps).fold<double>(0,(n,r)=>n+(r.$3.loadKg??0)*(r.$3.repetitions??0));
+    final duration=DateTime.now().toUtc().difference(session.startedAt).inMinutes;
+    final same=controller.workouts.history().where((h)=>session.templateId!=null&&h.templateId==session.templateId).firstOrNull;
+    final previousRows=same==null?<WorkoutSet>[]:[for(final e in controller.workouts.exercises(same.id))...controller.workouts.sets(e.id).where((v)=>v.completed)];
+    final priorRecords=<String,(double,int)>{};
+    for(final h in controller.workouts.history())for(final e in controller.workouts.exercises(h.id)){
+      if(e.measurement!=ExerciseMeasurement.loadReps)continue;
+      for(final v in controller.workouts.sets(e.id).where((x)=>x.completed&&x.loadKg!=null&&x.repetitions!=null)){
+        final old=priorRecords[e.exerciseId];if(old==null||v.loadKg!>old.$1||v.loadKg==old.$1&&v.repetitions!>old.$2)priorRecords[e.exerciseId]=(v.loadKg!,v.repetitions!);
+      }
+    }
+    final best=<String,(WorkoutExercise,WorkoutSet)>{};
+    for(final r in rows){final e=r.$1,v=r.$3;if(e.measurement!=ExerciseMeasurement.loadReps||v.loadKg==null||v.repetitions==null)continue;final prior=best[e.exerciseId]?.$2;if(prior==null||v.loadKg!>prior.loadKg!||v.loadKg==prior.loadKg&&v.repetitions!>prior.repetitions!)best[e.exerciseId]=(e,v);}
+    final prs=best.values.where((r){final prior=priorRecords[r.$1.exerciseId];return prior==null||r.$2.loadKg!>prior.$1||r.$2.loadKg==prior.$1&&r.$2.repetitions!>prior.$2;}).toList();
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr(ctx,'Workout summary','訓練摘要')),
+      content:SizedBox(width:460,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        Text(session.templateName??tr(ctx,'Workout','訓練'),style:Theme.of(ctx).textTheme.titleLarge),const SizedBox(height:12),
+        Wrap(spacing:16,runSpacing:8,children:[Text('$duration min'),Text('$completed ${tr(ctx,'completed sets','完成組數')}'),Text('$working ${tr(ctx,'non-warmup sets','非暖身組')}'),Text('${volume.toStringAsFixed(1)} kg ${tr(ctx,'load × reps','重量 × 次數')}')]),
+        const SizedBox(height:12),Text(tr(ctx,'Intensity','強度'),style:Theme.of(ctx).textTheme.titleMedium),Text('${rows.where((r)=>r.$3.failure).length} ${tr(ctx,'failure sets','力竭組')}'),
+        if(rows.any((r)=>r.$3.rir!=null))Text('RIR avg ${(rows.where((r)=>r.$3.rir!=null).fold<int>(0,(n,r)=>n+r.$3.rir!)/rows.where((r)=>r.$3.rir!=null).length).toStringAsFixed(1)}'),
+        if(rows.any((r)=>r.$3.rpe!=null))Text('RPE avg ${(rows.where((r)=>r.$3.rpe!=null).fold<double>(0,(n,r)=>n+r.$3.rpe!)/rows.where((r)=>r.$3.rpe!=null).length).toStringAsFixed(1)}'),
+        const SizedBox(height:12),Text(tr(ctx,'Previous same template','上次相同課表'),style:Theme.of(ctx).textTheme.titleMedium),Text(same==null?tr(ctx,'No comparable workout yet','尚無可比較紀錄'):'${previousRows.length} → $completed ${tr(ctx,'completed sets','完成組數')}'),
+        if(prs.isNotEmpty)...[const SizedBox(height:12),Text(tr(ctx,'New weight / rep records','新重量／次數紀錄'),style:Theme.of(ctx).textTheme.titleMedium),for(final r in prs)Text('${r.$1.name}: ${_setSummary(s,r.$2)}')],
+        const SizedBox(height:12),Text(tr(ctx,'Completed sets','完成組別'),style:Theme.of(ctx).textTheme.titleMedium),
+        for(final r in rows)...[const Divider(),Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${r.$1.name} · ${s.setLabel(r.$2+1)}'),Text(_setSummary(s,r.$3)),if(controller.workouts.previousComparable(r.$1.exerciseId,r.$1.measurement,r.$2) case final WorkoutSet prev)Text(s.previousResult(_setSummary(s,prev)),style:Theme.of(ctx).textTheme.bodySmall)]))],
+        if(rows.isEmpty)Text(tr(ctx,'No sets are marked complete. You can go back and finish logging.','沒有已完成組別，可返回繼續紀錄。')),
+        const SizedBox(height:12),Text(tr(ctx,'Notes are saved from the workout screen.','備註取自訓練畫面。'),style:Theme.of(ctx).textTheme.bodySmall),Text(s.finishPrompt),
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr(ctx,'Edit workout','返回編輯'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(ctx,'Save & finish','儲存並結束')))]));
+    if(!mounted||confirmed!=true)return;
+    _run(()=>controller.finish(session.id));
+    if(mounted&&controller.active==null) Navigator.of(context).maybePop();
   }
 
   Future<void> _discard(WorkoutSession session) async {
@@ -223,6 +315,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     );
     if (mounted && confirmed == true) {
       _run(() => controller.discard(session.id));
+      if (controller.active == null && mounted) Navigator.maybePop(context);
     }
   }
 
@@ -416,6 +509,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
             ),
           ],
         ),
+        if(exercise.targetLabel.isNotEmpty)Text('${tr(context,'Target reps','目標次數')}: ${exercise.targetLabel}',style:Theme.of(context).textTheme.bodySmall),
         if (sets.isEmpty) Text(s.noSets),
         if (view == WorkoutView.focus && sets.isNotEmpty)
           Row(
@@ -437,12 +531,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ),
             ],
           ),
-        if (view == WorkoutView.table && sets.isNotEmpty)
+        if (view != WorkoutView.focus && sets.isNotEmpty)
           _WorkoutSetTable(
             sets: sets,
             measurement: exercise.measurement,
             previous: previousAt,
             edit: (set) => _editSet(exercise, set),
+            complete:(set)=>_toggleComplete(exercise,set),
+            changeValue:(set,field,value)=>_quickValue(exercise,set,field,value),
             menu: (index, set) => _actions(
               s,
               canMoveUp: index > 0,
@@ -450,58 +546,25 @@ class _WorkoutPageState extends State<WorkoutPage> {
               onSelected: (action) => _setAction(action, exercise, set, index),
             ),
           ),
-        if (view != WorkoutView.table)
-          for (final (index, entry) in visible)
-            if (view == WorkoutView.mixed)
-              ExpansionTile(
-                title: Text(s.setLabel(index + 1)),
-                subtitle: summary(index, entry),
-                children: [
-                  if (exercise.equipment.isNotEmpty)
-                    ListTile(
-                      title: Text(s.equipment),
-                      subtitle: Text(exercise.equipment),
-                    ),
-                  ListTile(title: Text(entry.completed ? s.done : s.pending)),
-                  TextButton(
-                    onPressed: () => _editSet(exercise, entry),
-                    child: Text(s.editSet),
-                  ),
-                  _actions(
-                    s,
-                    canMoveUp: index > 0,
-                    canMoveDown: index < sets.length - 1,
-                    onSelected: (action) =>
-                        _setAction(action, exercise, entry, index),
-                  ),
-                ],
-              )
-            else
-              ListTile(
-                title: Text(s.setLabel(index + 1)),
-                subtitle: summary(index, entry),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      entry.completed
-                          ? Icons.check_circle_outline
-                          : Icons.circle_outlined,
-                      semanticLabel: entry.completed ? s.done : s.pending,
-                    ),
-                    _actions(
-                      s,
-                      canMoveUp: index > 0,
-                      canMoveDown: index < sets.length - 1,
-                      onSelected: (action) =>
-                          _setAction(action, exercise, entry, index),
-                    ),
-                  ],
-                ),
-                onTap: () => _editSet(exercise, entry),
-              ),
+        if(view==WorkoutView.mixed)for(final (index,entry) in sets.indexed) ExpansionTile(
+          title:Text('${s.setLabel(index+1)} · ${entry.type.name}'),subtitle:Text([if(entry.rir!=null)'RIR ${entry.rir}',if(entry.rpe!=null)'RPE ${entry.rpe}',if(entry.failure)'Failure',if(entry.technique.isNotEmpty)entry.technique].join(' · ')),children:[
+            if(entry.note.isNotEmpty)ListTile(title:Text(entry.note)),TextButton(onPressed:()=>_editSet(exercise,entry),child:Text(tr(context,'Edit set details','編輯組別細節')))]),
+        if(view==WorkoutView.focus)for(final (index,entry) in visible) ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(s.setLabel(index+1),style:Theme.of(context).textTheme.bodySmall),const SizedBox(height:10),summary(index,entry),const SizedBox(height:12),
+          if (!entry.completed) Wrap(spacing: 12, runSpacing: 12, children: [
+            for(final field in [
+              if(exercise.measurement==ExerciseMeasurement.loadReps||exercise.measurement==ExerciseMeasurement.assisted) ('load',s.loadKg,entry.loadKg,2.5,false),
+              if(exercise.measurement==ExerciseMeasurement.loadReps||exercise.measurement==ExerciseMeasurement.assisted||exercise.measurement==ExerciseMeasurement.bodyweight) ('reps',s.reps,entry.repetitions,1.0,true),
+              if(exercise.measurement==ExerciseMeasurement.time) ('duration',s.seconds,entry.durationSeconds,5.0,true),
+              if(exercise.measurement==ExerciseMeasurement.distance) ('distance',s.meters,entry.distanceMeters,1.0,false),
+            ]) SizedBox(width:140,child:Column(children:[Text(field.$2,style:Theme.of(context).textTheme.bodySmall),
+              _QuickSetInput(key:ValueKey('focus:${entry.id}:${field.$1}'),value:field.$3,integer:field.$5,label:field.$2,onChanged:(value)=>_quickValue(exercise,entry,field.$1,value),large:true),
+              Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[IconButton(tooltip:'− ${field.$4}',onPressed:(){FocusScope.of(context).unfocus();_quickValue(exercise,entry,field.$1,((field.$3??0)-field.$4).clamp(0,1000000));},icon:const Icon(Icons.remove)),IconButton(tooltip:'+ ${field.$4}',onPressed:(){FocusScope.of(context).unfocus();_quickValue(exercise,entry,field.$1,((field.$3??0)+field.$4).clamp(0,1000000));},icon:const Icon(Icons.add))])]))
+          ]),
+          OutlinedButton.icon(onPressed:()=>_editSet(exercise,entry),icon:const Icon(Icons.edit_outlined),label:Text(tr(context,'Edit weight / reps','編輯重量／次數'))),const SizedBox(height:8),FilledButton.icon(onPressed:()=>_toggleComplete(exercise,entry),icon:Icon(entry.completed?Icons.undo:Icons.check),label:Text(entry.completed?tr(context,'Mark pending','取消完成'):tr(context,'Complete set','完成組別'))),
+        ])),
         OutlinedButton(
-          onPressed: () => _editSet(exercise),
+          onPressed: () => _appendSet(exercise),
           child: Text(s.addSet),
         ),
         TextButton(
@@ -528,12 +591,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
               child: Text(s.startWorkout),
             ),
             TextButton(onPressed: _history, child: Text(s.history)),
+            TextButton(onPressed:()=>Navigator.maybePop(context),child:Text(MaterialLocalizations.of(context).backButtonTooltip)),
           ],
         ),
       );
     }
     final exercises = controller.exercises(session.id);
     final remainingMs = controller.restRemaining(session.id)?.inMilliseconds;
+    final restTargetMs = (controller.restTarget(session.id) ?? 0) * 1000;
     final remainingSeconds = remainingMs == null
         ? 0
         : (remainingMs.abs() + 999) ~/ 1000;
@@ -549,88 +614,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
-        child: ListView(
+        child: SafeArea(child:Column(children:[
+          Padding(padding:const EdgeInsets.fromLTRB(16,8,16,0),child:LayoutBuilder(builder:(ctx,bounds){final stack=bounds.maxWidth<340||(bounds.maxWidth<500&&MediaQuery.textScalerOf(ctx).scale(14)>19);final headerRow=Row(children:[IconButton(tooltip:MaterialLocalizations.of(ctx).backButtonTooltip,onPressed:()=>Navigator.maybePop(ctx),icon:const Icon(Icons.arrow_back)),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(session.templateName??s.training,style:Theme.of(ctx).textTheme.titleLarge),Text(s.elapsed(elapsedClock),style:Theme.of(ctx).textTheme.bodySmall)])),if(!stack)FilledButton(onPressed:()=>_finish(session),child:Text(s.finishWorkout))]);if(!stack)return headerRow;return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[headerRow,const SizedBox(height:6),FilledButton(onPressed:()=>_finish(session),child:Text(s.finishWorkout))]);})),
+          Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Builder(builder:(ctx){final sets=[for(final e in exercises)...controller.sets(e.id)];final count=sets.where((x)=>x.completed).length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[LinearProgressIndicator(value:sets.isEmpty?0:count/sets.length),const SizedBox(height:5),Text('$count / ${sets.length} ${tr(ctx,'sets completed','完成組數')}',style:Theme.of(ctx).textTheme.bodySmall)]); })),
+          Expanded(child:ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(s.elapsed(elapsedClock)),
-            if (session.programName != null) Text(session.programName!),
-            if (session.templateName != null)
-              Text(
-                session.templateName!,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            TextField(
-              controller: note,
-              decoration: InputDecoration(labelText: s.notes),
-              maxLines: null,
-              onChanged: (value) =>
-                  _run(() => controller.saveNote(session.id, value)),
-            ),
-            TextButton(onPressed: _history, child: Text(s.history)),
-            if (remainingMs != null)
-              ExpansionTile(
-                title: Text(
-                  remainingMs < 0
-                      ? s.restOvertime(clock)
-                      : s.restRemaining(clock),
-                ),
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      if (controller.restTarget(session.id) != null)
-                        TextButton(
-                          onPressed: () =>
-                              _run(() => controller.resetRest(session.id)),
-                          child: Text(s.resetTimer),
-                        ),
-                      for (final seconds in [-30, -15, 15, 30])
-                        TextButton(
-                          onPressed: () => _run(
-                            () => controller.adjustRest(session.id, seconds),
-                          ),
-                          child: Text(seconds > 0 ? '+$seconds' : '$seconds'),
-                        ),
-                      TextButton(
-                        onPressed: () => _run(
-                          () => controller.restPaused(session.id)
-                              ? controller.resumeRest(session.id)
-                              : controller.pauseRest(session.id),
-                        ),
-                        child: Text(
-                          controller.restPaused(session.id)
-                              ? s.resumeTimer
-                              : s.pauseTimer,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _run(controller.dismissRest),
-                        child: Text(s.cancelRest),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<WorkoutView>(
-              initialValue: view,
-              decoration: InputDecoration(labelText: s.viewMode),
-              items: [
-                DropdownMenuItem(
-                  value: WorkoutView.table,
-                  child: Text(s.tableView),
-                ),
-                DropdownMenuItem(
-                  value: WorkoutView.focus,
-                  child: Text(s.focusView),
-                ),
-                DropdownMenuItem(
-                  value: WorkoutView.mixed,
-                  child: Text(s.mixedView),
-                ),
-              ],
-              onChanged: _changeView,
-            ),
+            if (session.programName != null) Text(session.programName!,style:Theme.of(context).textTheme.bodySmall),
+            Wrap(spacing:8,children:[for(final v in [(WorkoutView.table,s.tableView),(WorkoutView.focus,s.focusView),(WorkoutView.mixed,s.mixedView)])ChoiceChip(label:Text(v.$2),selected:view==v.$1,onSelected:(_)=>_changeView(v.$1))]),
+            ExpansionTile(title:Text(s.notes),children:[TextField(controller:note,decoration:InputDecoration(labelText:s.notes),maxLines:null,onChanged:(v)=>_run(()=>controller.saveNote(session.id,v)))]),
+            Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:_history,child:Text(s.history))),
             const SizedBox(height: 16),
             if (view == WorkoutView.focus && exercises.isNotEmpty) ...[
               Row(
@@ -673,16 +666,60 @@ class _WorkoutPageState extends State<WorkoutPage> {
               child: Text(s.addToWorkout),
             ),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => _finish(session),
-              child: Text(s.finishWorkout),
-            ),
             TextButton(
               onPressed: () => _discard(session),
               child: Text(s.discardWorkout),
             ),
           ],
-        ),
+        )),
+        Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),child:Column(children:[
+      if (remainingMs != null) ForgePanel(padding:const EdgeInsets.symmetric(horizontal:8,vertical:2),child:Theme(data:Theme.of(context).copyWith(dividerColor:Colors.transparent),child:Material(type:MaterialType.transparency,child:ExpansionTile(
+                leading:Icon(Icons.timer_outlined,color:Theme.of(context).colorScheme.primary),
+                title: Text(
+                  remainingMs < 0
+                      ? s.restOvertime(clock)
+                      : s.restRemaining(clock),
+                ),
+                subtitle: restTargetMs>0 ? LinearProgressIndicator(value:(remainingMs/restTargetMs).clamp(0.0,1.0).toDouble(),borderRadius:BorderRadius.circular(3)):null,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (controller.restTarget(session.id) != null)
+                        TextButton(
+                          onPressed: () =>
+                              _run(() => controller.resetRest(session.id)),
+                          child: Text(s.resetTimer),
+                        ),
+                      for (final seconds in [-30, -15, 15, 30])
+                        TextButton(
+                          onPressed: () => _run(
+                            () => controller.adjustRest(session.id, seconds),
+                          ),
+                          child: Text(seconds > 0 ? '+$seconds' : '$seconds'),
+                        ),
+                      TextButton(
+                        onPressed: () => _run(
+                          () => controller.restPaused(session.id)
+                              ? controller.resumeRest(session.id)
+                              : controller.pauseRest(session.id),
+                        ),
+                        child: Text(
+                          controller.restPaused(session.id)
+                              ? s.resumeTimer
+                              : s.pauseTimer,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _run(controller.dismissRest),
+                        child: Text(s.cancelRest),
+                      ),
+                    ],
+                  ),
+                ],
+              )))),
+        ])),
+        ])),
       ),
     );
   }
@@ -780,7 +817,9 @@ class _SetDialog extends StatefulWidget {
 class _SetDialogState extends State<_SetDialog> {
   final form = GlobalKey<FormState>();
   late final TextEditingController load, reps, duration, distance;
-  late bool completed;
+  late bool completed, failure;
+  late TrainingSetType setType;
+  late final TextEditingController rir,rpe,technique,setNote;
   @override
   void initState() {
     super.initState();
@@ -805,6 +844,8 @@ class _SetDialogState extends State<_SetDialog> {
           '',
     );
     completed = widget.existing?.completed ?? false;
+    setType=widget.existing?.type??TrainingSetType.working;failure=widget.existing?.failure??false;
+    rir=TextEditingController(text:widget.existing?.rir?.toString()??'');rpe=TextEditingController(text:widget.existing?.rpe?.toString()??'');technique=TextEditingController(text:widget.existing?.technique??'');setNote=TextEditingController(text:widget.existing?.note??'');
   }
 
   @override
@@ -812,7 +853,7 @@ class _SetDialogState extends State<_SetDialog> {
     load.dispose();
     reps.dispose();
     duration.dispose();
-    distance.dispose();
+    distance.dispose();rir.dispose();rpe.dispose();technique.dispose();setNote.dispose();
     super.dispose();
   }
 
@@ -883,6 +924,7 @@ class _SetDialogState extends State<_SetDialog> {
                       ? s.noPrevious
                       : _setSummary(s, widget.previous!),
                 ),
+              if(widget.showPrevious && widget.previous!=null)TextButton(onPressed:(){final p=widget.previous!;load.text=p.loadKg?.toString()??'';reps.text=p.repetitions?.toString()??'';duration.text=p.durationSeconds?.toString()??'';distance.text=p.distanceMeters?.toString()??'';},child:Text(tr(context,'Use previous values','帶入上次數值'))),
               if (mode == ExerciseMeasurement.loadReps ||
                   mode == ExerciseMeasurement.assisted)
                 field(load, s.loadKg),
@@ -894,6 +936,14 @@ class _SetDialogState extends State<_SetDialog> {
                 field(duration, s.seconds, integer: true),
               if (mode == ExerciseMeasurement.distance)
                 field(distance, s.meters),
+              ExpansionTile(title:Text(tr(context,'Set details','組別細節')),children:[
+                DropdownButtonFormField<TrainingSetType>(initialValue:setType,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Set type','組別類型')),items:TrainingSetType.values.map((t)=>DropdownMenuItem(value:t,child:Text(t.name))).toList(),onChanged:(v){if(v!=null)setState(()=>setType=v);}),
+                TextFormField(controller:rir,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'RIR (0–10)'),validator:(v){if(v==null||v.isEmpty)return null;final n=int.tryParse(v);return n==null||n<0||n>10||(failure&&n!=0)?s.invalidNumber:null;}),
+                TextFormField(controller:rpe,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'RPE (1–10)'),validator:(v){if(v==null||v.isEmpty)return null;final n=double.tryParse(v);return n==null||!n.isFinite||n<1||n>10?s.invalidNumber:null;}),
+                SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Failure','力竭')),value:failure,onChanged:(v)=>setState((){failure=v;if(v)rir.text='0';})),
+                TextField(controller:technique,decoration:InputDecoration(labelText:tr(context,'Technique (e.g. partial reps)','技巧（例如半程次數）'))),
+                TextField(controller:setNote,decoration:InputDecoration(labelText:tr(context,'Set notes','組別備註'))),
+              ]),
               SwitchListTile(
                 title: Text(s.completed),
                 value: completed,
@@ -931,7 +981,7 @@ class _SetDialogState extends State<_SetDialog> {
                 repetitions: int.tryParse(reps.text.trim()),
                 durationSeconds: int.tryParse(duration.text.trim()),
                 distanceMeters: double.tryParse(distance.text.trim()),
-                completed: completed,
+                completed: completed,type:setType,rir:failure?0:int.tryParse(rir.text),rpe:double.tryParse(rpe.text),failure:failure,technique:technique.text,note:setNote.text,
               ),
             );
           },

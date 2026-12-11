@@ -1,0 +1,26 @@
+# FORGE project context
+
+FORGE is an existing Flutter/Dart local-first fitness application. Android and Windows are primary; iOS via web only. This handoff contains a source overlay, not a complete Flutter project. Do not overwrite a newer implementation without reviewing differences. Preserve user data, working logic, and the existing database. LIFT (https://github.com/HogRider-999/LIFT) is a read-only source of useful interaction ideas, not code to copy.
+
+Priority: latest explicit user requirements > approved `references/FORGE_Mobile_UX_V4.html` (visual/interaction source of truth) > prior functional requirements > selective LIFT inspiration. V4 is the mobile reference, not a WebView to embed. Retain Windows support.
+
+Design: soft minimal, balanced density; dark #0A0A0A, surfaces #171717, accent #A3E635, text #FAFAFA/#A3A3A3, border #292929. Floating single capsule with four icons and labels, selected gray background, green icon and white label. Home hybrid flat layout and modular widgets; Workout-first Training; Program cards with Exercise / Sets / Reps; dedicated active workout screen, Table/Focus/Mixed, expandable rest timer, smart set entry; searchable exercise library with filters/favorites; Progress Overview/History/PRs/Analytics; More → grouped Settings. Meaningful empty states; no production demo data.
+
+Nutrition addendum: calorie ring, target and remaining, distinct protein/carbs/fat indicators, Scan barcode, Label OCR verified before saving, Manual input, TDEE Wizard top-right, Today's Log. Independent Nutrition page under More and optional dashboard widget. Manual logging and target calculator first; external food data and OCR later. Do not automatically apply estimated energy targets.
+
+All decisions delegated. Prioritize reliable training, data and UI. Defer cloud/LAN synchronization and unnecessary integrations. No repeated questionnaires. Work in bounded verifiable milestones and persist this checkpoint; read only relevant module source and reference sections. Do not claim runtime or build verification without evidence.
+
+Latest checkpoint: v0.4.0+4, schema 5 source overlay. New additions and verification limits are in PROGRESS.md. Existing full Flutter project is needed for actual analyzer/build/runtime testing. Read NEXT_TASK.md for the integration gate. Original requirements are not waived just because implementation is incomplete.
+
+## Latest decisions (2026-12-11)
+Sleep uses local bedtime date, including cross-midnight sessions; keep Night Ring owl and subtle breathing. User delegates UI decisions. Current baseline 375 exercises, delivered cumulative v0.5.0 583. FORGE Connect uses opt-in snapshots and reviewed local plan imports; no automatic upload or writes. Optional desktop plugin is a separate local development module, not linked to user's account.
+
+## Offline Preset Programs decision (2026-12-11)
+- FORGE remains strictly offline-first: no cloud sync, no account registration, no telemetry, and no remote MCP. Network access remains optional and restricted only to features that inherently require it (e.g., future opt-in barcode lookup).
+- Bundled `assets/presets/forge_preset_catalog.json` (`forge.preset_catalog.v1`, `network_required: false`, 5 programs, 10 day groups, 30 A/B/C variants) is parsed directly in-app (`PresetCatalog`) rather than passed through the simpler `forge.plan.v1` Connect validator.
+- Preset library entry lives under Training → Programs (`Presets` button) using V4 design tokens (`ForgePanel`, `ForgeTheme`, tabular figures). Selecting a preset opens a read-only 7-day preview with independent per-day A/B/C pickers, cyclic `Apply A/B/C across plan`, starting-weekday remapping (modulo 7), `Focus on…` labels, working-set counts, aligned Exercise/Sets/Reps tables, and expandable RIR/rest/optional-technique notes.
+- Schema 5 is preserved unchanged: `Focus on` and per-exercise RIR/rest/optional-technique/cue metadata are saved in `workout_templates.note`; rest days are stored as `schedule_slots` with `template_id = NULL` (no fake rest workout templates). Optional techniques remain off by default. Materialization runs in a single SQLite transaction without auto-activating the created program or altering existing user programs, history, active sessions, preferences, or nutrition. Missing/archived catalog exercises require explicit active substitution or cancellation.
+
+## Sleep Insight 3D & Responsive Layout decision (2026-12-11)
+- Integrated `FORGE_Sleep_Insight_3D_UI_Patch` using `references/FORGE_Sleep_Insight_3D.html` as the Sleep screen authority (compact 3D owl `SleepLogCard`, 7-day bedtime-date strip, 7-day bar chart with 8h dashed goal line, 2×2 `Dashboard` with shared `Weight` shortcut, and `Recent sessions` + `See all` editor/history) while preserving Schema 5, 583-exercise catalog, preset programs, and existing data.
+- Responsive layout across `320`–`430` logical pixels and enlarged system text (`1.6x`) stacks wide multi-column cards/actions cleanly (`SleepLogCard`, `SleepInsightSection`, `NutritionCard`, `ProgressPage`, `TrainingDashboard`, `WorkoutPage`, `WorkoutSetTable`, `AppShell` single-line `FittedBox` nav labels) and wraps inner `ListTile` cards in `Material` (`ForgePanel`) with `SafeArea` and keyboard-safe dialog constraints.

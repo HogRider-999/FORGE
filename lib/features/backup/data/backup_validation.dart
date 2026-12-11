@@ -54,7 +54,7 @@ class BackupValidator {
     },
   };
 
-  static const _columns = <String, Map<String, String>>{
+  static const _columnsV4 = <String, Map<String, String>>{
     'preferences': {'key': 'text', 'value': 'text'},
     'exercises': {
       'id': 'text',
@@ -124,6 +124,92 @@ class BackupValidator {
     },
   };
 
+  static const _columns = <String, Map<String, String>>{
+    'preferences': {'key': 'text', 'value': 'text'},
+    'exercises': {
+      'id': 'text',
+      'name': 'text',
+      'measurement': 'text',
+      'equipment': 'text',
+      'archived': 'int',
+      'muscle': 'text',
+      'favorite': 'int',
+    },
+    'programs': {
+      'id': 'text',
+      'name': 'text',
+      'schedule_kind': 'text',
+      'cycle_position': 'int',
+      'archived': 'int',
+    },
+    'workout_templates': {
+      'id': 'text',
+      'program_id': 'text',
+      'name': 'text',
+      'position': 'int',
+      'note': 'text',
+      'archived': 'int',
+    },
+    'template_exercises': {
+      'id': 'text',
+      'template_id': 'text',
+      'exercise_id': 'text',
+      'position': 'int',
+      'target_sets': 'int',
+      'target_reps_min': 'int?',
+      'target_reps_max': 'int?',
+    },
+    'schedule_slots': {
+      'id': 'text',
+      'program_id': 'text',
+      'position': 'int',
+      'weekday': 'int?',
+      'template_id': 'text?',
+    },
+    'workout_sessions': {
+      'id': 'text',
+      'status': 'text',
+      'started_at_utc': 'text',
+      'finished_at_utc': 'text?',
+      'note': 'text',
+      'template_id': 'text?',
+      'template_name_snapshot': 'text?',
+      'program_id': 'text?',
+      'program_name_snapshot': 'text?',
+    },
+    'session_exercises': {
+      'id': 'text',
+      'session_id': 'text',
+      'exercise_id': 'text',
+      'position': 'int',
+      'name_snapshot': 'text',
+      'measurement_snapshot': 'text',
+      'equipment_snapshot': 'text',
+      'target_reps_min': 'int?', 'target_reps_max': 'int?',
+    },
+    'training_sets': {
+      'id': 'text',
+      'session_exercise_id': 'text',
+      'position': 'int',
+      'load_kg': 'number?',
+      'repetitions': 'int?',
+      'duration_seconds': 'int?',
+      'distance_meters': 'number?',
+      'completed': 'int',
+      'set_type':'text', 'rir':'int?', 'rpe':'number?', 'failure':'int', 'technique':'text','set_note':'text',
+    },
+    'food_entries': {
+      'id': 'text', 'day': 'text', 'meal': 'text', 'name': 'text',
+      'kcal': 'number', 'protein': 'number', 'carbs': 'number', 'fat': 'number',
+    },
+    'daily_metrics': {
+      'day': 'text', 'weight': 'number?', 'body_fat': 'number?', 'waist': 'number?',
+      'sleep': 'number?', 'sleep_quality': 'int?', 'energy': 'int?', 'fatigue': 'int?',
+      'stress': 'int?', 'soreness': 'int?', 'heart_rate': 'int?', 'hrv': 'number?',
+      'steps': 'int?', 'water': 'number?', 'note': 'text',
+    },
+  };
+
   BackupPreview validate(Uint8List bytes) => _validate(bytes).preview;
 
   _ValidatedBackup _validate(Uint8List bytes) {
@@ -183,7 +269,7 @@ class BackupValidator {
         manifest['format_version'] is! int ||
         manifest['format_version'] != 1 ||
         manifest['schema_version'] is! int ||
-        (manifest['schema_version'] != 3 &&
+        (manifest['schema_version'] != 3 && manifest['schema_version'] != 4 &&
             manifest['schema_version'] != ForgeDatabase.schemaVersion)) {
       throw const FormatException('Unsupported backup format');
     }
@@ -195,7 +281,8 @@ class BackupValidator {
         timestamp == null ||
         !timestamp.isUtc ||
         modules is! List ||
-        modules.length != 2 ||
+        modules.length != (manifest['schema_version'] == 5 ? 4 : 2) ||
+        (manifest['schema_version'] == 5 && !modules.toSet().containsAll({'nutrition','wellness'})) ||
         !modules.toSet().containsAll({'preferences', 'training'}) ||
         units is! Map ||
         units.length != 3 ||
@@ -216,7 +303,7 @@ class BackupValidator {
     final rawPayload = jsonDecode(utf8.decode(dataBytes));
     final sourceColumns = manifest['schema_version'] == 3
         ? _columnsV3
-        : _columns;
+        : manifest['schema_version'] == 4 ? _columnsV4 : _columns;
     if (rawPayload is! Map<String, dynamic> ||
         rawPayload.length != sourceColumns.length ||
         !rawPayload.keys.toSet().containsAll(sourceColumns.keys)) {
@@ -256,6 +343,14 @@ class BackupValidator {
           )
           .toList();
     }
+    if (manifest['schema_version'] != 5) {
+      payload['exercises'] = (payload['exercises'] as List).map((row) => <String,dynamic>{...row as Map<String,dynamic>, 'muscle':'', 'favorite':0}).toList();
+      payload['template_exercises'] = (payload['template_exercises'] as List).map((row) => <String,dynamic>{...row as Map<String,dynamic>, 'target_reps_min':null, 'target_reps_max':null}).toList();
+      payload['session_exercises']=(payload['session_exercises'] as List).map((r)=><String,dynamic>{...r as Map<String,dynamic>,'target_reps_min':null,'target_reps_max':null}).toList();
+      payload['training_sets']=(payload['training_sets'] as List).map((r)=><String,dynamic>{...r as Map<String,dynamic>,'set_type':'working','rir':null,'rpe':null,'failure':0,'technique':'','set_note':''}).toList();
+      payload['food_entries'] = <Object>[];
+      payload['daily_metrics'] = <Object>[];
+    }
     final temporary = ForgeDatabase.open(':memory:');
     final db = temporary._db;
     final counts = <String, int>{};
@@ -291,6 +386,10 @@ class BackupValidator {
           }
           if (row.containsKey('id') && (row['id'] as String).trim().isEmpty) {
             throw const FormatException('Invalid identifier');
+          }
+          if (table == 'food_entries' || table == 'daily_metrics') {
+            final day = row['day'] as String;
+            if (!WellnessRepository.validDay(day)) throw const FormatException('Invalid log date');
           }
           if (table == 'workout_sessions') {
             final start = DateTime.tryParse(row['started_at_utc'] as String);

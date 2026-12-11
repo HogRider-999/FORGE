@@ -6,12 +6,15 @@ class _WorkoutSetTable extends StatelessWidget {
     required this.measurement,
     required this.previous,
     required this.edit,
+    required this.complete,
+    required this.changeValue,
     required this.menu,
   });
   final List<WorkoutSet> sets;
   final ExerciseMeasurement measurement;
   final WorkoutSet? Function(int) previous;
-  final ValueChanged<WorkoutSet> edit;
+  final ValueChanged<WorkoutSet> edit,complete;
+  final void Function(WorkoutSet,String,num?) changeValue;
   final Widget Function(int, WorkoutSet) menu;
 
   @override
@@ -28,11 +31,47 @@ class _WorkoutSetTable extends StatelessWidget {
         Expanded(flex: 2, child: values[1]),
         for (final field in values.skip(2).take(values.length - 4))
           Expanded(child: field),
-        SizedBox(width: 24, child: values[values.length - 2]),
+        SizedBox(width: 48, child: values[values.length - 2]),
         SizedBox(width: 48, child: values.last),
       ],
     );
-    return Column(
+    Widget input(WorkoutSet set, String field, num? value, String label, bool integer) => set.completed
+      ? Text(value?.toString() ?? '—', textAlign:TextAlign.center)
+      : Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:_QuickSetInput(
+          key:ValueKey('${set.id}:$field'),value:value,integer:integer,label:label,
+          onChanged:(v)=>changeValue(set,field,v)));
+    Widget done(WorkoutSet set) => IconButton(
+      tooltip: set.completed ? s.done : s.pending, onPressed: () => complete(set),
+      icon: Icon(set.completed ? Icons.check_circle_outline : Icons.circle_outlined,
+        color: set.completed ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant, size: 20));
+    Widget field(WorkoutSet set, String key, num? value, String label, bool integer) =>
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(label, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+        const SizedBox(height: 4), input(set, key, value, label, integer),
+      ]));
+    Widget compact() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, set) in sets.indexed) ...[
+        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [
+          Row(children: [
+            Expanded(child: InkWell(onTap: () => edit(set), child: Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(set.type == TrainingSetType.warmup ? 'W · ${s.setLabel(i + 1)}' : s.setLabel(i + 1), style: theme.textTheme.titleSmall),
+                Text('${s.previousColumn}: ${previous(i) == null ? '—' : _setSummary(s, previous(i)!)}', style: theme.textTheme.bodySmall),
+              ])))),
+            SizedBox(width: 48, child: done(set)), SizedBox(width: 48, child: menu(i, set)),
+          ]),
+          Row(children: [
+            if (load) field(set, 'load', set.loadKg, s.loadKg, false),
+            if (reps) field(set, 'reps', set.repetitions, s.reps, true),
+            if (measurement == ExerciseMeasurement.time) field(set, 'duration', set.durationSeconds, s.seconds, true),
+            if (measurement == ExerciseMeasurement.distance) field(set, 'distance', set.distanceMeters, s.meters, false),
+          ]),
+        ])), const Divider(),
+      ],
+    ]);
+    return LayoutBuilder(builder: (context, bounds) {
+      if (bounds.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(14) > 19) return compact();
+      return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColoredBox(
@@ -64,18 +103,18 @@ class _WorkoutSetTable extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: row([
-                Text('${i + 1}', semanticsLabel: s.setLabel(i + 1)),
+                Text(set.type==TrainingSetType.warmup?'W':'${i + 1}', semanticsLabel: s.setLabel(i + 1)),
                 if (previous(i) case final WorkoutSet prior)
                   Text(_setSummary(s, prior), style: theme.textTheme.bodySmall)
                 else
                   Text('—', semanticsLabel: s.noPrevious),
-                if (load) Text(set.loadKg?.toString() ?? '—'),
-                if (reps) Text(set.repetitions?.toString() ?? '—'),
+                if (load) input(set,'load',set.loadKg,s.loadKg,false),
+                if (reps) input(set,'reps',set.repetitions,s.reps,true),
                 if (measurement == ExerciseMeasurement.time)
-                  Text(set.durationSeconds?.toString() ?? '—'),
+                  input(set,'duration',set.durationSeconds,s.seconds,true),
                 if (measurement == ExerciseMeasurement.distance)
-                  Text(set.distanceMeters?.toString() ?? '—'),
-                Icon(
+                  input(set,'distance',set.distanceMeters,s.meters,false),
+                IconButton(tooltip:set.completed?s.done:s.pending,onPressed:()=>complete(set),icon:Icon(
                   set.completed
                       ? Icons.check_circle_outline
                       : Icons.circle_outlined,
@@ -84,7 +123,7 @@ class _WorkoutSetTable extends StatelessWidget {
                       : theme.colorScheme.onSurfaceVariant,
                   semanticLabel: set.completed ? s.done : s.pending,
                   size: 20,
-                ),
+                )),
                 menu(i, set),
               ]),
             ),
@@ -93,5 +132,37 @@ class _WorkoutSetTable extends StatelessWidget {
         ],
       ],
     );
+    });
   }
+}
+
+
+class _QuickSetInput extends StatefulWidget {
+  const _QuickSetInput({super.key, required this.value, required this.integer,
+    required this.label, required this.onChanged, this.large=false});
+  final num? value;
+  final bool integer, large;
+  final String label;
+  final ValueChanged<num?> onChanged;
+  @override State<_QuickSetInput> createState()=>_QuickSetInputState();
+}
+class _QuickSetInputState extends State<_QuickSetInput> {
+  late final TextEditingController text;
+  final focus=FocusNode();
+  String format(num? n)=>n==null?'':n==n.roundToDouble()?n.toStringAsFixed(0):n.toString();
+  @override void initState(){super.initState();text=TextEditingController(text:format(widget.value));focus.addListener(_sync);}
+  void _sync(){if(!focus.hasFocus && text.text!=format(widget.value)) text.text=format(widget.value);}
+  @override void didUpdateWidget(covariant _QuickSetInput oldWidget){super.didUpdateWidget(oldWidget);if(!focus.hasFocus&&oldWidget.value!=widget.value)_sync();}
+  @override void dispose(){focus.removeListener(_sync);focus.dispose();text.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Semantics(label:widget.label,child:TextField(
+    controller:text,focusNode:focus,textAlign:TextAlign.center,
+    keyboardType:TextInputType.numberWithOptions(decimal:!widget.integer),
+    textInputAction:TextInputAction.done,
+    inputFormatters:[TextInputFormatter.withFunction((old,next){final raw=next.text;if(raw.isEmpty)return next;final pattern=widget.integer?RegExp(r'^\d{1,7}$'):RegExp(r'^\d{0,7}(\.\d{0,3})?$');if(!pattern.hasMatch(raw))return old;final n=num.tryParse(raw);return n!=null&&n.isFinite&&n>=0&&n<=1000000?next:old;})],
+    style:widget.large?Theme.of(context).textTheme.headlineMedium:Theme.of(context).textTheme.bodyMedium,
+    decoration:InputDecoration(isDense:true,hintText:'—',contentPadding:EdgeInsets.symmetric(horizontal:2,vertical:widget.large?14:10)),
+    onTap:()=>text.selection=TextSelection(baseOffset:0,extentOffset:text.text.length),
+    onChanged:(v){if(v.isEmpty){widget.onChanged(null);return;}final n=widget.integer?int.tryParse(v):double.tryParse(v);if(n!=null&&n.isFinite&&n>=0&&n<=1000000)widget.onChanged(n);},
+    onSubmitted:(_)=>focus.unfocus(),
+  ));
 }

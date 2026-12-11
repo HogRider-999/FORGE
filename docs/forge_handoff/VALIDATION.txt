@@ -1,0 +1,16 @@
+PASS fresh v3 schema matches legacy backup columns
+PASS v3→v4 schema matches legacy backup columns
+PASS v4→v5 preserves every fixture value across 9 legacy tables
+PASS range and set-intensity database constraints
+PASS food totals, constraints and independent daily metric upsert
+PASS fresh v5 schema matches all backup columns
+PASS SQLite logical snapshot/restore order for all v5 tables
+NOTE: SQL integration checks only; Dart backup ZIP/hash implementation and Flutter UI were not executed.
+PASS v0.4 recent-food query deduplicates equal snapshots and preserves distinct portions
+PASS v0.4 calorie history groups recorded days and omits missing dates
+PASS v0.4 SQLite copy fixture preserves original and creates separate identity (simulation, not Dart execution)
+PASS relative import targets and approximate delimiter scan (27 Dart files)
+NOTE: cannot verify Dart grammar, types, Flutter API compatibility, layout or runtime.
+
+flutter: not found
+dart: not found

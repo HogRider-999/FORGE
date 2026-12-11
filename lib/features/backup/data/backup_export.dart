@@ -24,9 +24,9 @@ class BackupExporter {
         'format': 'forge-backup',
         'format_version': 1,
         'schema_version': ForgeDatabase.schemaVersion,
-        'app_version': '0.1.0',
+        'app_version': '0.3.0',
         'created_at_utc': createdAt.toUtc().toIso8601String(),
-        'modules': ['preferences', 'training'],
+        'modules': ['preferences', 'training', 'nutrition', 'wellness'],
         'units': {'load': 'kg', 'duration': 'seconds', 'distance': 'meters'},
         'entries': [
           {
@@ -48,7 +48,7 @@ class BackupExporter {
   }
 }
 
-List<int> _snapshotData(Database db) {
+List<int> _snapshotData(CommonDatabase db) {
   final actualTables = db
       .select(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",

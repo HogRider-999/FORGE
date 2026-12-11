@@ -1,30 +1,30 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/strings.dart';
+import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 
 abstract class BackupFileAccess {
   Future<bool> save(Uint8List bytes, {required String fileName});
   Future<Uint8List?> pick();
-  Future<Directory> safetyDirectory();
+  Future<SafetyBackupStore> safetyStore();
   Future<Uint8List?> latestSafety();
 }
 
 class SystemBackupFileAccess implements BackupFileAccess {
   @override
-  Future<bool> save(Uint8List bytes, {required String fileName}) async =>
-      await FilePicker.saveFile(
-        fileName: fileName,
-        mimeType: 'application/zip',
-        bytes: bytes,
-      ) !=
-      null;
+  Future<bool> save(Uint8List bytes, {required String fileName}) async {
+    final result = await FilePicker.saveFile(
+      fileName: fileName,
+      mimeType: 'application/zip',
+      bytes: bytes,
+    );
+    return kIsWeb || result != null;
+  }
 
   @override
   Future<Uint8List?> pick() async {
@@ -49,47 +49,20 @@ class SystemBackupFileAccess implements BackupFileAccess {
   }
 
   @override
-  Future<Directory> safetyDirectory() async {
-    final root = await getApplicationSupportDirectory();
-    return Directory(p.join(root.path, 'restore_safety'));
-  }
+  Future<SafetyBackupStore> safetyStore() => ForgeDatabase.defaultSafetyStore();
 
   @override
-  Future<Uint8List?> latestSafety() async =>
-      readLatestSafety(await safetyDirectory());
-}
-
-/// Finds the newest valid safety copy in the application's safety directory.
-Future<Uint8List?> readLatestSafety(Directory root) async {
-  if (!await root.exists()) return null;
-  final files = <File>[];
-  await for (final entity in root.list(followLinks: false)) {
-    if (entity is! Directory ||
-        !p.basename(entity.path).startsWith('forge-safety-')) {
-      continue;
-    }
-    final candidate = File(p.join(entity.path, 'backup.zip'));
-    if (await FileSystemEntity.type(candidate.path, followLinks: false) ==
-            FileSystemEntityType.file &&
-        await candidate.length() <= 10 * 1024 * 1024) {
-      files.add(candidate);
-    }
+  Future<Uint8List?> latestSafety() async {
+    final store = await safetyStore();
+    return store.readLatest((bytes) {
+      try {
+        const BackupValidator().validate(bytes);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
   }
-  final dated = <(File, DateTime)>[];
-  for (final file in files) {
-    dated.add((file, await file.lastModified()));
-  }
-  dated.sort((a, b) => b.$2.compareTo(a.$2));
-  for (final (file, _) in dated) {
-    try {
-      final bytes = await file.readAsBytes();
-      const BackupValidator().validate(bytes);
-      return bytes;
-    } catch (_) {
-      /* Try an earlier verified safety copy. */
-    }
-  }
-  return null;
 }
 
 class BackupPage extends StatefulWidget {
@@ -183,6 +156,8 @@ class _BackupPageState extends State<BackupPage> {
                     preview.counts['training_sets']!,
                   ),
                 ),
+                Text('${tr(context,'Food entries','飲食紀錄')}: ${preview.counts['food_entries']??0}'),
+                Text('${tr(context,'Daily metrics','每日測量')}: ${preview.counts['daily_metrics']??0}'),
                 const SizedBox(height: 16),
                 Text(strings.importConfirm),
               ],
@@ -201,12 +176,12 @@ class _BackupPageState extends State<BackupPage> {
         ),
       );
       if (!mounted || accepted != true) return;
-      final safety = await widget.files.safetyDirectory();
+      final safety = await widget.files.safetyStore();
       if (!mounted) return;
       await BackupRestorer(widget.database).replace(
         bytes,
         confirmed: true,
-        safetyDirectory: safety,
+        safetyStore: safety,
         now: DateTime.now(),
       );
       if (!mounted) return;

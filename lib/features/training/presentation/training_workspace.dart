@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/strings.dart';
+import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'exercise_page.dart';
 import 'program_page.dart';
@@ -17,12 +18,13 @@ class TrainingWorkspace extends StatefulWidget {
 
 class _TrainingWorkspaceState extends State<TrainingWorkspace> {
   bool busy = false;
+  String? overrideTemplate;
 
   Future<void> open(String title, Widget page) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(title)),
+          appBar: page is WorkoutPage ? null : AppBar(title: Text(title)),
           body: page,
         ),
       ),
@@ -45,6 +47,7 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
         }
       }
       await open(s.training, WorkoutPage(database: widget.database));
+      overrideTemplate = null;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -71,167 +74,39 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
     final templates = program == null
         ? <WorkoutTemplate>[]
         : repository.templates(program.id);
-    final scheduled = templates
-        .where((t) => t.id == slot?.templateId)
-        .firstOrNull;
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    final scheduled = templates.where((t) => t.id == overrideTemplate).firstOrNull ??
+        templates.where((t) => t.id == slot?.templateId).firstOrNull;
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final target = scheduled == null ? <TemplateExercise>[] : repository.templateExercises(scheduled.id);
+    final running = active != null;
+    return Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 800), child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Text(s.training, style: Theme.of(context).textTheme.headlineMedium),
-        Text(
-          s.trainingWorkspace,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 24),
-        if (active != null)
-          FilledButton(
-            onPressed: busy ? null : () => start(),
-            child: Text(s.resumeWorkout),
-          ),
-        if (program == null) ...[
-          Text(s.activeProgram, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.view_list_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  s.firstProgram,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  s.firstProgramDescription,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => open(
-                      s.programs,
-                      ProgramPage(database: widget.database),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: Text(s.addProgram),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (program != null) ...[
-          DropdownButtonFormField<String>(
-            initialValue: program.id,
-            decoration: InputDecoration(labelText: s.activeProgram),
-            items: [
-              for (final p in programs)
-                DropdownMenuItem(value: p.id, child: Text(p.name)),
-            ],
-            onChanged: (id) {
-              if (id != null) {
-                widget.database.setPreference('selected_training_program', id);
-                setState(() {});
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-          Text(s.today, style: Theme.of(context).textTheme.titleLarge),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              slot == null
-                  ? s.notScheduled
-                  : slot.isRest
-                  ? s.restDay
-                  : scheduled?.name ?? s.notScheduled,
-            ),
-            trailing: scheduled == null || active != null
-                ? null
-                : IconButton(
-                    tooltip: s.startScheduled,
-                    onPressed: busy ? null : () => start(scheduled.id),
-                    icon: const Icon(Icons.play_arrow),
-                  ),
-          ),
-          if (scheduled != null)
-            for (final item in repository.templateExercises(scheduled.id))
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(item.name),
-                subtitle: Text(s.targetSetsValue(item.targetSets)),
-              ),
-          if (templates.isNotEmpty)
-            Text(s.templates, style: Theme.of(context).textTheme.titleLarge),
-          for (final template in templates)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(template.name),
-              trailing: IconButton(
-                tooltip: s.startTemplate,
-                onPressed: busy || active != null
-                    ? null
-                    : () => start(template.id),
-                icon: const Icon(Icons.play_arrow),
-              ),
-            ),
-        ],
-        const SizedBox(height: 24),
-        Text(s.workoutLibrary, style: Theme.of(context).textTheme.titleLarge),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.view_list_outlined),
-          title: Text(s.programs),
-          subtitle: Text(s.managePrograms),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => open(s.programs, ProgramPage(database: widget.database)),
-        ),
-        const Divider(),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.fitness_center),
-          title: Text(s.exercises),
-          subtitle: Text(
-            s.exerciseCount(ExerciseRepository(widget.database).list().length),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () =>
-              open(s.exercises, ExercisePage(database: widget.database)),
-        ),
-        if (active == null) ...[
-          const SizedBox(height: 24),
-          Text(s.quickStart, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHigh,
-              side: BorderSide.none,
-            ),
-            onPressed: busy ? null : () => start(),
-            icon: const Icon(Icons.add),
-            label: Text(s.startEmptyWorkout),
-          ),
-        ],
+        ForgeHeading(title: s.training, actions: [IconButton(tooltip:s.programs, onPressed:()=>open(s.programs,ProgramPage(database:widget.database)), icon:const Icon(Icons.more_horiz))]),
+        const SizedBox(height: 20),
+        Text(s.activeProgram, style: theme.textTheme.bodySmall), const SizedBox(height: 6),
+        if (program != null) Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(program.name,style:theme.textTheme.titleLarge),const SizedBox(height:4),Text(switch(program.schedule){ProgramSchedule.weekly=>s.weekly,ProgramSchedule.rotating=>s.rotating,ProgramSchedule.flexible=>s.flexible},style:theme.textTheme.bodySmall)])), PopupMenuButton<String>(tooltip:tr(context,'Switch program','切換課表'),initialValue:program.id,onSelected:(id){widget.database.setPreference('selected_training_program',id);setState(()=>overrideTemplate=null);},itemBuilder:(_)=>[for(final p in programs)PopupMenuItem(value:p.id,child:Text(p.name))],child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Text(tr(context,'Switch','切換'),style:TextStyle(color:c.primary)),const Icon(Icons.keyboard_arrow_down,size:18)])))]),
+        if (program == null) ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.firstProgram,style:theme.textTheme.titleLarge),const SizedBox(height:8),Text(s.firstProgramDescription,style:theme.textTheme.bodySmall),const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>open(s.programs,ProgramPage(database:widget.database)),icon:const Icon(Icons.add),label:Text(s.addProgram))])),
+        const SizedBox(height: 20),const Divider(),const SizedBox(height:16),
+        ForgeSection(title:tr(context,'Next workout','下一次訓練'),action:running||templates.isEmpty?null:TextButton(onPressed:()async{final chosen=await showDialog<WorkoutTemplate>(context:context,builder:(ctx)=>SimpleDialog(title:Text(tr(ctx,'Choose a workout','選擇訓練')),children:[for(final t in templates)SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,t),child:Text(t.name))]));if(mounted&&chosen!=null)setState(()=>overrideTemplate=chosen.id);},child:Text(tr(context,'Change day','更換訓練日')))),
+        ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(running ? s.activeTraining : overrideTemplate!=null?tr(context,'Selected workout','選擇的訓練'):s.todayTraining,style:theme.textTheme.bodySmall),const SizedBox(height:8),
+          Text(active?.templateName ?? (running ? s.activeTraining : scheduled?.name ?? (slot?.isRest == true ? s.restDay : s.notScheduled)),style:theme.textTheme.titleLarge),
+          if(running) ...[const SizedBox(height:6),Text('${s.started} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(active!.startedAt.toLocal()))}',style:theme.textTheme.bodySmall)],
+          if(!running && scheduled!=null) ...[const SizedBox(height:6),Text('${target.length} ${s.exercises.toLowerCase()} · ${s.targetSetsValue(target.fold<int>(0,(n,e)=>n+e.targetSets))}',style:theme.textTheme.bodySmall),if(scheduled.note.isNotEmpty)Text(scheduled.note,style:theme.textTheme.bodySmall),const SizedBox(height:12),const Divider(),const SizedBox(height:8),Row(children:[Expanded(child:Text(tr(context,'Exercise','動作'),style:theme.textTheme.labelLarge)),SizedBox(width:48,child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(context,'Sets','組數'),textAlign:TextAlign.center,style:theme.textTheme.labelLarge))),SizedBox(width:64,child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,child:Text(tr(context,'Reps','次數'),textAlign:TextAlign.end,style:theme.textTheme.labelLarge)))]),for(final e in target)...[const SizedBox(height:10),const Divider(),const SizedBox(height:10),Row(children:[Expanded(child:Text(e.name)),SizedBox(width:48,child:Text('${e.targetSets}',textAlign:TextAlign.center)),SizedBox(width:64,child:Text(e.repsLabel,textAlign:TextAlign.end))])]],
+          if(running || scheduled != null)...[const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>start(running?null:scheduled?.id),icon:const Icon(Icons.play_arrow_rounded,size:18),label:Text(running?s.resumeWorkout:s.startWorkout)))],
+          if(!running&&scheduled==null)...[const SizedBox(height:8),Text(tr(context,'Choose a template or start an empty workout.','選擇模板，或開始空白訓練。'),style:theme.textTheme.bodySmall)],
+        ])),
+        if(!running&&program!=null&&program.schedule==ProgramSchedule.rotating&&slot!=null)TextButton(onPressed:()async{final confirm=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tr(ctx,'Advance rotation?','推進訓練循環？')),content:Text(tr(ctx,'Skip this slot or mark its rest day as passed. No workout is recorded.','跳過此訓練日或結束休息日，不會新增訓練紀錄。')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(s.cancel)),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(ctx,'Advance','下一天')))]));if(mounted&&confirm==true){try{repository.advanceRotation(program.id);setState(()=>overrideTemplate=null);}catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s.saveError)));}}},child:Text(slot.isRest?tr(context,'Complete rest day','完成休息日'):tr(context,'Skip this slot','跳過此訓練日'))),
+        const SizedBox(height:22),ForgeSection(title:s.templates),
+        if(templates.isEmpty) Text(s.noTemplates,style:theme.textTheme.bodySmall),
+        for(final t in templates)...[ListTile(contentPadding:EdgeInsets.zero,title:Text(t.name),subtitle:Text('${repository.templateExercises(t.id).length} ${s.exercises.toLowerCase()} · ${s.targetSetsValue(repository.templateExercises(t.id).fold<int>(0,(n,e)=>n+e.targetSets))}'),trailing:IconButton(tooltip:s.startTemplate,onPressed:busy||running?null:()=>start(t.id),icon:const Icon(Icons.play_arrow_rounded)),onTap:busy||running?null:()=>setState(()=>overrideTemplate=t.id)),const Divider()],
+        if(!running) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextButton.icon(onPressed:busy?null:()=>start(),icon:const Icon(Icons.add),label:Text(s.startEmptyWorkout))),
+        const SizedBox(height:16),ForgeSection(title:s.workoutLibrary),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.view_list_outlined),title:Text(s.programs),subtitle:Text(s.managePrograms),trailing:const Icon(Icons.chevron_right),onTap:()=>open(s.programs,ProgramPage(database:widget.database))),const Divider(),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.fitness_center),title:Text(s.exercises),subtitle:Text(s.exerciseCount(ExerciseRepository(widget.database).list().length)),trailing:const Icon(Icons.chevron_right),onTap:()=>open(s.exercises,ExercisePage(database:widget.database))),
       ],
-    );
+    )));
   }
 }

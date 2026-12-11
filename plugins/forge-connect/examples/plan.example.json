@@ -1,0 +1,12 @@
+{
+  "schema": "forge.plan.v1",
+  "program": {
+    "name": "Upper / Lower (example)",
+    "days": [
+      {"weekday": 1, "name": "Upper A", "exercises": [
+        {"exercise_id": "04667c9a-fb6d-4f0a-95ce-b71726e4c834", "sets": 2, "reps_min": 6, "reps_max": 8}
+      ]}
+    ]
+  },
+  "nutrition_targets": {"kcal": 2400, "protein": 150, "carbs": 270, "fat": 80}
+}

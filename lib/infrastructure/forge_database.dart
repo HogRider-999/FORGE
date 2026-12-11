@@ -1,18 +1,28 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 import 'package:uuid/uuid.dart';
+
+import 'platform_database_stub.dart'
+    if (dart.library.io) 'platform_database_io.dart'
+    if (dart.library.js_interop) 'platform_database_web.dart'
+    as platform_db;
+import 'safety_backup_store.dart';
+
+export 'safety_backup_store.dart';
 
 part '../features/training/data/exercise_repository.dart';
 part '../features/training/data/workout_repository.dart';
 part '../features/training/data/program_repository.dart';
+part '../features/training/data/preset_program_repository.dart';
 part '../features/backup/data/backup_export.dart';
 part '../features/backup/data/backup_validation.dart';
 part '../features/backup/data/backup_restore.dart';
+part '../features/wellness/data/wellness_repository.dart';
+part '../features/connect/data/connect_repository.dart';
 
 class UnsupportedDatabaseVersion implements Exception {
   const UnsupportedDatabaseVersion(this.version);
@@ -22,11 +32,19 @@ class UnsupportedDatabaseVersion implements Exception {
 /// Owns the versioned local database. Callers must close it when finished.
 class ForgeDatabase {
   ForgeDatabase._(this._db);
-  final Database _db;
-  static const schemaVersion = 4;
+  final CommonDatabase _db;
+  static const schemaVersion = 5;
 
-  static ForgeDatabase open(String path) {
-    final db = sqlite3.open(path);
+  static Future<ForgeDatabase> openApp() async =>
+      _initialize(await platform_db.openPlatformDatabase());
+
+  static Future<SafetyBackupStore> defaultSafetyStore() =>
+      platform_db.openPlatformSafetyStore();
+
+  static ForgeDatabase open(String path) =>
+      _initialize(platform_db.openSyncDatabase(path));
+
+  static ForgeDatabase _initialize(CommonDatabase db) {
     try {
       db.execute('PRAGMA foreign_keys = ON');
       final version =
@@ -161,6 +179,55 @@ class ForgeDatabase {
             'ALTER TABLE workout_sessions ADD COLUMN program_name_snapshot TEXT',
           );
           db.execute('PRAGMA user_version = 4');
+          db.execute('COMMIT');
+        } catch (_) {
+          db.execute('ROLLBACK');
+          rethrow;
+        }
+      }
+      if (version < 5) {
+        db.execute('BEGIN IMMEDIATE');
+        try {
+          db.execute('ALTER TABLE template_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)');
+          db.execute('ALTER TABLE template_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))');
+          db.execute("ALTER TABLE exercises ADD COLUMN muscle TEXT NOT NULL DEFAULT ''");
+          db.execute('ALTER TABLE exercises ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))');
+          db.execute('''CREATE TABLE food_entries (
+            id TEXT PRIMARY KEY NOT NULL,
+            day TEXT NOT NULL, meal TEXT NOT NULL CHECK(meal IN ('Breakfast','Lunch','Dinner','Snack','Pre-workout','Post-workout')),
+            name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+            kcal REAL NOT NULL CHECK(kcal BETWEEN 0 AND 100000),
+            protein REAL NOT NULL CHECK(protein BETWEEN 0 AND 10000),
+            carbs REAL NOT NULL CHECK(carbs BETWEEN 0 AND 10000),
+            fat REAL NOT NULL CHECK(fat BETWEEN 0 AND 10000)
+          )''');
+          db.execute('CREATE INDEX food_entries_day ON food_entries(day)');
+          db.execute('ALTER TABLE session_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)');
+          db.execute('ALTER TABLE session_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))');
+          db.execute("ALTER TABLE training_sets ADD COLUMN set_type TEXT NOT NULL DEFAULT 'working' CHECK(set_type IN ('working','warmup','top','backoff','drop','restPause','cluster'))");
+          db.execute('ALTER TABLE training_sets ADD COLUMN rir INTEGER CHECK(rir IS NULL OR rir BETWEEN 0 AND 10)');
+          db.execute('ALTER TABLE training_sets ADD COLUMN rpe REAL CHECK(rpe IS NULL OR rpe BETWEEN 1 AND 10)');
+          db.execute('ALTER TABLE training_sets ADD COLUMN failure INTEGER NOT NULL DEFAULT 0 CHECK(failure IN (0,1) AND (failure=0 OR rir IS NULL OR rir=0))');
+          db.execute("ALTER TABLE training_sets ADD COLUMN technique TEXT NOT NULL DEFAULT ''");
+          db.execute("ALTER TABLE training_sets ADD COLUMN set_note TEXT NOT NULL DEFAULT ''");
+          db.execute('''CREATE TABLE daily_metrics (
+            day TEXT PRIMARY KEY NOT NULL,
+            weight REAL CHECK(weight IS NULL OR weight BETWEEN 1 AND 500),
+            body_fat REAL CHECK(body_fat IS NULL OR body_fat BETWEEN 0 AND 100),
+            waist REAL CHECK(waist IS NULL OR waist BETWEEN 1 AND 500),
+            sleep REAL CHECK(sleep IS NULL OR sleep BETWEEN 0 AND 24),
+            sleep_quality INTEGER CHECK(sleep_quality IS NULL OR sleep_quality BETWEEN 1 AND 5),
+            energy INTEGER CHECK(energy IS NULL OR energy BETWEEN 1 AND 5),
+            fatigue INTEGER CHECK(fatigue IS NULL OR fatigue BETWEEN 1 AND 5),
+            stress INTEGER CHECK(stress IS NULL OR stress BETWEEN 1 AND 5),
+            soreness INTEGER CHECK(soreness IS NULL OR soreness BETWEEN 1 AND 5),
+            heart_rate INTEGER CHECK(heart_rate IS NULL OR heart_rate BETWEEN 1 AND 300),
+            hrv REAL CHECK(hrv IS NULL OR hrv BETWEEN 0 AND 1000),
+            steps INTEGER CHECK(steps IS NULL OR steps BETWEEN 0 AND 1000000),
+            water REAL CHECK(water IS NULL OR water BETWEEN 0 AND 100),
+            note TEXT NOT NULL DEFAULT ''
+          )''');
+          db.execute('PRAGMA user_version = 5');
           db.execute('COMMIT');
         } catch (_) {
           db.execute('ROLLBACK');

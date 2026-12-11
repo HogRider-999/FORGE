@@ -1,0 +1,3 @@
+# Illustrative Flutter fragments
+
+Not a runnable project and not compiled in this environment (Flutter SDK unavailable). Adapt to actual SDK version, theme, routing and state management; verify APIs against installed Flutter. Use the nav with the current tab state owner and preserved tab subtrees (e.g. IndexedStack); do not wrap stateful workout pages in transitions that remount session state. Reserve measured space for nav and use adaptive sidebar on desktop. Use `ForgePageTransition` for appropriate route content only. The examples do not implement data persistence, timers, actual navigation routes or domain logic. Centralize the accent in production tokens rather than repeating constants. No files should overwrite existing application source verbatim.

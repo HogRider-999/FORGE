@@ -1,0 +1,2893 @@
+{
+  "schema": "forge.preset_catalog.v1",
+  "catalog_version": 1,
+  "exercise_catalog_version": "3",
+  "network_required": false,
+  "locale": [
+    "en",
+    "zh-TW"
+  ],
+  "source_note": "Yates-inspired weekly split based on user example; all variants are original adaptations, not verified historical Dorian Yates routines.",
+  "counting": "sets = working sets; warm-up sets excluded; unilateral reps per side, set counted once per side pair.",
+  "rules": {
+    "default_intensity": "RIR target per exercise; optional techniques disabled by default.",
+    "technique_limit": "At most one optional intensity technique per workout initially; never mandatory. No forced reps, loaded stretch to failure, or intensification on free-weight compounds.",
+    "progression": "When all working sets reach upper rep target at prescribed RIR and clean form for two exposures, increase the smallest practical load next time. Keep variant stable about 4–8 weeks; change for preference, equipment, or fatigue.",
+    "warmup": "Before first heavy movement, 2–4 gradual warm-up sets as needed; subsequent exercises 0–2 as needed. Not included in working sets.",
+    "recovery": "If performance falls or soreness persists, remove techniques and reduce working sets or increase RIR. For beginners use 2–3 RIR and regular sets; Full Body is preferred.",
+    "rest_days": "Explicit rest days; do not turn them into empty workout templates."
+  },
+  "techniques": {
+    "cluster": {
+      "label": "Cluster set",
+      "guidance": "Optional final working set on stable machine: divide target repetitions into small subgroups, e.g. 3+3+2 with 15–20 s intra-set rests; keep 2 RIR at end. Do not add extra total reps.",
+      "extra_rest_seconds": [
+        15,
+        20
+      ]
+    },
+    "drop_set": {
+      "label": "Drop set",
+      "guidance": "Optional final working set only: after normal reps, reduce load about 20–25% once and perform 4–8 controlled reps, stopping at technical failure or 1 RIR. Do not add more drops.",
+      "load_reduction_pct": [
+        20,
+        25
+      ],
+      "additional_reps": [
+        4,
+        8
+      ]
+    },
+    "rest_pause": {
+      "label": "Rest-pause",
+      "guidance": "Optional final working set on stable isolation/machine only: after normal reps, rest 15–25 s then perform 2–4 controlled reps once. Stop if form deteriorates.",
+      "extra_rest_seconds": [
+        15,
+        25
+      ],
+      "additional_reps": [
+        2,
+        4
+      ]
+    }
+  },
+  "programs": [
+    {
+      "id": "yates_hit_4",
+      "name_en": "Yates-inspired HIT · 4 Days",
+      "name_zh_tw": "Yates 風格 HIT・四日",
+      "level": "advanced",
+      "focus_en": "Low volume, controlled high effort",
+      "focus_zh_tw": "低組數、高努力程度",
+      "schedule_kind": "weekly",
+      "cycle_days": 7,
+      "days": [
+        {
+          "day": 1,
+          "kind": "training",
+          "group_id": "hit_delts",
+          "default_variant": "A"
+        },
+        {
+          "day": 2,
+          "kind": "training",
+          "group_id": "hit_back",
+          "default_variant": "A"
+        },
+        {
+          "day": 3,
+          "kind": "rest"
+        },
+        {
+          "day": 4,
+          "kind": "training",
+          "group_id": "hit_chest",
+          "default_variant": "A"
+        },
+        {
+          "day": 5,
+          "kind": "rest"
+        },
+        {
+          "day": 6,
+          "kind": "training",
+          "group_id": "hit_legs",
+          "default_variant": "A"
+        },
+        {
+          "day": 7,
+          "kind": "rest"
+        }
+      ]
+    },
+    {
+      "id": "upper_lower_4",
+      "name_en": "Upper / Lower · 4 Days",
+      "name_zh_tw": "上下半身・四日",
+      "level": "intermediate",
+      "focus_en": "Balanced hypertrophy & twice-weekly frequency",
+      "focus_zh_tw": "均衡肌肥大與每週兩次頻率",
+      "schedule_kind": "weekly",
+      "cycle_days": 7,
+      "days": [
+        {
+          "day": 1,
+          "kind": "training",
+          "group_id": "upper",
+          "default_variant": "A"
+        },
+        {
+          "day": 2,
+          "kind": "training",
+          "group_id": "lower",
+          "default_variant": "A"
+        },
+        {
+          "day": 3,
+          "kind": "rest"
+        },
+        {
+          "day": 4,
+          "kind": "training",
+          "group_id": "upper",
+          "default_variant": "B"
+        },
+        {
+          "day": 5,
+          "kind": "training",
+          "group_id": "lower",
+          "default_variant": "B"
+        },
+        {
+          "day": 6,
+          "kind": "rest"
+        },
+        {
+          "day": 7,
+          "kind": "rest"
+        }
+      ]
+    },
+    {
+      "id": "ppl_3",
+      "name_en": "Push / Pull / Legs · 3 Days",
+      "name_zh_tw": "推拉腿・三日",
+      "level": "intermediate",
+      "focus_en": "Flexible low-frequency split",
+      "focus_zh_tw": "低頻率、彈性分化",
+      "schedule_kind": "weekly",
+      "cycle_days": 7,
+      "days": [
+        {
+          "day": 1,
+          "kind": "training",
+          "group_id": "push",
+          "default_variant": "A"
+        },
+        {
+          "day": 2,
+          "kind": "rest"
+        },
+        {
+          "day": 3,
+          "kind": "training",
+          "group_id": "pull",
+          "default_variant": "A"
+        },
+        {
+          "day": 4,
+          "kind": "rest"
+        },
+        {
+          "day": 5,
+          "kind": "training",
+          "group_id": "ppl_legs",
+          "default_variant": "A"
+        },
+        {
+          "day": 6,
+          "kind": "rest"
+        },
+        {
+          "day": 7,
+          "kind": "rest"
+        }
+      ]
+    },
+    {
+      "id": "ppl_6",
+      "name_en": "Push / Pull / Legs · 6 Days",
+      "name_zh_tw": "推拉腿・六日",
+      "level": "advanced",
+      "focus_en": "Higher frequency with moderate per-session volume",
+      "focus_zh_tw": "較高頻率與適中單次組數",
+      "schedule_kind": "weekly",
+      "cycle_days": 7,
+      "days": [
+        {
+          "day": 1,
+          "kind": "training",
+          "group_id": "push",
+          "default_variant": "A"
+        },
+        {
+          "day": 2,
+          "kind": "training",
+          "group_id": "pull",
+          "default_variant": "A"
+        },
+        {
+          "day": 3,
+          "kind": "training",
+          "group_id": "ppl_legs",
+          "default_variant": "A"
+        },
+        {
+          "day": 4,
+          "kind": "training",
+          "group_id": "push",
+          "default_variant": "B"
+        },
+        {
+          "day": 5,
+          "kind": "training",
+          "group_id": "pull",
+          "default_variant": "B"
+        },
+        {
+          "day": 6,
+          "kind": "training",
+          "group_id": "ppl_legs",
+          "default_variant": "B"
+        },
+        {
+          "day": 7,
+          "kind": "rest"
+        }
+      ]
+    },
+    {
+      "id": "fullbody_3",
+      "name_en": "Full Body · 3 Days",
+      "name_zh_tw": "全身・三日",
+      "level": "beginner_intermediate",
+      "focus_en": "Balanced movement patterns and consistency",
+      "focus_zh_tw": "均衡動作模式與持續性",
+      "schedule_kind": "weekly",
+      "cycle_days": 7,
+      "days": [
+        {
+          "day": 1,
+          "kind": "training",
+          "group_id": "full",
+          "default_variant": "A"
+        },
+        {
+          "day": 2,
+          "kind": "rest"
+        },
+        {
+          "day": 3,
+          "kind": "training",
+          "group_id": "full",
+          "default_variant": "B"
+        },
+        {
+          "day": 4,
+          "kind": "rest"
+        },
+        {
+          "day": 5,
+          "kind": "training",
+          "group_id": "full",
+          "default_variant": "C"
+        },
+        {
+          "day": 6,
+          "kind": "rest"
+        },
+        {
+          "day": 7,
+          "kind": "rest"
+        }
+      ]
+    }
+  ],
+  "day_groups": [
+    {
+      "id": "hit_delts",
+      "name_en": "Shoulders, Triceps & Abs",
+      "name_zh_tw": "肩、三頭與腹部",
+      "variants": [
+        {
+          "id": "hit_delts.a",
+          "label": "A",
+          "focus_en": "Lateral delts & triceps",
+          "focus_zh_tw": "中束與三頭",
+          "display_name_en": "Shoulders, Triceps & Abs A — Focus on Lateral delts & triceps",
+          "display_name_zh_tw": "肩、三頭與腹部 A — Focus on 中束與三頭",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "10befef0-b7d6-5cfa-82bb-209c31a1e037",
+              "name_en": "Machine shoulder press",
+              "name_zh_tw": "器械肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 150,
+              "optional_final_set_technique": "cluster",
+              "cue": "Optional only; stable machine, leave 2 RIR."
+            },
+            {
+              "exercise_id": "ef3e1d0c-8d44-573a-8d66-068cbc219792",
+              "name_en": "Cable lateral raise",
+              "name_zh_tw": "滑輪側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "ccc7a7c3-ae81-5efc-b7b2-9c858b0a5a99",
+              "name_en": "Reverse fly",
+              "name_zh_tw": "反向飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ee2c360c-3bec-5a24-9c6a-2eef65c905ad",
+              "name_en": "Overhead triceps extension",
+              "name_zh_tw": "過頭三頭伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "d5bee384-fdcc-51e7-a040-353baeb18c0e",
+              "name_en": "Rope triceps pushdown",
+              "name_zh_tw": "繩索三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "hit_delts.b",
+          "label": "B",
+          "focus_en": "Shoulder pressing & long-head triceps",
+          "focus_zh_tw": "肩推與三頭長頭",
+          "display_name_en": "Shoulders, Triceps & Abs B — Focus on Shoulder pressing & long-head triceps",
+          "display_name_zh_tw": "肩、三頭與腹部 B — Focus on 肩推與三頭長頭",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "97769b20-e1b9-573d-ab7a-bfc5f8ebcc87",
+              "name_en": "Seated dumbbell shoulder press",
+              "name_zh_tw": "坐姿啞鈴肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "9ad933f6-1d2d-584e-a90d-fd41f330d8dc",
+              "name_en": "Behind-the-body cable lateral raise",
+              "name_zh_tw": "身後滑輪側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ccc7a7c3-ae81-5efc-b7b2-9c858b0a5a99",
+              "name_en": "Reverse fly",
+              "name_zh_tw": "反向飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "153fbbc5-3164-56fb-926f-e4d9f55c5b4b",
+              "name_en": "Single-arm overhead cable extension",
+              "name_zh_tw": "單臂過頭滑輪伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "rest_pause"
+            },
+            {
+              "exercise_id": "b9052ca9-ba46-5ee5-8747-cb16f283c530",
+              "name_en": "Triceps pushdown",
+              "name_zh_tw": "三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "5c1e9fe4-0edf-59d6-8fe3-1959fad3baf7",
+              "name_en": "Hanging leg raise",
+              "name_zh_tw": "懸垂舉腿",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "hit_delts.c",
+          "label": "C",
+          "focus_en": "Side delts & cable isolation",
+          "focus_zh_tw": "中束與滑輪孤立",
+          "display_name_en": "Shoulders, Triceps & Abs C — Focus on Side delts & cable isolation",
+          "display_name_zh_tw": "肩、三頭與腹部 C — Focus on 中束與滑輪孤立",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "a0bda70d-c679-56e6-ac3f-6ee83a35d3ac",
+              "name_en": "Smith shoulder press",
+              "name_zh_tw": "史密斯肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Smith machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "2f3bbfb8-12b1-509b-a74a-8835f55fbe98",
+              "name_en": "Machine lateral raise",
+              "name_zh_tw": "器械側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "8585049a-c86f-5959-8e9a-1f3da9c423de",
+              "name_en": "Cable Y-raise",
+              "name_zh_tw": "滑輪Y字抬舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 2,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "198836f3-29ff-5066-9753-0794d63b04be",
+              "name_en": "Cross-body triceps extension",
+              "name_zh_tw": "跨身三頭伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "1082c2c5-c722-5d29-8aae-7132ae703527",
+              "name_en": "Cable skull crusher",
+              "name_zh_tw": "滑輪法式臥推",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "bb42d084-ed6b-51be-8bcd-a5c621879101",
+              "name_en": "Reverse crunch",
+              "name_zh_tw": "反向捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hit_back",
+      "name_en": "Back & Rear Delts",
+      "name_zh_tw": "背部與後三角",
+      "variants": [
+        {
+          "id": "hit_back.a",
+          "label": "A",
+          "focus_en": "Upper back & rear delts",
+          "focus_zh_tw": "上背與後三角",
+          "display_name_en": "Back & Rear Delts A — Focus on Upper back & rear delts",
+          "display_name_zh_tw": "背部與後三角 A — Focus on 上背與後三角",
+          "working_sets": 7,
+          "exercises": [
+            {
+              "exercise_id": "e4d70c14-cc19-5475-8d4d-e80cb3259ee8",
+              "name_en": "Chest-supported T-bar row",
+              "name_zh_tw": "胸靠T槓划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "bd2d70d0-8f3e-5ee3-9b0b-db201d6d9f7e",
+              "name_en": "Wide-grip lat pulldown",
+              "name_zh_tw": "寬握滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "6e313ba8-5cf6-5f56-a47d-341eab26ec73",
+              "name_en": "Wide-grip seated cable row",
+              "name_zh_tw": "寬握坐姿滑輪划船",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "ccc7a7c3-ae81-5efc-b7b2-9c858b0a5a99",
+              "name_en": "Reverse fly",
+              "name_zh_tw": "反向飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75,
+              "optional_final_set_technique": "drop_set"
+            }
+          ]
+        },
+        {
+          "id": "hit_back.b",
+          "label": "B",
+          "focus_en": "Lat width & unilateral control",
+          "focus_zh_tw": "背闊肌與單側控制",
+          "display_name_en": "Back & Rear Delts B — Focus on Lat width & unilateral control",
+          "display_name_zh_tw": "背部與後三角 B — Focus on 背闊肌與單側控制",
+          "working_sets": 7,
+          "exercises": [
+            {
+              "exercise_id": "f300c483-9264-54e5-9896-0f69df2f879d",
+              "name_en": "Neutral-grip lat pulldown",
+              "name_zh_tw": "中立握滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "ac31ef57-4a36-52bf-a574-3a1409b55982",
+              "name_en": "Archer pull (cable)",
+              "name_zh_tw": "滑輪弓箭式拉背",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 90,
+              "cue": "Per side; controlled rotation-free torso."
+            },
+            {
+              "exercise_id": "da45066c-b69c-5b73-a630-ea139c07404b",
+              "name_en": "Single-arm machine row",
+              "name_zh_tw": "單臂器械划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "00128af9-36db-58e3-9c75-ccc0f387e234",
+              "name_en": "Cable pullover",
+              "name_zh_tw": "滑輪上拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "96d97e33-cbb9-5c0f-80ee-2cf678bce833",
+              "name_en": "Cross-body cable rear delt fly",
+              "name_zh_tw": "交叉滑輪後三角飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "hit_back.c",
+          "label": "C",
+          "focus_en": "Back thickness & supported rows",
+          "focus_zh_tw": "背部厚度與支撐划船",
+          "display_name_en": "Back & Rear Delts C — Focus on Back thickness & supported rows",
+          "display_name_zh_tw": "背部與後三角 C — Focus on 背部厚度與支撐划船",
+          "working_sets": 7,
+          "exercises": [
+            {
+              "exercise_id": "494bc0f7-18cf-5d28-b775-2e39083cc472",
+              "name_en": "Chest-supported dumbbell row",
+              "name_zh_tw": "胸靠啞鈴划船",
+              "primary_muscle": "Back",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "619ed299-8ff6-5779-b590-e5706d3adf91",
+              "name_en": "Seated cable row",
+              "name_zh_tw": "坐姿划船",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "472d6eb0-b6ef-5dc9-88f1-30d66033a704",
+              "name_en": "Machine pullover",
+              "name_zh_tw": "器械上拉",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "rest_pause"
+            },
+            {
+              "exercise_id": "e5c3a5e0-ee53-58dc-aa5a-b89c721bc3c1",
+              "name_en": "Prone rear delt row",
+              "name_zh_tw": "俯臥後三角划船",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 18,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hit_chest",
+      "name_en": "Chest, Biceps & Abs",
+      "name_zh_tw": "胸、二頭與腹部",
+      "variants": [
+        {
+          "id": "hit_chest.a",
+          "label": "A",
+          "focus_en": "Upper chest & lengthened biceps",
+          "focus_zh_tw": "上胸與二頭伸展位",
+          "display_name_en": "Chest, Biceps & Abs A — Focus on Upper chest & lengthened biceps",
+          "display_name_zh_tw": "胸、二頭與腹部 A — Focus on 上胸與二頭伸展位",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "3872cafc-6162-5eb4-94a7-22b13ef79a5f",
+              "name_en": "Smith incline bench press",
+              "name_zh_tw": "史密斯上斜臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Smith machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "ca5b90a5-d57c-58b8-b826-6ba36a5cc4ad",
+              "name_en": "Incline dumbbell press",
+              "name_zh_tw": "上斜啞鈴臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "decf2476-fb59-5478-803b-955c543aef7e",
+              "name_en": "Pec deck fly",
+              "name_zh_tw": "蝴蝶機夾胸",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "ded80dbe-2f64-5aaa-9003-d18ef7c74dd4",
+              "name_en": "Bayesian cable curl",
+              "name_zh_tw": "身後滑輪彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "a140b9c8-9618-5ad2-a603-1828e9fa7ea7",
+              "name_en": "Hammer curl",
+              "name_zh_tw": "槌式彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "hit_chest.b",
+          "label": "B",
+          "focus_en": "Mid chest & arm strength",
+          "focus_zh_tw": "胸中部與手臂力量",
+          "display_name_en": "Chest, Biceps & Abs B — Focus on Mid chest & arm strength",
+          "display_name_zh_tw": "胸、二頭與腹部 B — Focus on 胸中部與手臂力量",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "04667c9a-fb6d-4f0a-95ce-b71726e4c834",
+              "name_en": "Bench press",
+              "name_zh_tw": "臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180,
+              "cue": "Use safeties or spotter."
+            },
+            {
+              "exercise_id": "616a83b1-4851-515c-8102-4928a4623a20",
+              "name_en": "Chest press",
+              "name_zh_tw": "器械胸推",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "5cde150d-42c8-5b61-a065-09c70da7191e",
+              "name_en": "Cable fly",
+              "name_zh_tw": "滑輪夾胸",
+              "primary_muscle": "Chest",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "45395ded-3fdc-5796-949a-c268ccf96eaf",
+              "name_en": "Preacher curl",
+              "name_zh_tw": "牧師椅彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "a140b9c8-9618-5ad2-a603-1828e9fa7ea7",
+              "name_en": "Hammer curl",
+              "name_zh_tw": "槌式彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "5c1e9fe4-0edf-59d6-8fe3-1959fad3baf7",
+              "name_en": "Hanging leg raise",
+              "name_zh_tw": "懸垂舉腿",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "hit_chest.c",
+          "label": "C",
+          "focus_en": "Chest adduction & controlled stretch",
+          "focus_zh_tw": "胸內收與控制伸展",
+          "display_name_en": "Chest, Biceps & Abs C — Focus on Chest adduction & controlled stretch",
+          "display_name_zh_tw": "胸、二頭與腹部 C — Focus on 胸內收與控制伸展",
+          "working_sets": 10,
+          "exercises": [
+            {
+              "exercise_id": "ec50d6be-a1bb-5acb-8de5-331cfb5d7cf0",
+              "name_en": "Plate-loaded chest press",
+              "name_zh_tw": "片掛式胸推",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "7f9b2741-7744-5d08-abb5-9b735f56a25b",
+              "name_en": "Chest dip",
+              "name_zh_tw": "胸肌雙槓撐體",
+              "primary_muscle": "Chest",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Use pain-free depth; no forced bottom stretch."
+            },
+            {
+              "exercise_id": "013f5783-a2e2-5d29-9a51-0e9ba6eab447",
+              "name_en": "Low-to-high cable fly",
+              "name_zh_tw": "低位滑輪夾胸",
+              "primary_muscle": "Chest",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "0287fa5d-8527-5d20-b676-3417e6d9ca69",
+              "name_en": "Standing cable curl",
+              "name_zh_tw": "站姿滑輪彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "bd8e37fb-0065-5487-a26e-2afe21893249",
+              "name_en": "Incline dumbbell curl",
+              "name_zh_tw": "上斜啞鈴彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "5204e5dc-3ba9-5d4a-ab8e-eb20b7494eaa",
+              "name_en": "Lying leg raise",
+              "name_zh_tw": "仰臥舉腿",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hit_legs",
+      "name_en": "Quadriceps, Hamstrings & Calves",
+      "name_zh_tw": "股四頭、腿後與小腿",
+      "variants": [
+        {
+          "id": "hit_legs.a",
+          "label": "A",
+          "focus_en": "Quadriceps & knee extension",
+          "focus_zh_tw": "股四頭與膝伸展",
+          "display_name_en": "Quadriceps, Hamstrings & Calves A — Focus on Quadriceps & knee extension",
+          "display_name_zh_tw": "股四頭、腿後與小腿 A — Focus on 股四頭與膝伸展",
+          "working_sets": 11,
+          "exercises": [
+            {
+              "exercise_id": "bb5f9153-ff09-5ffb-944f-3a0e2cf5ccbe",
+              "name_en": "Hack squat",
+              "name_zh_tw": "哈克深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "b2d4642d-f0f7-5d3a-99e4-6e5fd2c0f9ac",
+              "name_en": "Leg extension",
+              "name_zh_tw": "腿部伸展",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "937238d9-6120-5749-93df-70fafd31a83d",
+              "name_en": "Romanian deadlift",
+              "name_zh_tw": "羅馬尼亞硬舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            }
+          ]
+        },
+        {
+          "id": "hit_legs.b",
+          "label": "B",
+          "focus_en": "Hamstrings & posterior chain",
+          "focus_zh_tw": "腿後側與後側鏈",
+          "display_name_en": "Quadriceps, Hamstrings & Calves B — Focus on Hamstrings & posterior chain",
+          "display_name_zh_tw": "股四頭、腿後與小腿 B — Focus on 腿後側與後側鏈",
+          "working_sets": 9,
+          "exercises": [
+            {
+              "exercise_id": "937238d9-6120-5749-93df-70fafd31a83d",
+              "name_en": "Romanian deadlift",
+              "name_zh_tw": "羅馬尼亞硬舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "rest_pause"
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "90ffc31e-3378-5b90-9695-42a1ad82eb43",
+              "name_en": "Dumbbell Bulgarian split squat",
+              "name_zh_tw": "啞鈴保加利亞分腿蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "ce6bdf51-40c8-5a94-8ba1-404922b751af",
+              "name_en": "Seated calf raise",
+              "name_zh_tw": "坐姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "hit_legs.c",
+          "label": "C",
+          "focus_en": "Unilateral legs & controlled ROM",
+          "focus_zh_tw": "單側腿部與控制行程",
+          "display_name_en": "Quadriceps, Hamstrings & Calves C — Focus on Unilateral legs & controlled ROM",
+          "display_name_zh_tw": "股四頭、腿後與小腿 C — Focus on 單側腿部與控制行程",
+          "working_sets": 9,
+          "exercises": [
+            {
+              "exercise_id": "83d81034-b415-58d2-a3e9-7acb45522878",
+              "name_en": "Belt squat",
+              "name_zh_tw": "腰帶深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "90ffc31e-3378-5b90-9695-42a1ad82eb43",
+              "name_en": "Dumbbell Bulgarian split squat",
+              "name_zh_tw": "啞鈴保加利亞分腿蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "8cef461d-22e4-561c-a57c-cecc3391fa7c",
+              "name_en": "Lying leg curl",
+              "name_zh_tw": "俯臥腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "b2d4642d-f0f7-5d3a-99e4-6e5fd2c0f9ac",
+              "name_en": "Leg extension",
+              "name_zh_tw": "腿部伸展",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 90,
+              "optional_final_set_technique": "drop_set"
+            },
+            {
+              "exercise_id": "bc121616-0395-5e0a-95e6-082cb2f665fc",
+              "name_en": "Leg press calf raise",
+              "name_zh_tw": "腿推機提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper",
+      "name_en": "Upper",
+      "name_zh_tw": "上半身",
+      "variants": [
+        {
+          "id": "upper.a",
+          "label": "A",
+          "focus_en": "Chest & upper back",
+          "focus_zh_tw": "胸與上背",
+          "display_name_en": "Upper A — Focus on Chest & upper back",
+          "display_name_zh_tw": "上半身 A — Focus on 胸與上背",
+          "working_sets": 16,
+          "exercises": [
+            {
+              "exercise_id": "04667c9a-fb6d-4f0a-95ce-b71726e4c834",
+              "name_en": "Bench press",
+              "name_zh_tw": "臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "9d12be69-c724-58c4-a647-c390f0c07d12",
+              "name_en": "Chest supported row",
+              "name_zh_tw": "胸靠划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "ca5b90a5-d57c-58b8-b826-6ba36a5cc4ad",
+              "name_en": "Incline dumbbell press",
+              "name_zh_tw": "上斜啞鈴臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "3c3e1850-86f5-5e55-88f9-ebbcaa27785e",
+              "name_en": "Lat pulldown",
+              "name_zh_tw": "滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "ef3e1d0c-8d44-573a-8d66-068cbc219792",
+              "name_en": "Cable lateral raise",
+              "name_zh_tw": "滑輪側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "45395ded-3fdc-5796-949a-c268ccf96eaf",
+              "name_en": "Preacher curl",
+              "name_zh_tw": "牧師椅彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "b9052ca9-ba46-5ee5-8747-cb16f283c530",
+              "name_en": "Triceps pushdown",
+              "name_zh_tw": "三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "upper.b",
+          "label": "B",
+          "focus_en": "Lats & shoulders",
+          "focus_zh_tw": "背闊肌與肩",
+          "display_name_en": "Upper B — Focus on Lats & shoulders",
+          "display_name_zh_tw": "上半身 B — Focus on 背闊肌與肩",
+          "working_sets": 16,
+          "exercises": [
+            {
+              "exercise_id": "f300c483-9264-54e5-9896-0f69df2f879d",
+              "name_en": "Neutral-grip lat pulldown",
+              "name_zh_tw": "中立握滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "10befef0-b7d6-5cfa-82bb-209c31a1e037",
+              "name_en": "Machine shoulder press",
+              "name_zh_tw": "器械肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "3872cafc-6162-5eb4-94a7-22b13ef79a5f",
+              "name_en": "Smith incline bench press",
+              "name_zh_tw": "史密斯上斜臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Smith machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "619ed299-8ff6-5779-b590-e5706d3adf91",
+              "name_en": "Seated cable row",
+              "name_zh_tw": "坐姿划船",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "2f3bbfb8-12b1-509b-a74a-8835f55fbe98",
+              "name_en": "Machine lateral raise",
+              "name_zh_tw": "器械側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ded80dbe-2f64-5aaa-9003-d18ef7c74dd4",
+              "name_en": "Bayesian cable curl",
+              "name_zh_tw": "身後滑輪彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ee2c360c-3bec-5a24-9c6a-2eef65c905ad",
+              "name_en": "Overhead triceps extension",
+              "name_zh_tw": "過頭三頭伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "upper.c",
+          "label": "C",
+          "focus_en": "Arms & upper chest",
+          "focus_zh_tw": "手臂與上胸",
+          "display_name_en": "Upper C — Focus on Arms & upper chest",
+          "display_name_zh_tw": "上半身 C — Focus on 手臂與上胸",
+          "working_sets": 16,
+          "exercises": [
+            {
+              "exercise_id": "7ed92a85-87f0-58f8-8e2d-9403a459e1ca",
+              "name_en": "Incline machine chest press",
+              "name_zh_tw": "上斜器械胸推",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "494bc0f7-18cf-5d28-b775-2e39083cc472",
+              "name_en": "Chest-supported dumbbell row",
+              "name_zh_tw": "胸靠啞鈴划船",
+              "primary_muscle": "Back",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "86257bd2-de21-53d6-830a-497b1175f46d",
+              "name_en": "Single-arm lat pulldown",
+              "name_zh_tw": "單臂滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 90,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "9ad933f6-1d2d-584e-a90d-fd41f330d8dc",
+              "name_en": "Behind-the-body cable lateral raise",
+              "name_zh_tw": "身後滑輪側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ae74ae00-e12d-569a-ae85-5e9a31b107a6",
+              "name_en": "Cable preacher curl",
+              "name_zh_tw": "滑輪牧師椅彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "d5bee384-fdcc-51e7-a040-353baeb18c0e",
+              "name_en": "Rope triceps pushdown",
+              "name_zh_tw": "繩索三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ee2c360c-3bec-5a24-9c6a-2eef65c905ad",
+              "name_en": "Overhead triceps extension",
+              "name_zh_tw": "過頭三頭伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 1,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower",
+      "name_en": "Lower",
+      "name_zh_tw": "下半身",
+      "variants": [
+        {
+          "id": "lower.a",
+          "label": "A",
+          "focus_en": "Quadriceps & calves",
+          "focus_zh_tw": "股四頭與小腿",
+          "display_name_en": "Lower A — Focus on Quadriceps & calves",
+          "display_name_zh_tw": "下半身 A — Focus on 股四頭與小腿",
+          "working_sets": 15,
+          "exercises": [
+            {
+              "exercise_id": "98e60f8b-1747-479a-b2a7-36a4088d6719",
+              "name_en": "Squat",
+              "name_zh_tw": "深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "b2d4642d-f0f7-5d3a-99e4-6e5fd2c0f9ac",
+              "name_en": "Leg extension",
+              "name_zh_tw": "腿部伸展",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "lower.b",
+          "label": "B",
+          "focus_en": "Hamstrings & glutes",
+          "focus_zh_tw": "腿後與臀部",
+          "display_name_en": "Lower B — Focus on Hamstrings & glutes",
+          "display_name_zh_tw": "下半身 B — Focus on 腿後與臀部",
+          "working_sets": 15,
+          "exercises": [
+            {
+              "exercise_id": "937238d9-6120-5749-93df-70fafd31a83d",
+              "name_en": "Romanian deadlift",
+              "name_zh_tw": "羅馬尼亞硬舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "4eb05430-562e-5306-a478-e53f80848e0d",
+              "name_en": "Hip thrust",
+              "name_zh_tw": "臀推",
+              "primary_muscle": "Glutes",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "90ffc31e-3378-5b90-9695-42a1ad82eb43",
+              "name_en": "Dumbbell Bulgarian split squat",
+              "name_zh_tw": "啞鈴保加利亞分腿蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "8cef461d-22e4-561c-a57c-cecc3391fa7c",
+              "name_en": "Lying leg curl",
+              "name_zh_tw": "俯臥腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "ce6bdf51-40c8-5a94-8ba1-404922b751af",
+              "name_en": "Seated calf raise",
+              "name_zh_tw": "坐姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "bb42d084-ed6b-51be-8bcd-a5c621879101",
+              "name_en": "Reverse crunch",
+              "name_zh_tw": "反向捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "lower.c",
+          "label": "C",
+          "focus_en": "Machine-based balanced legs",
+          "focus_zh_tw": "器械均衡腿部",
+          "display_name_en": "Lower C — Focus on Machine-based balanced legs",
+          "display_name_zh_tw": "下半身 C — Focus on 器械均衡腿部",
+          "working_sets": 14,
+          "exercises": [
+            {
+              "exercise_id": "bb5f9153-ff09-5ffb-944f-3a0e2cf5ccbe",
+              "name_en": "Hack squat",
+              "name_zh_tw": "哈克深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "b2d4642d-f0f7-5d3a-99e4-6e5fd2c0f9ac",
+              "name_en": "Leg extension",
+              "name_zh_tw": "腿部伸展",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "push",
+      "name_en": "Push",
+      "name_zh_tw": "推",
+      "variants": [
+        {
+          "id": "push.a",
+          "label": "A",
+          "focus_en": "Upper chest & lateral delts",
+          "focus_zh_tw": "上胸與中束",
+          "display_name_en": "Push A — Focus on Upper chest & lateral delts",
+          "display_name_zh_tw": "推 A — Focus on 上胸與中束",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "3872cafc-6162-5eb4-94a7-22b13ef79a5f",
+              "name_en": "Smith incline bench press",
+              "name_zh_tw": "史密斯上斜臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Smith machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "616a83b1-4851-515c-8102-4928a4623a20",
+              "name_en": "Chest press",
+              "name_zh_tw": "器械胸推",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "ef3e1d0c-8d44-573a-8d66-068cbc219792",
+              "name_en": "Cable lateral raise",
+              "name_zh_tw": "滑輪側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ee2c360c-3bec-5a24-9c6a-2eef65c905ad",
+              "name_en": "Overhead triceps extension",
+              "name_zh_tw": "過頭三頭伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "d5bee384-fdcc-51e7-a040-353baeb18c0e",
+              "name_en": "Rope triceps pushdown",
+              "name_zh_tw": "繩索三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "push.b",
+          "label": "B",
+          "focus_en": "Mid chest & triceps",
+          "focus_zh_tw": "胸中部與三頭",
+          "display_name_en": "Push B — Focus on Mid chest & triceps",
+          "display_name_zh_tw": "推 B — Focus on 胸中部與三頭",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "04667c9a-fb6d-4f0a-95ce-b71726e4c834",
+              "name_en": "Bench press",
+              "name_zh_tw": "臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "97769b20-e1b9-573d-ab7a-bfc5f8ebcc87",
+              "name_en": "Seated dumbbell shoulder press",
+              "name_zh_tw": "坐姿啞鈴肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "decf2476-fb59-5478-803b-955c543aef7e",
+              "name_en": "Pec deck fly",
+              "name_zh_tw": "蝴蝶機夾胸",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "4ccfaa3e-aff2-5ad7-97c6-557cef4c7b03",
+              "name_en": "Dumbbell lateral raise",
+              "name_zh_tw": "啞鈴側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "b9052ca9-ba46-5ee5-8747-cb16f283c530",
+              "name_en": "Triceps pushdown",
+              "name_zh_tw": "三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "push.c",
+          "label": "C",
+          "focus_en": "Shoulder pressing & cable chest",
+          "focus_zh_tw": "肩推與滑輪胸部",
+          "display_name_en": "Push C — Focus on Shoulder pressing & cable chest",
+          "display_name_zh_tw": "推 C — Focus on 肩推與滑輪胸部",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "10befef0-b7d6-5cfa-82bb-209c31a1e037",
+              "name_en": "Machine shoulder press",
+              "name_zh_tw": "器械肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "ca5b90a5-d57c-58b8-b826-6ba36a5cc4ad",
+              "name_en": "Incline dumbbell press",
+              "name_zh_tw": "上斜啞鈴臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "5cde150d-42c8-5b61-a065-09c70da7191e",
+              "name_en": "Cable fly",
+              "name_zh_tw": "滑輪夾胸",
+              "primary_muscle": "Chest",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "2f3bbfb8-12b1-509b-a74a-8835f55fbe98",
+              "name_en": "Machine lateral raise",
+              "name_zh_tw": "器械側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "153fbbc5-3164-56fb-926f-e4d9f55c5b4b",
+              "name_en": "Single-arm overhead cable extension",
+              "name_zh_tw": "單臂過頭滑輪伸展",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75,
+              "cue": "Per side."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pull",
+      "name_en": "Pull",
+      "name_zh_tw": "拉",
+      "variants": [
+        {
+          "id": "pull.a",
+          "label": "A",
+          "focus_en": "Lat width & biceps",
+          "focus_zh_tw": "背闊肌與二頭",
+          "display_name_en": "Pull A — Focus on Lat width & biceps",
+          "display_name_zh_tw": "拉 A — Focus on 背闊肌與二頭",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "3c3e1850-86f5-5e55-88f9-ebbcaa27785e",
+              "name_en": "Lat pulldown",
+              "name_zh_tw": "滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "e4d70c14-cc19-5475-8d4d-e80cb3259ee8",
+              "name_en": "Chest-supported T-bar row",
+              "name_zh_tw": "胸靠T槓划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "00128af9-36db-58e3-9c75-ccc0f387e234",
+              "name_en": "Cable pullover",
+              "name_zh_tw": "滑輪上拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ccc7a7c3-ae81-5efc-b7b2-9c858b0a5a99",
+              "name_en": "Reverse fly",
+              "name_zh_tw": "反向飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "45395ded-3fdc-5796-949a-c268ccf96eaf",
+              "name_en": "Preacher curl",
+              "name_zh_tw": "牧師椅彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "pull.b",
+          "label": "B",
+          "focus_en": "Upper back & rear delts",
+          "focus_zh_tw": "上背與後三角",
+          "display_name_en": "Pull B — Focus on Upper back & rear delts",
+          "display_name_zh_tw": "拉 B — Focus on 上背與後三角",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "6e313ba8-5cf6-5f56-a47d-341eab26ec73",
+              "name_en": "Wide-grip seated cable row",
+              "name_zh_tw": "寬握坐姿滑輪划船",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "f300c483-9264-54e5-9896-0f69df2f879d",
+              "name_en": "Neutral-grip lat pulldown",
+              "name_zh_tw": "中立握滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "0d57b6b1-0a09-5134-a62e-15d10303a400",
+              "name_en": "Chest-supported dumbbell reverse fly",
+              "name_zh_tw": "胸靠啞鈴反向飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "a140b9c8-9618-5ad2-a603-1828e9fa7ea7",
+              "name_en": "Hammer curl",
+              "name_zh_tw": "槌式彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ded80dbe-2f64-5aaa-9003-d18ef7c74dd4",
+              "name_en": "Bayesian cable curl",
+              "name_zh_tw": "身後滑輪彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "pull.c",
+          "label": "C",
+          "focus_en": "Unilateral back & arm control",
+          "focus_zh_tw": "單側背部與手臂控制",
+          "display_name_en": "Pull C — Focus on Unilateral back & arm control",
+          "display_name_zh_tw": "拉 C — Focus on 單側背部與手臂控制",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "ac31ef57-4a36-52bf-a574-3a1409b55982",
+              "name_en": "Archer pull (cable)",
+              "name_zh_tw": "滑輪弓箭式拉背",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 90,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "da45066c-b69c-5b73-a630-ea139c07404b",
+              "name_en": "Single-arm machine row",
+              "name_zh_tw": "單臂器械划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "390f0421-09cd-558c-ab0f-aac3c6c23c52",
+              "name_en": "Straight-arm pulldown",
+              "name_zh_tw": "直臂下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "96d97e33-cbb9-5c0f-80ee-2cf678bce833",
+              "name_en": "Cross-body cable rear delt fly",
+              "name_zh_tw": "交叉滑輪後三角飛鳥",
+              "primary_muscle": "Shoulders",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "ae74ae00-e12d-569a-ae85-5e9a31b107a6",
+              "name_en": "Cable preacher curl",
+              "name_zh_tw": "滑輪牧師椅彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ppl_legs",
+      "name_en": "Legs",
+      "name_zh_tw": "腿",
+      "variants": [
+        {
+          "id": "ppl_legs.a",
+          "label": "A",
+          "focus_en": "Quadriceps & calves",
+          "focus_zh_tw": "股四頭與小腿",
+          "display_name_en": "Legs A — Focus on Quadriceps & calves",
+          "display_name_zh_tw": "腿 A — Focus on 股四頭與小腿",
+          "working_sets": 13,
+          "exercises": [
+            {
+              "exercise_id": "bb5f9153-ff09-5ffb-944f-3a0e2cf5ccbe",
+              "name_en": "Hack squat",
+              "name_zh_tw": "哈克深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "ppl_legs.b",
+          "label": "B",
+          "focus_en": "Posterior chain & hamstrings",
+          "focus_zh_tw": "後側鏈與腿後",
+          "display_name_en": "Legs B — Focus on Posterior chain & hamstrings",
+          "display_name_zh_tw": "腿 B — Focus on 後側鏈與腿後",
+          "working_sets": 13,
+          "exercises": [
+            {
+              "exercise_id": "937238d9-6120-5749-93df-70fafd31a83d",
+              "name_en": "Romanian deadlift",
+              "name_zh_tw": "羅馬尼亞硬舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "8cef461d-22e4-561c-a57c-cecc3391fa7c",
+              "name_en": "Lying leg curl",
+              "name_zh_tw": "俯臥腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "ce6bdf51-40c8-5a94-8ba1-404922b751af",
+              "name_en": "Seated calf raise",
+              "name_zh_tw": "坐姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "5c1e9fe4-0edf-59d6-8fe3-1959fad3baf7",
+              "name_en": "Hanging leg raise",
+              "name_zh_tw": "懸垂舉腿",
+              "primary_muscle": "Core",
+              "equipment": "Bodyweight",
+              "measurement": "bodyweight",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "ppl_legs.c",
+          "label": "C",
+          "focus_en": "Unilateral legs & glutes",
+          "focus_zh_tw": "單側腿部與臀部",
+          "display_name_en": "Legs C — Focus on Unilateral legs & glutes",
+          "display_name_zh_tw": "腿 C — Focus on 單側腿部與臀部",
+          "working_sets": 12,
+          "exercises": [
+            {
+              "exercise_id": "90ffc31e-3378-5b90-9695-42a1ad82eb43",
+              "name_en": "Dumbbell Bulgarian split squat",
+              "name_zh_tw": "啞鈴保加利亞分腿蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120,
+              "cue": "Per side."
+            },
+            {
+              "exercise_id": "4eb05430-562e-5306-a478-e53f80848e0d",
+              "name_en": "Hip thrust",
+              "name_zh_tw": "臀推",
+              "primary_muscle": "Glutes",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "b2d4642d-f0f7-5d3a-99e4-6e5fd2c0f9ac",
+              "name_en": "Leg extension",
+              "name_zh_tw": "腿部伸展",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 1,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 1,
+              "rest_seconds": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "full",
+      "name_en": "Full Body",
+      "name_zh_tw": "全身",
+      "variants": [
+        {
+          "id": "full.a",
+          "label": "A",
+          "focus_en": "Squat & horizontal press",
+          "focus_zh_tw": "深蹲與水平推",
+          "display_name_en": "Full Body A — Focus on Squat & horizontal press",
+          "display_name_zh_tw": "全身 A — Focus on 深蹲與水平推",
+          "working_sets": 15,
+          "exercises": [
+            {
+              "exercise_id": "98e60f8b-1747-479a-b2a7-36a4088d6719",
+              "name_en": "Squat",
+              "name_zh_tw": "深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "04667c9a-fb6d-4f0a-95ce-b71726e4c834",
+              "name_en": "Bench press",
+              "name_zh_tw": "臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "619ed299-8ff6-5779-b590-e5706d3adf91",
+              "name_en": "Seated cable row",
+              "name_zh_tw": "坐姿划船",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "c88ace27-6aad-5543-b35f-5c0c82d78058",
+              "name_en": "Seated leg curl",
+              "name_zh_tw": "坐姿腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "4ccfaa3e-aff2-5ad7-97c6-557cef4c7b03",
+              "name_en": "Dumbbell lateral raise",
+              "name_zh_tw": "啞鈴側平舉",
+              "primary_muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 20,
+              "rir": 2,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "7c6a9833-257b-5bae-aa9d-d7b66427c3f7",
+              "name_en": "Standing calf raise",
+              "name_zh_tw": "站姿提踵",
+              "primary_muscle": "Calves",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 12,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 75
+            }
+          ]
+        },
+        {
+          "id": "full.b",
+          "label": "B",
+          "focus_en": "Hip hinge & vertical pull",
+          "focus_zh_tw": "髖鉸鏈與垂直拉",
+          "display_name_en": "Full Body B — Focus on Hip hinge & vertical pull",
+          "display_name_zh_tw": "全身 B — Focus on 髖鉸鏈與垂直拉",
+          "working_sets": 15,
+          "exercises": [
+            {
+              "exercise_id": "937238d9-6120-5749-93df-70fafd31a83d",
+              "name_en": "Romanian deadlift",
+              "name_zh_tw": "羅馬尼亞硬舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Barbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 6,
+              "reps_max": 10,
+              "rir": 2,
+              "rest_seconds": 180
+            },
+            {
+              "exercise_id": "3c3e1850-86f5-5e55-88f9-ebbcaa27785e",
+              "name_en": "Lat pulldown",
+              "name_zh_tw": "滑輪下拉",
+              "primary_muscle": "Back",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "ca5b90a5-d57c-58b8-b826-6ba36a5cc4ad",
+              "name_en": "Incline dumbbell press",
+              "name_zh_tw": "上斜啞鈴臥推",
+              "primary_muscle": "Chest",
+              "equipment": "Dumbbell",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "9c592a20-6ffa-5926-bd56-c9d008af76ed",
+              "name_en": "Leg press",
+              "name_zh_tw": "腿推",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "0287fa5d-8527-5d20-b676-3417e6d9ca69",
+              "name_en": "Standing cable curl",
+              "name_zh_tw": "站姿滑輪彎舉",
+              "primary_muscle": "Biceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 75
+            },
+            {
+              "exercise_id": "9b9427c7-4919-51a5-b8c4-18bf7a0269a2",
+              "name_en": "Cable crunch",
+              "name_zh_tw": "滑輪捲腹",
+              "primary_muscle": "Core",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 60
+            }
+          ]
+        },
+        {
+          "id": "full.c",
+          "label": "C",
+          "focus_en": "Machines & balanced accessories",
+          "focus_zh_tw": "器械與均衡配件",
+          "display_name_en": "Full Body C — Focus on Machines & balanced accessories",
+          "display_name_zh_tw": "全身 C — Focus on 器械與均衡配件",
+          "working_sets": 15,
+          "exercises": [
+            {
+              "exercise_id": "bb5f9153-ff09-5ffb-944f-3a0e2cf5ccbe",
+              "name_en": "Hack squat",
+              "name_zh_tw": "哈克深蹲",
+              "primary_muscle": "Quadriceps",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_id": "616a83b1-4851-515c-8102-4928a4623a20",
+              "name_en": "Chest press",
+              "name_zh_tw": "器械胸推",
+              "primary_muscle": "Chest",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "9d12be69-c724-58c4-a647-c390f0c07d12",
+              "name_en": "Chest supported row",
+              "name_zh_tw": "胸靠划船",
+              "primary_muscle": "Back",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 3,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "10befef0-b7d6-5cfa-82bb-209c31a1e037",
+              "name_en": "Machine shoulder press",
+              "name_zh_tw": "器械肩推",
+              "primary_muscle": "Shoulders",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 8,
+              "reps_max": 12,
+              "rir": 2,
+              "rest_seconds": 120
+            },
+            {
+              "exercise_id": "8cef461d-22e4-561c-a57c-cecc3391fa7c",
+              "name_en": "Lying leg curl",
+              "name_zh_tw": "俯臥腿彎舉",
+              "primary_muscle": "Hamstrings",
+              "equipment": "Machine",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 90
+            },
+            {
+              "exercise_id": "b9052ca9-ba46-5ee5-8747-cb16f283c530",
+              "name_en": "Triceps pushdown",
+              "name_zh_tw": "三頭下壓",
+              "primary_muscle": "Triceps",
+              "equipment": "Cable",
+              "measurement": "loadReps",
+              "sets": 2,
+              "reps_min": 10,
+              "reps_max": 15,
+              "rir": 2,
+              "rest_seconds": 75
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

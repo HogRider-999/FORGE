@@ -34,7 +34,7 @@ class _AppShellState extends State<AppShell> {
         final expanded = constraints.maxWidth >= 720;
         return Scaffold(
           body: SafeArea(
-            bottom: false,
+            bottom: !showNavigation || expanded,
             child: Row(
               children: [
                 if (showNavigation && expanded)
@@ -57,7 +57,7 @@ class _AppShellState extends State<AppShell> {
           ),
           bottomNavigationBar: showNavigation && !expanded
               ? SafeArea(
-                  minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  minimum: EdgeInsets.fromLTRB(constraints.maxWidth < 360 ? 10 : 20, 0, constraints.maxWidth < 360 ? 10 : 20, 12),
                   child: Center(
                     heightFactor: 1,
                     child: ConstrainedBox(
@@ -66,14 +66,14 @@ class _AppShellState extends State<AppShell> {
                         decoration: BoxDecoration(
                           color: Theme.of(context)
                               .colorScheme
-                              .surfaceContainerHigh,
+                              .surface,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
                         child: SizedBox(
-                          height: 60,
+                          height: (38 + MediaQuery.textScalerOf(context).scale(11) * 2.5).clamp(68.0, 112.0).toDouble(),
                           child: Stack(
                             children: [
                               AnimatedAlign(
@@ -88,14 +88,14 @@ class _AppShellState extends State<AppShell> {
                                 ),
                                 child: FractionallySizedBox(
                                   widthFactor: 1 / destinations.length,
+                                  heightFactor: 1,
                                   child: Padding(
                                     padding: const EdgeInsets.all(6),
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: Theme.of(context)
                                             .colorScheme
-                                            .primary
-                                            .withValues(alpha: .13),
+                                            .surfaceContainerHigh,
                                         borderRadius: BorderRadius.circular(
                                           999,
                                         ),
@@ -105,25 +105,33 @@ class _AppShellState extends State<AppShell> {
                                 ),
                               ),
                               Row(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisSize: MainAxisSize.max,
                                 children: [
                                   for (final (index, item)
                                       in destinations.indexed)
                                     Expanded(
                                       child: Semantics(
                                         selected: index == selected,
-                                        child: IconButton(
-                                          tooltip: item.label,
-                                          color: index == selected
-                                              ? Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                              : Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                          onPressed: () =>
-                                              setState(() => selected = index),
-                                          icon: Icon(item.icon),
+                                        label: item.label,
+                                        button: true,
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(999),
+                                            onTap: () => setState(() => selected = index),
+                                            child: Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(item.icon, size: 24, color: index == selected
+                                                  ? Theme.of(context).colorScheme.primary
+                                                  : Theme.of(context).colorScheme.onSurfaceVariant),
+                                                const SizedBox(height: 3),
+                                                Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text(item.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(fontSize: 11, fontWeight: index == selected ? FontWeight.w600 : FontWeight.w400,
+                                                    color: index == selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant))),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),

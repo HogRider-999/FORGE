@@ -29,13 +29,18 @@ class WorkoutExercise {
     required this.name,
     required this.measurement,
     required this.equipment,
+    this.targetRepsMin,this.targetRepsMax,
   });
   final String id;
   final String exerciseId;
   final String name;
   final ExerciseMeasurement measurement;
   final String equipment;
+  final int? targetRepsMin,targetRepsMax;
+  String get targetLabel => targetRepsMin==null?'':targetRepsMin==targetRepsMax?'$targetRepsMin':'$targetRepsMin–$targetRepsMax';
 }
+
+enum TrainingSetType { working, warmup, top, backoff, drop, restPause, cluster }
 
 class WorkoutSet {
   const WorkoutSet({
@@ -45,6 +50,7 @@ class WorkoutSet {
     this.durationSeconds,
     this.distanceMeters,
     this.completed = false,
+    this.type=TrainingSetType.working,this.rir,this.rpe,this.failure=false,this.technique='',this.note='',
   });
   final String id;
   final double? loadKg;
@@ -52,6 +58,12 @@ class WorkoutSet {
   final int? durationSeconds;
   final double? distanceMeters;
   final bool completed;
+  final TrainingSetType type;
+  final int? rir;
+  final double? rpe;
+  final bool failure;
+  final String technique,note;
+  WorkoutSet withCompletion(bool value)=>WorkoutSet(id:id,loadKg:loadKg,repetitions:repetitions,durationSeconds:durationSeconds,distanceMeters:distanceMeters,completed:value,type:type,rir:rir,rpe:rpe,failure:failure,technique:technique,note:note);
 }
 
 class WorkoutRepository {
@@ -182,7 +194,7 @@ class WorkoutRepository {
         [sessionId],
       ).first['next'];
       final row = exercise.first;
-      db.execute('INSERT INTO session_exercises VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      db.execute('INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?)', [
         id,
         sessionId,
         exerciseId,
@@ -212,6 +224,7 @@ class WorkoutRepository {
             row['measurement_snapshot'] as String,
           ),
           equipment: row['equipment_snapshot'] as String,
+          targetRepsMin:row['target_reps_min'] as int?,targetRepsMax:row['target_reps_max'] as int?,
         ),
       )
       .toList(growable: false);
@@ -229,6 +242,7 @@ class WorkoutRepository {
           durationSeconds: row['duration_seconds'] as int?,
           distanceMeters: (row['distance_meters'] as num?)?.toDouble(),
           completed: row['completed'] == 1,
+          type:TrainingSetType.values.byName(row['set_type'] as String),rir:row['rir'] as int?,rpe:(row['rpe'] as num?)?.toDouble(),failure:row['failure']==1,technique:row['technique'] as String,note:row['set_note'] as String,
         ),
       )
       .toList(growable: false);
@@ -272,6 +286,7 @@ class WorkoutRepository {
       durationSeconds: row['duration_seconds'] as int?,
       distanceMeters: (row['distance_meters'] as num?)?.toDouble(),
       completed: true,
+      type:TrainingSetType.values.byName(row['set_type'] as String),rir:row['rir'] as int?,rpe:(row['rpe'] as num?)?.toDouble(),failure:row['failure']==1,technique:row['technique'] as String,note:row['set_note'] as String,
     );
   }
 
@@ -289,7 +304,7 @@ class WorkoutRepository {
         'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM training_sets WHERE session_exercise_id = ?',
         [exerciseId],
       ).first['next'];
-      db.execute('INSERT INTO training_sets VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+      db.execute('INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters,completed,set_type,rir,rpe,failure,technique,set_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
         set.id,
         exerciseId,
         position,
@@ -298,6 +313,7 @@ class WorkoutRepository {
         set.durationSeconds,
         set.distanceMeters,
         set.completed ? 1 : 0,
+        set.type.name,set.rir,set.rpe,set.failure?1:0,set.technique,set.note,
       ]);
       db.execute('COMMIT');
     } catch (_) {
@@ -308,10 +324,11 @@ class WorkoutRepository {
 
   void updateSet(WorkoutSet set) => _writeSet(set, 'active');
 
-  Future<File> changeHistory(
+  Future<SafetyBackupHandle> changeHistory(
     String sessionId, {
     required bool confirmed,
-    required Directory safetyDirectory,
+    Object? safetyDirectory,
+    SafetyBackupStore? safetyStore,
     WorkoutSet? set,
     String? note,
     bool delete = false,
@@ -320,7 +337,9 @@ class WorkoutRepository {
         [set != null, note != null, delete].where((v) => v).length != 1) {
       throw ArgumentError('Confirm one history change');
     }
-    return _withSafetyCopy(database, safetyDirectory, DateTime.now(), (db) {
+    final store =
+        safetyStore ?? platform_db.safetyStoreFromDirectory(safetyDirectory);
+    return _withSafetyCopy(database, store, DateTime.now(), (db) {
       if (set != null) {
         _writeSet(set, 'finished', sessionId: sessionId);
       } else {
@@ -343,13 +362,14 @@ class WorkoutRepository {
   void _writeSet(WorkoutSet set, String status, {String? sessionId}) {
     _validateSet(set);
     database._db.execute(
-      'UPDATE training_sets SET load_kg=?, repetitions=?, duration_seconds=?, distance_meters=?, completed=? WHERE id=? AND session_exercise_id IN (SELECT se.id FROM session_exercises se JOIN workout_sessions ws ON ws.id=se.session_id WHERE ws.status=? AND (? IS NULL OR ws.id=?))',
+      'UPDATE training_sets SET load_kg=?, repetitions=?, duration_seconds=?, distance_meters=?, completed=?, set_type=?,rir=?,rpe=?,failure=?,technique=?,set_note=? WHERE id=? AND session_exercise_id IN (SELECT se.id FROM session_exercises se JOIN workout_sessions ws ON ws.id=se.session_id WHERE ws.status=? AND (? IS NULL OR ws.id=?))',
       [
         set.loadKg,
         set.repetitions,
         set.durationSeconds,
         set.distanceMeters,
         set.completed ? 1 : 0,
+        set.type.name,set.rir,set.rpe,set.failure?1:0,set.technique,set.note,
         set.id,
         status,
         sessionId,
@@ -497,7 +517,9 @@ class WorkoutRepository {
         (set.distanceMeters != null &&
             (!set.distanceMeters!.isFinite || set.distanceMeters! < 0)) ||
         (set.repetitions != null && set.repetitions! < 0) ||
-        (set.durationSeconds != null && set.durationSeconds! < 0)) {
+        (set.durationSeconds != null && set.durationSeconds! < 0) ||
+        (set.rir != null && (set.rir!<0 || set.rir!>10 || (set.failure && set.rir!=0))) ||
+        (set.rpe != null && (!set.rpe!.isFinite || set.rpe!<1 || set.rpe!>10))) {
       throw ArgumentError('Set values must be nonnegative and finite');
     }
   }
@@ -507,7 +529,7 @@ class WorkoutRepository {
     db.execute('BEGIN IMMEDIATE');
     try {
       final rows = db.select(
-        "SELECT started_at_utc FROM workout_sessions WHERE id=? AND status='active'",
+        "SELECT started_at_utc,program_id,template_id FROM workout_sessions WHERE id=? AND status='active'",
         [sessionId],
       );
       if (rows.isEmpty ||
@@ -522,6 +544,12 @@ class WorkoutRepository {
         "UPDATE workout_sessions SET status='finished', finished_at_utc=?, note=COALESCE(?, note) WHERE id=? AND status='active'",
         [at.toUtc().toIso8601String(), note, sessionId],
       );
+      if(database.preference('auto_advance_rotation')!='false'&&rows.first['program_id']!=null&&rows.first['template_id']!=null){
+        final programId=rows.first['program_id'];final templateId=rows.first['template_id'];
+        final matches=db.select("SELECT p.cycle_position,(SELECT COUNT(*) FROM schedule_slots WHERE program_id=p.id) AS count FROM programs p JOIN schedule_slots s ON s.program_id=p.id AND s.position=p.cycle_position WHERE p.id=? AND p.schedule_kind='rotating' AND p.archived=0 AND s.template_id=?",[programId,templateId]);
+        final hasSets=db.select('SELECT 1 FROM training_sets t JOIN session_exercises e ON e.id=t.session_exercise_id WHERE e.session_id=? AND t.completed=1 LIMIT 1',[sessionId]).isNotEmpty;
+        if(matches.isNotEmpty&&hasSets){final m=matches.first;db.execute('UPDATE programs SET cycle_position=? WHERE id=?',[((m['cycle_position'] as int)+1)%(m['count'] as int),programId]);}
+      }
       db.execute('COMMIT');
     } catch (_) {
       db.execute('ROLLBACK');

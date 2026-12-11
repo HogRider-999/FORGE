@@ -1,8 +1,9 @@
+import 'dart:ui' show FontFeature;
 import 'package:material_ui/material_ui.dart';
 
 class ForgeTheme {
   static const lime = Color(0xffa3e635);
-  static const radius = BorderRadius.all(Radius.circular(18));
+  static const radius = BorderRadius.all(Radius.circular(16));
 
   static ThemeData make(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -32,11 +33,11 @@ class ForgeTheme {
         );
     final shape = RoundedRectangleBorder(borderRadius: radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
     );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: muted),
+      borderSide: BorderSide(color: line),
     );
     final base = ThemeData(colorScheme: scheme);
     final type = base.textTheme.apply(bodyColor: ink, displayColor: ink);
@@ -45,13 +46,19 @@ class ForgeTheme {
       dividerColor: line,
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.5,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: 28, fontWeight: FontWeight.w600,
+          letterSpacing: -0.8,
         ),
         titleLarge: type.titleLarge?.copyWith(
-          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: 20, fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
+        titleMedium: type.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
+        bodyLarge: type.bodyLarge?.copyWith(fontSize: 16),
+        bodyMedium: type.bodyMedium?.copyWith(fontSize: 14, fontFeatures: const [FontFeature.tabularFigures()]),
+        bodySmall: type.bodySmall?.copyWith(fontSize: 12, color: muted),
         labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       appBarTheme: AppBarThemeData(
@@ -92,7 +99,7 @@ class ForgeTheme {
           minimumSize: const Size(48, 48),
           foregroundColor: ink,
           shape: buttonShape,
-          side: BorderSide(color: muted),
+          side: BorderSide(color: line),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -101,6 +108,7 @@ class ForgeTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(

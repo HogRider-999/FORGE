@@ -227,11 +227,13 @@ class WorkoutController extends ChangeNotifier {
 
   void finish(String sessionId) {
     workouts.finish(sessionId, DateTime.now());
+    if(restRemaining(sessionId)!=null)database.setPreference('rest_timer','');
     notifyListeners();
   }
 
   void discard(String sessionId) {
     workouts.discardActive(sessionId);
+    if(restRemaining(sessionId)!=null)database.setPreference('rest_timer','');
     notifyListeners();
   }
 

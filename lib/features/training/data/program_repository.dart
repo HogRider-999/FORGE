@@ -38,12 +38,15 @@ class TemplateExercise {
     required this.exerciseId,
     required this.name,
     required this.targetSets,
+    this.targetRepsMin, this.targetRepsMax,
     required this.archived,
   });
   final String id;
   final String exerciseId;
   final String name;
   final int targetSets;
+  final int? targetRepsMin, targetRepsMax;
+  String get repsLabel => targetRepsMin == null ? '—' : targetRepsMin == targetRepsMax ? '$targetRepsMin' : '$targetRepsMin–$targetRepsMax';
   final bool archived;
 }
 
@@ -151,13 +154,14 @@ class ProgramRepository {
         );
         for (final item in items) {
           db.execute(
-            'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',
+            'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
             [
               uuid.v4(),
               newTemplateId,
               item['exercise_id'],
               item['position'],
               item['target_sets'],
+              item['target_reps_min'], item['target_reps_max'],
             ],
           );
         }
@@ -285,6 +289,7 @@ class ProgramRepository {
           exerciseId: r['exercise_id'] as String,
           name: r['name'] as String,
           targetSets: r['target_sets'] as int,
+          targetRepsMin: r['target_reps_min'] as int?, targetRepsMax: r['target_reps_max'] as int?,
           archived: r['archived'] == 1,
         ),
       )
@@ -294,8 +299,9 @@ class ProgramRepository {
     String id,
     String templateId,
     String exerciseId,
-    int targetSets,
+    int targetSets, {int? minReps, int? maxReps}
   ) {
+    _checkRange(minReps,maxReps);
     if (id.trim().isEmpty || targetSets < 1 || targetSets > 20) {
       throw ArgumentError('Invalid target sets');
     }
@@ -319,8 +325,8 @@ class ProgramRepository {
         [templateId],
       ).first['next'];
       db.execute(
-        'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',
-        [id, templateId, exerciseId, position, targetSets],
+        'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
+        [id, templateId, exerciseId, position, targetSets,minReps,maxReps],
       );
       db.execute('COMMIT');
     } catch (_) {
@@ -329,6 +335,17 @@ class ProgramRepository {
     }
   }
 
+  void _checkRange(int? min, int? max) {
+    if ((min == null) != (max == null) || (min != null && max != null && (min < 1 || max < min || max > 999))) throw ArgumentError('Invalid rep range');
+  }
+  void updateTargets(String templateId, String itemId, int targetSets, int? minReps, int? maxReps) {
+    _checkRange(minReps,maxReps);
+    if (targetSets < 1 || targetSets > 20) throw ArgumentError('Invalid target sets');
+    final db=database._db;
+    db.execute('''UPDATE template_exercises SET target_sets=?,target_reps_min=?,target_reps_max=? WHERE id=? AND template_id=?
+      AND EXISTS(SELECT 1 FROM workout_templates t JOIN programs p ON p.id=t.program_id WHERE t.id=template_exercises.template_id AND t.archived=0 AND p.archived=0)''',[targetSets,minReps,maxReps,itemId,templateId]);
+    if(db.updatedRows!=1)throw StateError('Template exercise unavailable');
+  }
   void updateTargetSets(String templateId, String itemId, int targetSets) {
     if (targetSets < 1 || targetSets > 20) {
       throw ArgumentError('Invalid target sets');
@@ -688,7 +705,7 @@ class ProgramRepository {
       for (final (index, row) in items.indexed) {
         final sessionExerciseId = uuid.v4();
         db.execute(
-          'INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot) VALUES(?,?,?,?,?,?,?)',
+          'INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?,?,?)',
           [
             sessionExerciseId,
             sessionId,
@@ -696,7 +713,7 @@ class ProgramRepository {
             index,
             row['name'],
             row['measurement'],
-            row['equipment'],
+            row['equipment'],row['target_reps_min'],row['target_reps_max'],
           ],
         );
         for (
@@ -704,9 +721,10 @@ class ProgramRepository {
           setIndex < (row['target_sets'] as int);
           setIndex++
         ) {
+          final previous=database.preference('prefill_previous')=='false'?null:WorkoutRepository(database).previousComparable(row['exercise_id'] as String,ExerciseMeasurement.values.byName(row['measurement'] as String),setIndex);
           db.execute(
-            'INSERT INTO training_sets(id,session_exercise_id,position) VALUES(?,?,?)',
-            [uuid.v4(), sessionExerciseId, setIndex],
+            'INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters) VALUES(?,?,?,?,?,?,?)',
+            [uuid.v4(), sessionExerciseId, setIndex,previous?.loadKg,previous?.repetitions,previous?.durationSeconds,previous?.distanceMeters],
           );
         }
       }

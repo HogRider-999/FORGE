@@ -1,0 +1,1 @@
+These are earlier requirements, retained for completeness. Latest explicit user decisions and the approved V4 HTML supersede conflicting visual instructions. Read only the sections relevant to the current task.

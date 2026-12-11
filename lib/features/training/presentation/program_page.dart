@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/empty_state.dart';
+import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
+import 'preset_programs_page.dart';
 import 'workout_page.dart';
 
 enum _ProgramAction { rename, duplicate, archive }
@@ -93,6 +95,15 @@ class _ProgramPageState extends State<ProgramPage> {
     }
   }
 
+  Future<void> _openPresets() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PresetProgramsPage(database: widget.database),
+      ),
+    );
+    if (mounted) setState(_reload);
+  }
+
   Future<void> _open(TrainingProgram program) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -113,7 +124,18 @@ class _ProgramPageState extends State<ProgramPage> {
     if (items.isEmpty) {
       return EmptyState(
         message: s.noPrograms,
-        action: FilledButton(onPressed: _create, child: Text(s.addProgram)),
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(onPressed: _create, child: Text(s.addProgram)),
+            OutlinedButton.icon(
+              onPressed: _openPresets,
+              icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+              label: Text(tr(context, 'Presets', '預設課表')),
+            ),
+          ],
+        ),
       );
     }
     return Center(
@@ -125,9 +147,21 @@ class _ProgramPageState extends State<ProgramPage> {
               padding: const EdgeInsets.all(16),
               child: Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: _create,
-                  child: Text(s.addProgram),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _openPresets,
+                      icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                      label: Text(tr(context, 'Presets', '預設課表')),
+                    ),
+                    FilledButton(
+                      onPressed: _create,
+                      child: Text(s.addProgram),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -240,6 +274,7 @@ class _ProgramDialogState extends State<_ProgramDialog> {
               if (widget.program == null)
                 DropdownButtonFormField<ProgramSchedule>(
                   initialValue: schedule,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: s.scheduleType),
                   items: [
                     for (final value in ProgramSchedule.values)
@@ -357,7 +392,6 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(s.training)),
             body: WorkoutPage(database: widget.database),
           ),
         ),
@@ -498,10 +532,12 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
               .firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(program.name)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: ListView(
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Text(
@@ -573,39 +609,19 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
               if (templates.isEmpty) Text(s.noTemplates),
               for (final (index, template) in allTemplates.indexed)
                 if (!template.archived)
-                  ListTile(
-                    title: Text(template.name),
-                    subtitle: template.note.isEmpty
-                        ? null
-                        : Text(
-                            template.note,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                    onTap: () => _openTemplate(template),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: s.startTemplate,
-                          onPressed: () => _start(template),
-                          icon: const Icon(Icons.play_arrow),
-                        ),
-                        _orderMenu(
-                          s,
-                          canUp: index > 0,
-                          canDown: index < allTemplates.length - 1,
-                          allowRemove: false,
-                          onSelected: (action) => _run(
-                            () => repository.moveTemplate(
-                              program.id,
-                              template.id,
-                              index + (action == _OrderAction.up ? -1 : 1),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ForgePanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [Expanded(child: Text(template.name, style: Theme.of(context).textTheme.titleLarge)),
+                        _orderMenu(s, canUp:index>0,canDown:index<allTemplates.length-1,allowRemove:false,onSelected:(action)=>_run(()=>repository.moveTemplate(program.id,template.id,index+(action==_OrderAction.up?-1:1))))]),
+                      if(template.note.isNotEmpty) Text(template.note,style:Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height:8),Text(s.targetSetsValue(repository.templateExercises(template.id).fold<int>(0,(n,e)=>n+e.targetSets)),style:Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height:12),const Divider(),const SizedBox(height:10),
+                      Row(children:[Expanded(child:Text(tr(context,'Exercise','動作'),style:Theme.of(context).textTheme.labelLarge)),SizedBox(width:42,child:Text(tr(context,'Sets','組數'),textAlign:TextAlign.center,style:Theme.of(context).textTheme.labelLarge)),SizedBox(width:64,child:Text(tr(context,'Reps','次數'),textAlign:TextAlign.end,style:Theme.of(context).textTheme.labelLarge))]),
+                      for(final e in repository.templateExercises(template.id)) ...[const SizedBox(height:10),const Divider(),const SizedBox(height:10),Row(children:[Expanded(child:Text(e.name)),SizedBox(width:42,child:Text('${e.targetSets}',textAlign:TextAlign.center)),SizedBox(width:64,child:Text(e.repsLabel,textAlign:TextAlign.end))])],
+                      if(repository.templateExercises(template.id).isEmpty) Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(s.noExercises)),
+                      const SizedBox(height:12),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>_openTemplate(template),child:Text(s.editTemplate))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:()=>_start(template),child:Text(s.startWorkout)))])
+                    ])),
                   ),
               OutlinedButton(
                 onPressed: _addTemplate,
@@ -614,6 +630,7 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -768,7 +785,7 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
       );
       return;
     }
-    final result = await showDialog<(String, int)>(
+    final result = await showDialog<(String, int, int?, int?)>(
       context: context,
       builder: (_) => _TargetDialog(exercises: exercises),
     );
@@ -778,7 +795,7 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
           uuid.v4(),
           widget.templateId,
           result.$1,
-          result.$2,
+          result.$2, minReps:result.$3,maxReps:result.$4,
         ),
       );
     }
@@ -790,16 +807,16 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
     int index,
   ) async {
     if (action == _OrderAction.edit) {
-      final result = await showDialog<(String, int)>(
+      final result = await showDialog<(String, int, int?, int?)>(
         context: context,
         builder: (_) => _TargetDialog(existing: item),
       );
       if (mounted && result != null) {
         _run(
-          () => repository.updateTargetSets(
+          () => repository.updateTargets(
             widget.templateId,
             item.id,
-            result.$2,
+            result.$2, result.$3,result.$4,
           ),
         );
       }
@@ -849,32 +866,23 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (template.note.isNotEmpty) Text(template.note),
-              if (items.isEmpty) Text(s.noExercises),
-              for (final (index, item) in items.indexed)
-                ListTile(
-                  title: Text(item.name),
-                  subtitle: Text(
-                    item.archived
-                        ? '${s.targetSetsValue(item.targetSets)} · ${s.archivedExercise}'
-                        : s.targetSetsValue(item.targetSets),
-                  ),
-                  trailing: _orderMenu(
-                    s,
-                    canUp: index > 0,
-                    canDown: index < items.length - 1,
-                    allowEdit: true,
-                    onSelected: (action) => _action(action, item, index),
-                  ),
-                ),
-              OutlinedButton(onPressed: _add, child: Text(s.addToWorkout)),
-            ],
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (template.note.isNotEmpty) Text(template.note),
+                if (items.isEmpty) Text(s.noExercises),
+                ForgePanel(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Row(children:[Expanded(child:Text(tr(context,'Exercise','動作'),style:Theme.of(context).textTheme.labelLarge)),SizedBox(width:48,child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(context,'Sets','組數'),textAlign:TextAlign.center,style:Theme.of(context).textTheme.labelLarge))),SizedBox(width:60,child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(context,'Reps','次數'),textAlign:TextAlign.center))),const SizedBox(width:48)]),
+                  for(final (index,item) in items.indexed)...[const Divider(),Row(children:[Expanded(child:Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(item.archived?'${item.name} · ${s.archivedExercise}':item.name))),SizedBox(width:48,child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(44,44)),onPressed:()=>_action(_OrderAction.edit,item,index),child:Text('${item.targetSets}'))),SizedBox(width:60,child:InkWell(onTap:()=>_action(_OrderAction.edit,item,index),child:Text(item.repsLabel,textAlign:TextAlign.center))),_orderMenu(s,canUp:index>0,canDown:index<items.length-1,allowEdit:true,onSelected:(action)=>_action(action,item,index))])],
+                ])),const SizedBox(height:12),
+                OutlinedButton(onPressed: _add, child: Text(s.addToWorkout)),
+              ],
+            ),
           ),
         ),
       ),
@@ -892,7 +900,7 @@ class _TargetDialog extends StatefulWidget {
 
 class _TargetDialogState extends State<_TargetDialog> {
   final form = GlobalKey<FormState>();
-  late final TextEditingController count;
+  late final TextEditingController count, repsMin, repsMax;
   String? exerciseId;
   @override
   void initState() {
@@ -900,16 +908,23 @@ class _TargetDialogState extends State<_TargetDialog> {
     count = TextEditingController(
       text: (widget.existing?.targetSets ?? 3).toString(),
     );
+    repsMin=TextEditingController(text:widget.existing?.targetRepsMin?.toString()??'');
+    repsMax=TextEditingController(text:widget.existing?.targetRepsMax?.toString()??'');
     exerciseId =
         widget.existing?.exerciseId ?? widget.exercises.firstOrNull?.id;
   }
 
   @override
   void dispose() {
-    count.dispose();
+    count.dispose(); repsMin.dispose(); repsMax.dispose();
     super.dispose();
   }
 
+  String? _rangeError(BuildContext context) {
+    if(repsMin.text.trim().isEmpty&&repsMax.text.trim().isEmpty)return null;
+    final min=int.tryParse(repsMin.text.trim()),max=int.tryParse(repsMax.text.trim());
+    return min==null||max==null||min<1||max<min||max>999?tr(context,'Enter an ordered range (1–999)','請輸入 1–999 的有效範圍'):null;
+  }
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
@@ -924,6 +939,7 @@ class _TargetDialogState extends State<_TargetDialog> {
               if (widget.existing == null)
                 DropdownButtonFormField<String>(
                   initialValue: exerciseId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: s.chooseExercise),
                   items: [
                     for (final exercise in widget.exercises)
@@ -946,6 +962,8 @@ class _TargetDialogState extends State<_TargetDialog> {
                       : null;
                 },
               ),
+              TextFormField(controller:repsMin,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr(context,'Minimum reps (optional)','最低次數（選填）')),validator:(v)=>_rangeError(context)),
+              TextFormField(controller:repsMax,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr(context,'Maximum reps (optional)','最高次數（選填）')),validator:(v)=>_rangeError(context)),
             ],
           ),
         ),
@@ -961,6 +979,7 @@ class _TargetDialogState extends State<_TargetDialog> {
               Navigator.pop(context, (
                 exerciseId!,
                 int.parse(count.text.trim()),
+                int.tryParse(repsMin.text.trim()),int.tryParse(repsMax.text.trim()),
               ));
             }
           },

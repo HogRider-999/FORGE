@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/empty_state.dart';
+import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 
@@ -17,6 +18,8 @@ class _ExercisePageState extends State<ExercisePage> {
   late ExerciseRepository repository;
   List<Exercise>? exercises;
   String query = '';
+  String muscleFilter='All',equipmentFilter='All';
+  bool favoritesOnly=false;
 
   @override
   void initState() {
@@ -118,14 +121,18 @@ class _ExercisePageState extends State<ExercisePage> {
         ),
       );
     }
+    final muscles=['All',...items.map((e)=>e.muscle).where((e)=>e.isNotEmpty&&e!='All').toSet()];
+    final equipmentOptions=['All',...items.map((e)=>e.equipment).where((e)=>e.isNotEmpty&&e!='All').toSet()];
+    if(!muscles.contains(muscleFilter))muscleFilter='All';
+    if(!equipmentOptions.contains(equipmentFilter))equipmentFilter='All';
     final needle = query.trim().toLowerCase();
     final filtered = items
         .where(
           (exercise) =>
-              exercise.name.toLowerCase().contains(needle) ||
-              exercise.equipment.toLowerCase().contains(needle),
+              ExerciseRepository.matches(exercise,needle) && (muscleFilter=='All'||exercise.muscle==muscleFilter) && (equipmentFilter=='All'||exercise.equipment==equipmentFilter) && (!favoritesOnly||exercise.favorite),
         )
         .toList();
+    filtered.sort((a,b)=>a.favorite==b.favorite?a.name.toLowerCase().compareTo(b.name.toLowerCase()):a.favorite?-1:1);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
@@ -149,7 +156,7 @@ class _ExercisePageState extends State<ExercisePage> {
                 children: [
                   TextButton(
                     onPressed: _addCommon,
-                    child: Text(strings.addCommonExercises),
+                    child: Text(tr(context, 'Repair catalog', '修復動作庫')),
                   ),
                   FilledButton(
                     onPressed: _edit,
@@ -158,6 +165,12 @@ class _ExercisePageState extends State<ExercisePage> {
                 ],
               ),
             ),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+              FilterChip(label:Text(tr(context,'Favorites','收藏')),selected:favoritesOnly,onSelected:(v)=>setState(()=>favoritesOnly=v)),const SizedBox(width:8),
+              for(final m in muscles)...[ChoiceChip(label:Text(m),selected:m==muscleFilter,onSelected:(_)=>setState(()=>muscleFilter=m)),const SizedBox(width:6)],
+            ]))),
+            if(equipmentOptions.length>1) Padding(padding:const EdgeInsets.all(16),child:DropdownButtonFormField<String>(initialValue:equipmentFilter,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Equipment','器材')),items:equipmentOptions.map((e)=>DropdownMenuItem(value:e,child:Text(e,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>equipmentFilter=v);})),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Align(alignment: Alignment.centerLeft, child: Text('${filtered.length} / ${items.length} ${tr(context, "exercises", "個動作")}', style: Theme.of(context).textTheme.bodySmall))),
             Expanded(
               child: filtered.isEmpty
                   ? Center(child: Text(strings.noMatchingExercises))
@@ -168,14 +181,14 @@ class _ExercisePageState extends State<ExercisePage> {
                         return ListTile(
                           title: Text(exercise.name),
                           subtitle: Text(
-                            _measurementLabel(strings, exercise.measurement),
+                            [if(exercise.muscle.isNotEmpty)exercise.muscle,if(exercise.equipment.isNotEmpty)exercise.equipment,_measurementLabel(strings, exercise.measurement)].join(' · '),
                           ),
                           onTap: () => _edit(exercise),
-                          trailing: IconButton(
+                          trailing: Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:tr(context,'Favorite','收藏'),icon:Icon(exercise.favorite?Icons.star:Icons.star_border),onPressed:(){try{repository.setFavorite(exercise.id,!exercise.favorite);setState(_reload);}catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(strings.saveError)));}}),IconButton(
                             tooltip: strings.archive,
                             icon: const Icon(Icons.archive_outlined),
                             onPressed: () => _archive(exercise),
-                          ),
+                          )]),
                         );
                       },
                     ),
@@ -206,20 +219,21 @@ class _ExerciseDialog extends StatefulWidget {
 class _ExerciseDialogState extends State<_ExerciseDialog> {
   final formKey = GlobalKey<FormState>();
   late final TextEditingController name;
-  late final TextEditingController equipment;
+  late final TextEditingController equipment, muscle;
   late ExerciseMeasurement measurement;
   @override
   void initState() {
     super.initState();
     name = TextEditingController(text: widget.exercise?.name);
     equipment = TextEditingController(text: widget.exercise?.equipment);
+    muscle=TextEditingController(text:widget.exercise?.muscle);
     measurement = widget.exercise?.measurement ?? ExerciseMeasurement.loadReps;
   }
 
   @override
   void dispose() {
     name.dispose();
-    equipment.dispose();
+    equipment.dispose();muscle.dispose();
     super.dispose();
   }
 
@@ -246,8 +260,10 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
                 controller: equipment,
                 decoration: InputDecoration(labelText: s.equipment),
               ),
+              TextFormField(controller:muscle,decoration:InputDecoration(labelText:tr(context,'Primary muscle','主要肌群'))),
               DropdownButtonFormField<ExerciseMeasurement>(
                 initialValue: measurement,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: s.measurement),
                 items: [
                   for (final mode in ExerciseMeasurement.values)
@@ -280,6 +296,7 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
                 equipment: equipment.text,
                 measurement: measurement,
                 archived: widget.exercise?.archived ?? false,
+                muscle:muscle.text,favorite:widget.exercise?.favorite??false,
               ),
             );
           },
