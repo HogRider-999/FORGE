@@ -169,7 +169,7 @@ class _ExercisePageState extends State<ExercisePage> {
               FilterChip(label:Text(tr(context,'Favorites','收藏')),selected:favoritesOnly,onSelected:(v)=>setState(()=>favoritesOnly=v)),const SizedBox(width:8),
               for(final m in muscles)...[ChoiceChip(label:Text(m),selected:m==muscleFilter,onSelected:(_)=>setState(()=>muscleFilter=m)),const SizedBox(width:6)],
             ]))),
-            if(equipmentOptions.length>1) Padding(padding:const EdgeInsets.all(16),child:DropdownButtonFormField<String>(initialValue:equipmentFilter,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Equipment','器材')),items:equipmentOptions.map((e)=>DropdownMenuItem(value:e,child:Text(e,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>equipmentFilter=v);})),
+            if(equipmentOptions.length>1) Padding(padding:const EdgeInsets.all(16),child:DropdownButtonFormField<String>(initialValue:equipmentFilter,decoration:InputDecoration(labelText:tr(context,'Equipment','器材')),items:equipmentOptions.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),onChanged:(v){if(v!=null)setState(()=>equipmentFilter=v);})),
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Align(alignment: Alignment.centerLeft, child: Text('${filtered.length} / ${items.length} ${tr(context, "exercises", "個動作")}', style: Theme.of(context).textTheme.bodySmall))),
             Expanded(
               child: filtered.isEmpty
@@ -263,7 +263,6 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
               TextFormField(controller:muscle,decoration:InputDecoration(labelText:tr(context,'Primary muscle','主要肌群'))),
               DropdownButtonFormField<ExerciseMeasurement>(
                 initialValue: measurement,
-                isExpanded: true,
                 decoration: InputDecoration(labelText: s.measurement),
                 items: [
                   for (final mode in ExerciseMeasurement.values)

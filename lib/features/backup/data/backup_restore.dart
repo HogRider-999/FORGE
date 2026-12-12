@@ -5,22 +5,19 @@ class BackupRestorer {
   const BackupRestorer(this.database);
   final ForgeDatabase database;
 
-  /// Either [safetyStore] or a platform [safetyDirectory] must be provided.
-  Future<SafetyBackupHandle> replace(
+  /// [safetyDirectory] must be an app-private persistent directory.
+  Future<File> replace(
     Uint8List source, {
     required bool confirmed,
-    Object? safetyDirectory,
-    SafetyBackupStore? safetyStore,
+    required Directory safetyDirectory,
     required DateTime now,
   }) async {
     if (!confirmed) throw StateError('Explicit confirmation required');
-    final store =
-        safetyStore ?? platform_db.safetyStoreFromDirectory(safetyDirectory);
     final input = Uint8List.fromList(source);
     const validator = BackupValidator();
     final payload = validator._validate(input).payload;
 
-    return _withSafetyCopy(database, store, now, (db) {
+    return _withSafetyCopy(database, safetyDirectory, now, (db) {
       for (final table in BackupValidator._columns.keys.toList().reversed) {
         db.execute('DELETE FROM $table');
       }
@@ -40,16 +37,20 @@ class BackupRestorer {
   }
 }
 
-Future<SafetyBackupHandle> _withSafetyCopy(
+Future<File> _withSafetyCopy(
   ForgeDatabase database,
-  SafetyBackupStore safetyStore,
+  Directory safetyDirectory,
   DateTime now,
-  void Function(CommonDatabase) change,
+  void Function(Database) change,
 ) async {
   const validator = BackupValidator();
   final safetyBytes = BackupExporter(database).export(createdAt: now);
   validator.validate(safetyBytes);
-  final (saved, handle) = await safetyStore.writeAndReadBack(safetyBytes);
+  await safetyDirectory.create(recursive: true);
+  final folder = await safetyDirectory.createTemp('forge-safety-');
+  final file = File('${folder.path}${Platform.pathSeparator}backup.zip');
+  await file.writeAsBytes(safetyBytes, flush: true);
+  final saved = await file.readAsBytes();
   if (sha256.convert(saved) != sha256.convert(safetyBytes)) {
     throw StateError('Safety backup verification failed');
   }
@@ -69,7 +70,7 @@ Future<SafetyBackupHandle> _withSafetyCopy(
     }
     change(db);
     db.execute('COMMIT');
-    return handle;
+    return file;
   } catch (_) {
     db.execute('ROLLBACK');
     rethrow;

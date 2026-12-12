@@ -102,12 +102,25 @@ class ProgramRepository {
     if (database._db.updatedRows != 1) throw StateError('Program not found');
   }
 
+  /// Soft deletion preserves template/session foreign keys and training history.
   void archiveProgram(String id) {
-    database._db.execute(
-      'UPDATE programs SET archived=1 WHERE id=? AND archived=0',
-      [id],
-    );
-    if (database._db.updatedRows != 1) throw StateError('Program not found');
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute('UPDATE programs SET archived=1 WHERE id=? AND archived=0', [id]);
+      if (db.updatedRows != 1) throw StateError('Program not found');
+      db.execute("DELETE FROM preferences WHERE key='selected_training_program' AND value=?", [id]);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void restoreProgram(String id) {
+    final db = database._db;
+    db.execute('UPDATE programs SET archived=0 WHERE id=? AND archived=1', [id]);
+    if (db.updatedRows != 1) throw StateError('Archived program not found');
   }
 
   void duplicateProgram(String sourceId, String newId, String name) {
@@ -254,6 +267,53 @@ class ProgramRepository {
     if (db.updatedRows != 1) throw StateError('Template unavailable');
   }
 
+  /// Remove a day from the active program without losing workout snapshots.
+  /// Its schedule assignments are removed; restoring it leaves it unscheduled.
+  void archiveTemplate(String programId, String templateId) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      final programs = db.select('SELECT schedule_kind,cycle_position FROM programs WHERE id=? AND archived=0', [programId]);
+      if (programs.isEmpty) throw StateError('Program unavailable');
+      final program = programs.single;
+      db.execute('UPDATE workout_templates SET archived=1 WHERE id=? AND program_id=? AND archived=0', [templateId, programId]);
+      if (db.updatedRows != 1) throw StateError('Template unavailable');
+      if (program['schedule_kind'] == 'rotating') {
+        final before = db.select('SELECT id,template_id FROM schedule_slots WHERE program_id=? ORDER BY position', [programId]);
+        final current = program['cycle_position'] as int;
+        String? nextId;
+        if (before.isNotEmpty) {
+          for (var offset=0; offset<before.length; offset++) {
+            final slot=before[(current+offset)%before.length];
+            if (slot['template_id'] != templateId) {
+              nextId=slot['id'] as String;
+              break;
+            }
+          }
+        }
+        db.execute('DELETE FROM schedule_slots WHERE program_id=? AND template_id=?', [programId, templateId]);
+        WorkoutRepository(database)._reorder('schedule_slots', 'program_id', programId);
+        final after=db.select('SELECT id FROM schedule_slots WHERE program_id=? ORDER BY position', [programId]);
+        final next=nextId==null?0:after.indexWhere((r)=>r['id']==nextId);
+        if (next<0) throw StateError('Rotation cursor unavailable');
+        db.execute('UPDATE programs SET cycle_position=? WHERE id=?', [next, programId]);
+      } else {
+        db.execute('DELETE FROM schedule_slots WHERE program_id=? AND template_id=?', [programId, templateId]);
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void restoreTemplate(String programId, String templateId) {
+    final db = database._db;
+    db.execute('''UPDATE workout_templates SET archived=0 WHERE id=? AND program_id=? AND archived=1
+      AND EXISTS(SELECT 1 FROM programs WHERE id=workout_templates.program_id AND archived=0)''', [templateId, programId]);
+    if (db.updatedRows != 1) throw StateError('Archived template unavailable');
+  }
+
   void moveTemplate(String programId, String templateId, int destination) {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
@@ -333,6 +393,22 @@ class ProgramRepository {
       db.execute('ROLLBACK');
       rethrow;
     }
+  }
+
+  /// Append the selected exercises atomically, keeping the selection order.
+  void addExercisesBatch(String templateId, List<Exercise> exercises, {int targetSets=3}) {
+    if(exercises.isEmpty || targetSets<1 || targetSets>20 || exercises.map((e)=>e.id).toSet().length!=exercises.length) throw ArgumentError('Invalid exercise selection');
+    final db=database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireEditableTemplate(templateId);
+      var position=db.select('SELECT COALESCE(MAX(position),-1)+1 AS next FROM template_exercises WHERE template_id=?',[templateId]).single['next'] as int;
+      for(final e in exercises){
+        if(db.select('SELECT id FROM exercises WHERE id=? AND archived=0',[e.id]).isEmpty) throw StateError('Exercise unavailable');
+        db.execute('INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',[const Uuid().v4(),templateId,e.id,position++,targetSets]);
+      }
+      db.execute('COMMIT');
+    }catch(_){db.execute('ROLLBACK');rethrow;}
   }
 
   void _checkRange(int? min, int? max) {

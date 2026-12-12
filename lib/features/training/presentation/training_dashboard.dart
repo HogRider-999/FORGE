@@ -135,7 +135,7 @@ class _TrainingDashboardState extends State<TrainingDashboard> with WidgetsBindi
         for(final key in available.where((k)=>!layout.contains(k))) OutlinedButton.icon(onPressed:()=>saveLayout([...layout,key]),icon:const Icon(Icons.add),label:Text(widgetName(key))),
         TextButton(onPressed:(){widget.database.setPreference(sizePref,'{}');setState(()=>sizes={});saveLayout([...defaults]);},child:Text(tr(context,'Reset layout','重設版面'))),const SizedBox(height:20),
       ],
-      LayoutBuilder(builder:(ctx,b)=>Wrap(spacing:12,runSpacing:22,children:[for(final key in layout) SizedBox(width:sizeOf(key)=='small'&&b.maxWidth>=280&&MediaQuery.textScalerOf(ctx).scale(14)<=21?(b.maxWidth-12)/2:b.maxWidth,child:widgets[key]!())])),
+      LayoutBuilder(builder:(ctx,b)=>Wrap(spacing:12,runSpacing:22,children:[for(final key in layout) SizedBox(width:sizeOf(key)=='small'&&b.maxWidth>=280?(b.maxWidth-12)/2:b.maxWidth,child:widgets[key]!())])),
       if(layout.isEmpty&&!editing) Center(child:TextButton(onPressed:()=>setState(()=>editing=true),child:Text(tr(context,'Add widgets','新增小工具')))),
     ])));
   }

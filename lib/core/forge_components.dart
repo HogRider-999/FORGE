@@ -10,17 +10,12 @@ class ForgePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: double.infinity,
-        child: Padding(padding: padding, child: child),
-      ),
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(color: colors.surface,
+        borderRadius: BorderRadius.circular(16), border: Border.all(color: colors.outlineVariant)),
+      child: child,
     );
   }
 }
@@ -48,41 +43,10 @@ class ForgeSection extends StatelessWidget {
   final String title;
   final Widget? action;
   @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.titleMedium;
-    if (action == null) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(title, style: style),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stack = constraints.maxWidth < 260 ||
-              MediaQuery.textScalerOf(context).scale(14) > 21;
-          if (stack) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: style),
-                const SizedBox(height: 4),
-                action!,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: Text(title, style: style)),
-              const SizedBox(width: 8),
-              action!,
-            ],
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(children: [Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)), if (action != null) action!]),
+  );
 }
 
 

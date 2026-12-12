@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/forge_components.dart';
@@ -17,59 +16,22 @@ class NutritionCard extends StatelessWidget {
     final theme=Theme.of(context), c=theme.colorScheme;
     final target=targets;
     final remaining=target==null?null:target.kcal-total.kcal;
-    return ForgePanel(child:LayoutBuilder(builder:(context,constraints){
-      final compact=constraints.maxWidth<260||MediaQuery.textScalerOf(context).scale(14)>20;
-      final macros=[
-        (tr(context,'Protein','蛋白質'),total.protein,target?.protein,const Color(0xff60a5fa)),
-        (tr(context,'Carbs','碳水'),total.carbs,target?.carbs,const Color(0xfff87171)),
-        (tr(context,'Fat','脂肪'),total.fat,target?.fat,const Color(0xffeacc55)),
-      ];
-      Widget macroBox(({String label,double val,double? tgt,Color color}) m)=>Container(
-        padding:const EdgeInsets.all(9),
-        decoration:BoxDecoration(color:m.color.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:m.color.withValues(alpha:.25))),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(m.label,style:theme.textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis),
-          const SizedBox(height:5),
-          FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerStart,child:Text('${_n(m.val)} g',style:theme.textTheme.titleMedium?.copyWith(color:theme.brightness==Brightness.dark?m.color:c.onSurface))),
-          Text(m.tgt==null?'—':'/ ${_n(m.tgt!)} g',style:theme.textTheme.bodySmall),
-          const SizedBox(height:7),
-          LinearProgressIndicator(value:m.tgt==null||m.tgt==0?0:(m.val/m.tgt!).clamp(0.0,1.0).toDouble(),color:m.color,backgroundColor:c.outlineVariant,borderRadius:BorderRadius.circular(3)),
-        ]),
-      );
-      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,spacing:8,runSpacing:4,children:[
-          Text(tr(context,'Nutrition','營養'),style:theme.textTheme.titleMedium),
-          TextButton.icon(onPressed:onWizard,icon:const Icon(Icons.auto_awesome,size:17),label:const Text('TDEE Wizard')),
-        ]),
-        const SizedBox(height:12),
-        Row(children:[
-          SizedBox(width:106,height:106,child:Stack(alignment:Alignment.center,children:[
-            SizedBox.expand(child:CircularProgressIndicator(value:target==null?0:(total.kcal/target.kcal).clamp(0.0,1.0).toDouble(),strokeWidth:7,backgroundColor:c.outlineVariant)),
-            Padding(padding:const EdgeInsets.all(12),child:FittedBox(fit:BoxFit.scaleDown,child:Column(mainAxisSize:MainAxisSize.min,children:[Text(_n(total.kcal),style:theme.textTheme.titleLarge),Text('kcal',style:theme.textTheme.bodySmall)]))),
-          ])),
-          const SizedBox(width:16),
-          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(tr(context,'DAILY TARGET','每日目標'),style:theme.textTheme.bodySmall),
-            const SizedBox(height:4),
-            Text(target==null?'—':'${_n(target.kcal)} kcal',style:theme.textTheme.titleLarge),
-            const SizedBox(height:6),
-            Text(remaining==null?tr(context,'Set your target','設定目標'):remaining>=0?'${_n(remaining)} ${tr(context,'kcal left','kcal 剩餘')}':'${_n(-remaining)} ${tr(context,'kcal over','kcal 超出')}',style:TextStyle(color:c.primary)),
-          ])),
-        ]),
-        const SizedBox(height:20),
-        if(compact) Wrap(spacing:8,runSpacing:8,children:[for(final m in macros)SizedBox(width:constraints.maxWidth,child:macroBox((label:m.$1,val:m.$2,tgt:m.$3,color:m.$4)))])
-        else Row(children:[for(final m in macros.indexed)...[if(m.$1>0)const SizedBox(width:8),Expanded(child:macroBox((label:m.$2.$1,val:m.$2.$2,tgt:m.$2.$3,color:m.$2.$4)))]]),
-        const SizedBox(height:14),
-        if(compact) Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          if(onRecent!=null)...[OutlinedButton.icon(onPressed:onRecent,icon:const Icon(Icons.history,size:18),label:Text(tr(context,'Recent','最近'))),const SizedBox(height:8)],
-          OutlinedButton.icon(onPressed:onManual,icon:const Icon(Icons.add_circle_outline,size:18),label:Text(tr(context,'Manual','手動新增'))),
-        ])
-        else Row(children:[
-          if(onRecent!=null)...[Expanded(child:OutlinedButton.icon(onPressed:onRecent,icon:const Icon(Icons.history,size:18),label:Text(tr(context,'Recent','最近')))),const SizedBox(width:8)],
-          Expanded(child:OutlinedButton.icon(onPressed:onManual,icon:const Icon(Icons.add_circle_outline,size:18),label:Text(tr(context,'Manual','手動新增')))),
-        ]),
-      ]);
-    }));
+    return ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[Expanded(child:Text(tr(context,'Nutrition','營養'),style:theme.textTheme.titleMedium)),TextButton.icon(onPressed:onWizard,icon:const Icon(Icons.auto_awesome,size:17),label:const Text('TDEE Wizard'))]),
+      const SizedBox(height:12),Row(children:[
+        SizedBox(width:106,height:106,child:Stack(alignment:Alignment.center,children:[
+          SizedBox.expand(child:CircularProgressIndicator(value:target==null?0:(total.kcal/target.kcal).clamp(0.0,1.0).toDouble(),strokeWidth:7,backgroundColor:c.outlineVariant)),
+          Column(mainAxisSize:MainAxisSize.min,children:[Text(_n(total.kcal),style:theme.textTheme.titleLarge),Text('kcal',style:theme.textTheme.bodySmall)])])),
+        const SizedBox(width:16),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr(context,'DAILY TARGET','每日目標'),style:theme.textTheme.bodySmall),const SizedBox(height:4),Text(target==null?'—': '${_n(target.kcal)} kcal',style:theme.textTheme.titleLarge),const SizedBox(height:6),Text(remaining==null?tr(context,'Set your target','設定目標'):remaining>=0?'${_n(remaining)} ${tr(context,'kcal left','kcal 剩餘')}':'${_n(-remaining)} ${tr(context,'kcal over','kcal 超出')}',style:TextStyle(color:c.primary))]))]),
+      const SizedBox(height:20),Row(children:[
+        for(final m in [(tr(context,'Protein','蛋白質'),total.protein,target?.protein,const Color(0xff60a5fa)),(tr(context,'Carbs','碳水'),total.carbs,target?.carbs,const Color(0xfff87171)),(tr(context,'Fat','脂肪'),total.fat,target?.fat,const Color(0xffeacc55))].indexed) ...[
+          if(m.$1>0)const SizedBox(width:8),Expanded(child:Container(padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:m.$2.$4.withValues(alpha:.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:m.$2.$4.withValues(alpha:.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(m.$2.$1,style:theme.textTheme.bodySmall),const SizedBox(height:5),Text('${_n(m.$2.$2)} g',style:theme.textTheme.titleMedium?.copyWith(color:theme.brightness==Brightness.dark?m.$2.$4:c.onSurface)),
+            Text(m.$2.$3==null?'—':'/ ${_n(m.$2.$3!)} g',style:theme.textTheme.bodySmall),const SizedBox(height:7),LinearProgressIndicator(value:m.$2.$3==null||m.$2.$3==0?0:(m.$2.$2/m.$2.$3!).clamp(0.0,1.0).toDouble(),color:m.$2.$4,backgroundColor:c.outlineVariant,borderRadius:BorderRadius.circular(3))])))]]),
+      const SizedBox(height:14),Row(children:[
+        if(onRecent!=null)...[Expanded(child:OutlinedButton.icon(onPressed:onRecent,icon:const Icon(Icons.history,size:18),label:Text(tr(context,'Recent','最近')))),const SizedBox(width:8)],
+        Expanded(child:OutlinedButton.icon(onPressed:onManual,icon:const Icon(Icons.add_circle_outline,size:18),label:Text(tr(context,'Manual','手動新增'))))]),
+    ]));
   }
 }
 
@@ -146,7 +108,7 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog>{
   String query='';
   @override Widget build(BuildContext context){
     final matches=widget.entries.where((f)=>f.name.toLowerCase().contains(query.trim().toLowerCase())).toList();
-    return AlertDialog(title:Text(tr(context,'Recent foods','最近食品')),content:SizedBox(width:440,height:math.min(360.0,MediaQuery.sizeOf(context).height*.55),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    return AlertDialog(title:Text(tr(context,'Recent foods','最近食品')),content:SizedBox(width:440,height:360,child:Column(mainAxisSize:MainAxisSize.min,children:[
       TextField(decoration:InputDecoration(hintText:tr(context,'Search logged foods','搜尋已紀錄食品'),prefixIcon:const Icon(Icons.search)),onChanged:(v)=>setState(()=>query=v)),
       const SizedBox(height:8),Flexible(child:ListView(shrinkWrap:true,children:[
         if(matches.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr(context,'No matching foods. Log food manually first.','沒有符合食品，請先手動新增。'))),
@@ -166,7 +128,7 @@ class _FoodDialogState extends State<_FoodDialog>{
   @override void dispose(){name.dispose();for(final c in values)c.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text(tr(context,widget.existing==null||widget.isCopy?'Add food':'Edit food',widget.existing==null||widget.isCopy?'新增食品':'編輯食品')),content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     TextFormField(controller:name,decoration:InputDecoration(labelText:tr(context,'Food name','食品名稱')),validator:(v)=>v==null||v.trim().isEmpty?tr(context,'Required','必填'):null),const SizedBox(height:12),
-    DropdownButtonFormField<String>(initialValue:meal,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Meal','餐別')),items:WellnessRepository.meals.map((m)=>DropdownMenuItem(value:m,child:Text(m))).toList(),onChanged:(v){if(v!=null)setState(()=>meal=v);}),
+    DropdownButtonFormField<String>(initialValue:meal,decoration:InputDecoration(labelText:tr(context,'Meal','餐別')),items:WellnessRepository.meals.map((m)=>DropdownMenuItem(value:m,child:Text(m))).toList(),onChanged:(v){if(v!=null)setState(()=>meal=v);}),
     if(widget.isCopy)Padding(padding:const EdgeInsets.only(top:12),child:Wrap(spacing:8,children:[for(final multiplier in [0.5,1.0,1.5,2.0])ActionChip(label:Text('× $multiplier'),onPressed:(){final original=widget.existing!;final amounts=[original.kcal,original.protein,original.carbs,original.fat];for(var i=0;i<values.length;i++)values[i].text=(amounts[i]*multiplier).toStringAsFixed(2);})])),
     for(final item in ['Calories (kcal)' ,'Protein (g)','Carbs (g)','Fat (g)'].indexed)Padding(padding:const EdgeInsets.only(top:12),child:TextFormField(controller:values[item.$1],keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:item.$2),validator:(v){final x=double.tryParse(v??'');return x==null||!x.isFinite||x<0||x>(item.$1==0?100000:10000)?tr(context,'Invalid number','數值無效'):null;})),
   ]))),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr(context,'Cancel','取消'))),FilledButton(onPressed:(){if(!form.currentState!.validate())return;final n=values.map((c)=>double.parse(c.text)).toList();Navigator.pop(context,FoodEntry(id:widget.existing?.id??const Uuid().v4(),day:widget.day,meal:meal,name:name.text,kcal:n[0],protein:n[1],carbs:n[2],fat:n[3]));},child:Text(tr(context,'Save','儲存')))]);
@@ -185,7 +147,7 @@ class _TdeeWizardState extends State<_TdeeWizard>{
   @override void dispose(){kg.dispose();cm.dispose();age.dispose();super.dispose();}
   void next(){setState(()=>error=null);if(step==0){final w=double.tryParse(kg.text),h=double.tryParse(cm.text),a=int.tryParse(age.text);if(w==null||h==null||a==null||!w.isFinite||!h.isFinite||w<25||w>350||h<100||h>250||a<18||a>100){setState(()=>error=tr(context,'Enter valid adult measurements (age 18–100).','請輸入有效的成人資料（18–100 歲）。'));return;}}if(step<2){setState(()=>step++);return;}try{Navigator.pop(context,NutritionTargets.estimate(kg:double.parse(kg.text),cm:double.parse(cm.text),age:int.parse(age.text),male:male,activity:activity,adjustment:adjustment));}catch(_){setState(()=>error=tr(context,'This estimate is unsuitable. Use a manual target instead.','此估算不適用，請改用手動目標。'));}}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text('TDEE · ${step+1}/3'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-    if(step==0)...[Text(tr(context,'Body information','身體資料')),for(final f in [(kg,'Weight (kg)'),(cm,'Height (cm)'),(age,'Age')])Padding(padding:const EdgeInsets.only(top:10),child:TextField(controller:f.$1,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:f.$2))),const SizedBox(height:12),DropdownButtonFormField<bool>(initialValue:male,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Equation sex parameter','公式性別參數')),items:const [DropdownMenuItem(value:true,child:Text('Male')),DropdownMenuItem(value:false,child:Text('Female'))],onChanged:(v){if(v!=null)setState(()=>male=v);})],
+    if(step==0)...[Text(tr(context,'Body information','身體資料')),for(final f in [(kg,'Weight (kg)'),(cm,'Height (cm)'),(age,'Age')])Padding(padding:const EdgeInsets.only(top:10),child:TextField(controller:f.$1,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:f.$2))),const SizedBox(height:12),DropdownButtonFormField<bool>(initialValue:male,decoration:InputDecoration(labelText:tr(context,'Equation sex parameter','公式性別參數')),items:const [DropdownMenuItem(value:true,child:Text('Male')),DropdownMenuItem(value:false,child:Text('Female'))],onChanged:(v){if(v!=null)setState(()=>male=v);})],
     if(step==1)...[Text(tr(context,'Typical overall activity','日常總活動量')),for(final x in [(1.2,'Sedentary'),(1.375,'Light'),(1.55,'Moderate'),(1.725,'Very active'),(1.9,'Extra active')])ListTile(contentPadding:EdgeInsets.zero,title:Text(x.$2),trailing:Icon(activity==x.$1?Icons.check_circle:Icons.circle_outlined),onTap:()=>setState(()=>activity=x.$1))],
     if(step==2)...[Text(tr(context,'Goal','目標')),for(final x in [(-250.0,'Cut · −250 kcal'),(0.0,'Maintenance'),(250.0,'Bulk · +250 kcal')])ListTile(contentPadding:EdgeInsets.zero,title:Text(x.$2),trailing:Icon(adjustment==x.$1?Icons.check_circle:Icons.circle_outlined),onTap:()=>setState(()=>adjustment=x.$1)),Text(tr(context,'Mifflin–St Jeor estimate × activity. Macro defaults: 1.6 g protein/kg, 25% energy from fat, remaining energy from carbohydrate. Estimates are not measured needs. Review and adjust before applying.','Mifflin–St Jeor 估算乘以活動係數；蛋白質 1.6 g/kg、脂肪 25% 熱量，其餘為碳水。僅為估算，請確認並調整後再套用。'))],
     if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)))

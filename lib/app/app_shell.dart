@@ -23,6 +23,42 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int selected = 0;
+  int _direction = 0;
+
+  void _select(int index) {
+    if (index == selected) return;
+    setState(() {
+      _direction = index > selected ? 1 : -1;
+      selected = index;
+    });
+  }
+
+  Widget _page(BuildContext context, Widget page) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final animate = !reducedMotion && _direction != 0;
+    final direction = Directionality.of(context) == TextDirection.rtl
+        ? -_direction
+        : _direction;
+    return ClipRect(
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey<int>(selected),
+        tween: Tween<double>(begin: animate ? 0.0 : 1.0, end: 1.0),
+        duration: animate ? const Duration(milliseconds: 200) : Duration.zero,
+        curve: Curves.easeOutCubic,
+        child: page,
+        builder: (context, progress, child) {
+          final t = MediaQuery.disableAnimationsOf(context) ? 1.0 : progress;
+          return Opacity(
+            opacity: 0.78 + 0.22 * t,
+            child: Transform.translate(
+              offset: Offset(8.0 * direction * (1.0 - t), 0),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +76,7 @@ class _AppShellState extends State<AppShell> {
                 if (showNavigation && expanded)
                   NavigationRail(
                     selectedIndex: selected,
-                    onDestinationSelected: (index) =>
-                        setState(() => selected = index),
+                    onDestinationSelected: _select,
                     labelType: NavigationRailLabelType.all,
                     destinations: [
                       for (final item in destinations)
@@ -51,7 +86,7 @@ class _AppShellState extends State<AppShell> {
                         ),
                     ],
                   ),
-                Expanded(child: destinations[selected].page),
+                Expanded(child: _page(context, destinations[selected].page)),
               ],
             ),
           ),
@@ -118,7 +153,7 @@ class _AppShellState extends State<AppShell> {
                                           color: Colors.transparent,
                                           child: InkWell(
                                             borderRadius: BorderRadius.circular(999),
-                                            onTap: () => setState(() => selected = index),
+                                            onTap: () => _select(index),
                                             child: Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [

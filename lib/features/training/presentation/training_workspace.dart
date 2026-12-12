@@ -37,6 +37,10 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
     setState(() => busy = true);
     final s = ForgeStrings.of(context);
     try {
+      if (templateId != null && WorkoutRepository(widget.database).active() == null && ProgramRepository(widget.database).templateExercises(templateId).isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(context, 'Add exercises to this day in Programs first.', '請先在課表中新增這個訓練日的動作。'))));
+        return;
+      }
       if (WorkoutRepository(widget.database).active() == null) {
         final id = const Uuid().v4();
         if (templateId == null) {
@@ -74,8 +78,8 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
     final templates = program == null
         ? <WorkoutTemplate>[]
         : repository.templates(program.id);
-    final scheduled = templates.where((t) => t.id == overrideTemplate).firstOrNull ??
-        templates.where((t) => t.id == slot?.templateId).firstOrNull;
+    final chosen = templates.where((t) => t.id == overrideTemplate).firstOrNull;
+    final scheduled = chosen ?? templates.where((t) => t.id == slot?.templateId).firstOrNull;
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final target = scheduled == null ? <TemplateExercise>[] : repository.templateExercises(scheduled.id);
@@ -91,10 +95,10 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace> {
         const SizedBox(height: 20),const Divider(),const SizedBox(height:16),
         ForgeSection(title:tr(context,'Next workout','下一次訓練'),action:running||templates.isEmpty?null:TextButton(onPressed:()async{final chosen=await showDialog<WorkoutTemplate>(context:context,builder:(ctx)=>SimpleDialog(title:Text(tr(ctx,'Choose a workout','選擇訓練')),children:[for(final t in templates)SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,t),child:Text(t.name))]));if(mounted&&chosen!=null)setState(()=>overrideTemplate=chosen.id);},child:Text(tr(context,'Change day','更換訓練日')))),
         ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(running ? s.activeTraining : overrideTemplate!=null?tr(context,'Selected workout','選擇的訓練'):s.todayTraining,style:theme.textTheme.bodySmall),const SizedBox(height:8),
+          Text(running ? s.activeTraining : chosen!=null?tr(context,'Selected workout','選擇的訓練'):s.todayTraining,style:theme.textTheme.bodySmall),const SizedBox(height:8),
           Text(active?.templateName ?? (running ? s.activeTraining : scheduled?.name ?? (slot?.isRest == true ? s.restDay : s.notScheduled)),style:theme.textTheme.titleLarge),
           if(running) ...[const SizedBox(height:6),Text('${s.started} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(active!.startedAt.toLocal()))}',style:theme.textTheme.bodySmall)],
-          if(!running && scheduled!=null) ...[const SizedBox(height:6),Text('${target.length} ${s.exercises.toLowerCase()} · ${s.targetSetsValue(target.fold<int>(0,(n,e)=>n+e.targetSets))}',style:theme.textTheme.bodySmall),if(scheduled.note.isNotEmpty)Text(scheduled.note,style:theme.textTheme.bodySmall),const SizedBox(height:12),const Divider(),const SizedBox(height:8),Row(children:[Expanded(child:Text(tr(context,'Exercise','動作'),style:theme.textTheme.labelLarge)),SizedBox(width:48,child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(context,'Sets','組數'),textAlign:TextAlign.center,style:theme.textTheme.labelLarge))),SizedBox(width:64,child:FittedBox(fit:BoxFit.scaleDown,alignment:AlignmentDirectional.centerEnd,child:Text(tr(context,'Reps','次數'),textAlign:TextAlign.end,style:theme.textTheme.labelLarge)))]),for(final e in target)...[const SizedBox(height:10),const Divider(),const SizedBox(height:10),Row(children:[Expanded(child:Text(e.name)),SizedBox(width:48,child:Text('${e.targetSets}',textAlign:TextAlign.center)),SizedBox(width:64,child:Text(e.repsLabel,textAlign:TextAlign.end))])]],
+          if(!running && scheduled!=null) ...[const SizedBox(height:6),Text('${target.length} ${s.exercises.toLowerCase()} · ${s.targetSetsValue(target.fold<int>(0,(n,e)=>n+e.targetSets))}',style:theme.textTheme.bodySmall),if(scheduled.note.isNotEmpty)Text(scheduled.note,style:theme.textTheme.bodySmall),const SizedBox(height:12),const Divider(),const SizedBox(height:8),Row(children:[Expanded(child:Text(tr(context,'Exercise','動作'),style:theme.textTheme.labelLarge)),SizedBox(width:42,child:Text(tr(context,'Sets','組數'),textAlign:TextAlign.center,style:theme.textTheme.labelLarge)),SizedBox(width:64,child:Text(tr(context,'Reps','次數'),textAlign:TextAlign.end,style:theme.textTheme.labelLarge))]),for(final e in target)...[const SizedBox(height:10),const Divider(),const SizedBox(height:10),Row(children:[Expanded(child:Text(e.name)),SizedBox(width:42,child:Text('${e.targetSets}',textAlign:TextAlign.center)),SizedBox(width:64,child:Text(e.repsLabel,textAlign:TextAlign.end))])]],
           if(running || scheduled != null)...[const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>start(running?null:scheduled?.id),icon:const Icon(Icons.play_arrow_rounded,size:18),label:Text(running?s.resumeWorkout:s.startWorkout)))],
           if(!running&&scheduled==null)...[const SizedBox(height:8),Text(tr(context,'Choose a template or start an empty workout.','選擇模板，或開始空白訓練。'),style:theme.textTheme.bodySmall)],
         ])),

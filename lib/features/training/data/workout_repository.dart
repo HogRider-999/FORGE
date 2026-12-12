@@ -251,7 +251,7 @@ class WorkoutRepository {
   WorkoutSet? previousComparable(
     String exerciseId,
     ExerciseMeasurement mode,
-    int position,
+    int position, {bool warmup=false}
   ) {
     if (position < 0) throw ArgumentError('Set position must be nonnegative');
     final rows = database._db
@@ -261,8 +261,9 @@ class WorkoutRepository {
       JOIN session_exercises se ON se.id = ts.session_exercise_id
       JOIN workout_sessions s ON s.id = se.session_id
       WHERE s.status = 'finished' AND se.exercise_id = ? AND se.measurement_snapshot = ?
-        AND ts.position = ? AND ts.completed = 1''',
-          [exerciseId, mode.name, position],
+        AND ts.completed = 1 AND (ts.set_type='warmup')=?
+        AND (SELECT COUNT(*) FROM training_sets prior WHERE prior.session_exercise_id=ts.session_exercise_id AND prior.position<ts.position AND (prior.set_type='warmup')=?) = ?''',
+          [exerciseId, mode.name, warmup?1:0,warmup?1:0,position],
         )
         .toList();
     rows.sort((a, b) {
@@ -288,6 +289,31 @@ class WorkoutRepository {
       completed: true,
       type:TrainingSetType.values.byName(row['set_type'] as String),rir:row['rir'] as int?,rpe:(row['rpe'] as num?)?.toDouble(),failure:row['failure']==1,technique:row['technique'] as String,note:row['set_note'] as String,
     );
+  }
+
+  /// Recent exercises from finished workouts, ordered by last usage.
+  Set<String> recentExerciseIds({int limit=60}) => database._db.select("SELECT se.exercise_id, MAX(ws.started_at_utc) AS latest FROM session_exercises se JOIN workout_sessions ws ON ws.id=se.session_id WHERE ws.status='finished' GROUP BY se.exercise_id ORDER BY latest DESC LIMIT ?",[limit]).map((r)=>r['exercise_id'] as String).toSet();
+
+  /// Inserts generated, pending warm-ups before all work sets in one transaction.
+  /// Rejects duplicates and changes after training of this exercise has begun.
+  void insertWarmups(String exerciseId,List<WorkoutSet> warmups){
+    if(warmups.isEmpty||warmups.length>8||warmups.map((s)=>s.id).toSet().length!=warmups.length)throw ArgumentError('Invalid warm-up batch');
+    for(final s in warmups){_validateSet(s);if(s.type!=TrainingSetType.warmup||s.completed||s.failure||s.loadKg==null||s.repetitions==null||s.repetitions!<1)throw ArgumentError('Invalid warm-up');}
+    final db=database._db;db.execute('BEGIN IMMEDIATE');
+    try{
+      _requireActiveExercise(exerciseId);
+      if(db.select("SELECT 1 FROM session_exercises WHERE id=? AND measurement_snapshot='loadReps'",[exerciseId]).isEmpty)throw StateError('Load and reps exercise required');
+      final old=db.select('SELECT id,position,completed,set_type FROM training_sets WHERE session_exercise_id=? ORDER BY position',[exerciseId]);
+      if(old.isEmpty||old.any((r)=>r['completed']==1||r['set_type']=='warmup'))throw StateError('Warm-up already present or exercise started');
+      if(old.isNotEmpty){
+        final offset=(old.last['position'] as int)+warmups.length+1;
+        if(offset>1000000000)throw StateError('Invalid position');
+        db.execute('UPDATE training_sets SET position=position+? WHERE session_exercise_id=?',[offset,exerciseId]);
+        for(final (i,r) in old.indexed)db.execute('UPDATE training_sets SET position=? WHERE id=?',[i+warmups.length,r['id']]);
+      }
+      for(final (i,s) in warmups.indexed)db.execute("INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,completed,set_type,set_note) VALUES(?,?,?,?,?,0,'warmup',?)",[s.id,exerciseId,i,s.loadKg,s.repetitions,s.note]);
+      db.execute('COMMIT');
+    }catch(_){db.execute('ROLLBACK');rethrow;}
   }
 
   void addSet(String exerciseId, WorkoutSet set) {
@@ -324,11 +350,10 @@ class WorkoutRepository {
 
   void updateSet(WorkoutSet set) => _writeSet(set, 'active');
 
-  Future<SafetyBackupHandle> changeHistory(
+  Future<File> changeHistory(
     String sessionId, {
     required bool confirmed,
-    Object? safetyDirectory,
-    SafetyBackupStore? safetyStore,
+    required Directory safetyDirectory,
     WorkoutSet? set,
     String? note,
     bool delete = false,
@@ -337,9 +362,7 @@ class WorkoutRepository {
         [set != null, note != null, delete].where((v) => v).length != 1) {
       throw ArgumentError('Confirm one history change');
     }
-    final store =
-        safetyStore ?? platform_db.safetyStoreFromDirectory(safetyDirectory);
-    return _withSafetyCopy(database, store, DateTime.now(), (db) {
+    return _withSafetyCopy(database, safetyDirectory, DateTime.now(), (db) {
       if (set != null) {
         _writeSet(set, 'finished', sessionId: sessionId);
       } else {

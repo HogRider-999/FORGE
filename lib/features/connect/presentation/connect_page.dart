@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
@@ -24,7 +23,7 @@ class _ConnectPageState extends State<ConnectPage> {
       final data=repo.snapshot(now:DateTime.now(),days:days,training:training,nutrition:nutrition,recovery:recovery);
       final name='forge_snapshot_${WellnessRepository.dateKey(DateTime.now())}.json';
       final saved=await FilePicker.saveFile(fileName:name,mimeType:'application/json',bytes:Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data))));
-      if((kIsWeb||saved!=null)&&mounted)message(tr(context,'Snapshot exported. Share only with assistants you trust.','已匯出快照，請僅分享給信任的助理。'));
+      if(saved!=null&&mounted)message(tr(context,'Snapshot exported. Share only with assistants you trust.','已匯出快照，請僅分享給信任的助理。'));
     }catch(e){message('Export: $e');}finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> load() async {
@@ -62,7 +61,7 @@ class _ConnectPageState extends State<ConnectPage> {
       ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(tr(context,'Export assistant snapshot','匯出助理資料快照'),style:Theme.of(context).textTheme.titleMedium),
         Text(tr(context,'The active exercise catalog is always included. Choose which private history to share. Free-text health notes are excluded.','一律包含可用動作庫；自行選擇要分享的私人紀錄。不包含健康備註。')),
-        const SizedBox(height:12),DropdownButtonFormField<int>(initialValue:days,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'History range','紀錄範圍')),items:[for(final n in [7,14,28,60,90])DropdownMenuItem(value:n,child:Text('$n ${tr(context,'days','天')}'))],onChanged:busy?null:(n){if(n!=null)setState(()=>days=n);}),
+        const SizedBox(height:12),DropdownButtonFormField<int>(initialValue:days,decoration:InputDecoration(labelText:tr(context,'History range','紀錄範圍')),items:[for(final n in [7,14,28,60,90])DropdownMenuItem(value:n,child:Text('$n ${tr(context,'days','天')}'))],onChanged:busy?null:(n){if(n!=null)setState(()=>days=n);}),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Training & programs','訓練及課表')),value:training,onChanged:busy?null:(v)=>setState(()=>training=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Daily nutrition totals','每日飲食總量')),value:nutrition,onChanged:busy?null:(v)=>setState(()=>nutrition=v)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Recovery & physique','恢復與體態')),value:recovery,onChanged:busy?null:(v)=>setState(()=>recovery=v)),

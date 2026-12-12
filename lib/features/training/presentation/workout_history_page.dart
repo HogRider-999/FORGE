@@ -57,55 +57,52 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
             ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: sessions.isEmpty
-            ? EmptyState(message: s.noHistory)
-            : ListView.builder(
-                itemCount: sessions.length + (selected == null ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == 0 && selected == null) {
-                    return Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(s.weeklySummary(week.sessions, week.minutes)),
-                    );
-                  }
-                  final session = sessions[index - (selected == null ? 1 : 0)];
-                  return ListTile(
-                    title: Text(_localDate(context, session.startedAt)),
-                    subtitle: session.note.isEmpty
-                        ? null
-                        : Text(
-                            session.note,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => WorkoutRecordPage(
-                            workouts: workouts,
-                            session: session,
-                          ),
-                        ),
-                      );
-                      if (mounted) {
-                        setState(() {
-                          if (!workouts.history().any(
-                            (item) => DateUtils.isSameDay(
-                              selected,
-                              item.startedAt.toLocal(),
-                            ),
-                          )) {
-                            selected = null;
-                          }
-                        });
-                      }
-                    },
+      body: sessions.isEmpty
+          ? EmptyState(message: s.noHistory)
+          : ListView.builder(
+              itemCount: sessions.length + (selected == null ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == 0 && selected == null) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(s.weeklySummary(week.sessions, week.minutes)),
                   );
-                },
-              ),
-      ),
+                }
+                final session = sessions[index - (selected == null ? 1 : 0)];
+                return ListTile(
+                  title: Text(_localDate(context, session.startedAt)),
+                  subtitle: session.note.isEmpty
+                      ? null
+                      : Text(
+                          session.note,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => WorkoutRecordPage(
+                          workouts: workouts,
+                          session: session,
+                        ),
+                      ),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        if (!workouts.history().any(
+                          (item) => DateUtils.isSameDay(
+                            selected,
+                            item.startedAt.toLocal(),
+                          ),
+                        )) {
+                          selected = null;
+                        }
+                      });
+                    }
+                  },
+                );
+              },
+            ),
     );
   }
 }
@@ -163,7 +160,7 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
       await widget.workouts.changeHistory(
         widget.session.id,
         confirmed: true,
-        safetyStore: await SystemBackupFileAccess().safetyStore(),
+        safetyDirectory: await SystemBackupFileAccess().safetyDirectory(),
         set: set,
         note: newNote,
         delete: delete,
@@ -229,10 +226,8 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
           ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
           Text('${s.started}: ${_localDate(context, session.startedAt)}'),
           if (session.programName != null) Text(session.programName!),
@@ -277,9 +272,8 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                   semanticLabel: entry.completed ? s.done : s.pending,
                 ),
               ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

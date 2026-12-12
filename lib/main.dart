@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
@@ -23,7 +24,9 @@ import 'features/connect/presentation/connect_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final db = await ForgeDatabase.openApp();
+    final directory = await getApplicationSupportDirectory();
+    await directory.create(recursive: true);
+    final db = ForgeDatabase.open(p.join(directory.path, 'forge.sqlite'));
     try {
       ExerciseRepository(db).ensureBuiltInExercises(
         traditionalChinese: WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh',
@@ -38,10 +41,7 @@ Future<void> main() async {
     runApp(ForgeApp(database: db));
   } on UnsupportedDatabaseVersion {
     runApp(const StartupError(newerDatabase: true));
-  } catch (error, stack) {
-    if (kDebugMode) {
-      debugPrint('FORGE startup failed: $error\n$stack');
-    }
+  } catch (_) {
     runApp(const StartupError());
   }
 }
@@ -170,7 +170,6 @@ class _ForgeAppState extends State<ForgeApp> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<ThemeMode>(
                       initialValue: mode,
-                      isExpanded: true,
                       decoration: InputDecoration(labelText: strings.theme),
                       items: [
                         DropdownMenuItem(

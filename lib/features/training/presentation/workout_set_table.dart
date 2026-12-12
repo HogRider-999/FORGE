@@ -55,7 +55,7 @@ class _WorkoutSetTable extends StatelessWidget {
           Row(children: [
             Expanded(child: InkWell(onTap: () => edit(set), child: Padding(padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(set.type == TrainingSetType.warmup ? 'W · ${s.setLabel(i + 1)}' : s.setLabel(i + 1), style: theme.textTheme.titleSmall),
+                Text(set.type == TrainingSetType.warmup ? 'W${sets.take(i+1).where((x)=>x.type==TrainingSetType.warmup).length} · ${tr(context,'Warm-up','暖身')}' : s.setLabel(sets.take(i+1).where((x)=>x.type!=TrainingSetType.warmup).length), style: set.type==TrainingSetType.warmup?theme.textTheme.titleSmall?.copyWith(color:const Color(0xFFFBBF24)):theme.textTheme.titleSmall),
                 Text('${s.previousColumn}: ${previous(i) == null ? '—' : _setSummary(s, previous(i)!)}', style: theme.textTheme.bodySmall),
               ])))),
             SizedBox(width: 48, child: done(set)), SizedBox(width: 48, child: menu(i, set)),
@@ -103,7 +103,7 @@ class _WorkoutSetTable extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: row([
-                Text(set.type==TrainingSetType.warmup?'W':'${i + 1}', semanticsLabel: s.setLabel(i + 1)),
+                Text(set.type==TrainingSetType.warmup?'W${sets.take(i+1).where((x)=>x.type==TrainingSetType.warmup).length}':'${sets.take(i+1).where((x)=>x.type!=TrainingSetType.warmup).length}', style:set.type==TrainingSetType.warmup?const TextStyle(color:Color(0xFFFBBF24),fontWeight:FontWeight.w600):null, semanticsLabel:set.type==TrainingSetType.warmup?'Warm-up ${sets.take(i+1).where((x)=>x.type==TrainingSetType.warmup).length}':s.setLabel(sets.take(i+1).where((x)=>x.type!=TrainingSetType.warmup).length)),
                 if (previous(i) case final WorkoutSet prior)
                   Text(_setSummary(s, prior), style: theme.textTheme.bodySmall)
                 else

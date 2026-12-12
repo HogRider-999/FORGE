@@ -195,6 +195,11 @@ class WorkoutController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void insertWarmups(String exerciseId,List<WorkoutSet> sets){
+    workouts.insertWarmups(exerciseId,sets);
+    notifyListeners();
+  }
+
   void updateSet(WorkoutSet values) {
     workouts.updateSet(values);
     notifyListeners();
