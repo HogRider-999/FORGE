@@ -17,6 +17,7 @@
 - Added system inset handling and an animated selected navigation indicator.
 - Added floating icon navigation and a More entry for existing settings.
 - Began the Soft Minimal theme refresh with revised light colors and control radii.
+- Removed the legacy Home Overview. The Today gear opens Settings directly. Updated the Android, Windows and web icons with the supplied FORGE artwork.
 
 ## 0.2.0 — Android training MVP (2026-12-03)
 - Added a training dashboard with direct scheduled and ad hoc starts, draft recovery, weekly measurements and the latest workout.
