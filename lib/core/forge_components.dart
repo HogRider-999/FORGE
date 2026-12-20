@@ -4,7 +4,11 @@ String tr(BuildContext context, String en, String zh) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
 class ForgePanel extends StatelessWidget {
-  const ForgePanel({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const ForgePanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
@@ -13,28 +17,47 @@ class ForgePanel extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(color: colors.surface,
-        borderRadius: BorderRadius.circular(16), border: Border.all(color: colors.outlineVariant)),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
       child: child,
     );
   }
 }
 
 class ForgeHeading extends StatelessWidget {
-  const ForgeHeading({super.key, required this.title, this.subtitle, this.actions = const []});
+  const ForgeHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+  });
   final String title;
   final String? subtitle;
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: theme.textTheme.headlineMedium),
-        if (subtitle != null) ...[const SizedBox(height: 4), Text(subtitle!, style: theme.textTheme.bodySmall)],
-      ])),
-      ...actions,
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.headlineMedium),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: theme.textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+        ...actions,
+      ],
+    );
   }
 }
 
@@ -45,47 +68,160 @@ class ForgeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Row(children: [Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)), if (action != null) action!]),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        if (action != null) action!,
+      ],
+    ),
   );
 }
 
-
 class ForgeTrendCard extends StatelessWidget {
-  const ForgeTrendCard({super.key,required this.points,required this.unit,required this.description});
-  final List<(DateTime,double)> points;
-  final String unit,description;
-  String number(double v)=>v==v.roundToDouble()?v.toStringAsFixed(0):v.toStringAsFixed(1);
-  @override Widget build(BuildContext context){
-    final theme=Theme.of(context),c=theme.colorScheme,local=MaterialLocalizations.of(context);
-    final data=points.where((p)=>p.$2.isFinite).toList()..sort((a,b)=>a.$1.compareTo(b.$1));
-    if(data.isEmpty)return ForgePanel(child:Text(tr(context,'No recorded data for this period.','這段期間尚無紀錄。')));
-    final low=data.map((p)=>p.$2).reduce((a,b)=>a<b?a:b),high=data.map((p)=>p.$2).reduce((a,b)=>a>b?a:b);
-    final avg=data.fold<double>(0,(a,b)=>a+b.$2)/data.length;
-    return ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Text('${number(data.last.$2)} $unit',style:theme.textTheme.titleLarge),Text(description,style:theme.textTheme.bodySmall),
-      const SizedBox(height:12),Row(children:[SizedBox(width:54,child:Column(mainAxisAlignment:MainAxisAlignment.spaceBetween,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(number(high),style:theme.textTheme.bodySmall),const SizedBox(height:85),Text(number(low),style:theme.textTheme.bodySmall)])),Expanded(child:SizedBox(height:122,child:CustomPaint(painter:_TrendPainter(data,c.primary,c.outlineVariant))))]),
-      Row(children:[const SizedBox(width:54),Expanded(child:Text(local.formatShortDate(data.first.$1.toLocal()),style:theme.textTheme.bodySmall)),const SizedBox(width:8),Flexible(child:Text(local.formatShortDate(data.last.$1.toLocal()),textAlign:TextAlign.end,style:theme.textTheme.bodySmall))]),
-      const SizedBox(height:10),Text('${tr(context,'Average','平均')} ${number(avg)} $unit · ${data.length} ${tr(context,'records','筆紀錄')}',style:theme.textTheme.bodySmall),
-      if(data.length==1)Text(tr(context,'Record more data to see a trend.','增加紀錄以查看趨勢。'),style:theme.textTheme.bodySmall),
-    ]));
+  const ForgeTrendCard({
+    super.key,
+    required this.points,
+    required this.unit,
+    required this.description,
+  });
+  final List<(DateTime, double)> points;
+  final String unit, description;
+  String number(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context),
+        c = theme.colorScheme,
+        local = MaterialLocalizations.of(context);
+    final data = points.where((p) => p.$2.isFinite).toList()
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+    if (data.isEmpty)
+      return ForgePanel(
+        child: Text(
+          tr(context, 'No recorded data for this period.', '這段期間尚無紀錄。'),
+        ),
+      );
+    final low = data.map((p) => p.$2).reduce((a, b) => a < b ? a : b),
+        high = data.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
+    final avg = data.fold<double>(0, (a, b) => a + b.$2) / data.length;
+    return ForgePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${number(data.last.$2)} $unit',
+            style: theme.textTheme.titleLarge,
+          ),
+          Text(description, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 54,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(number(high), style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 85),
+                    Text(number(low), style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 122,
+                  child: CustomPaint(
+                    painter: _TrendPainter(data, c.primary, c.outlineVariant),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 54),
+              Expanded(
+                child: Text(
+                  local.formatShortDate(data.first.$1.toLocal()),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  local.formatShortDate(data.last.$1.toLocal()),
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${tr(context, 'Average', '平均')} ${number(avg)} $unit · ${data.length} ${tr(context, 'records', '筆紀錄')}',
+            style: theme.textTheme.bodySmall,
+          ),
+          if (data.length == 1)
+            Text(
+              tr(context, 'Record more data to see a trend.', '增加紀錄以查看趨勢。'),
+              style: theme.textTheme.bodySmall,
+            ),
+        ],
+      ),
+    );
   }
 }
+
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.data,this.accent,this.line);
-  final List<(DateTime,double)> data;
-  final Color accent,line;
-  @override void paint(Canvas canvas,Size size){
-    if(size.width<=8||size.height<=8||data.isEmpty)return;
-    final lo=data.map((p)=>p.$2).reduce((a,b)=>a<b?a:b),hi=data.map((p)=>p.$2).reduce((a,b)=>a>b?a:b);
-    final start=data.first.$1.millisecondsSinceEpoch,end=data.last.$1.millisecondsSinceEpoch;
-    final grid=Paint()..color=line..strokeWidth=1;
-    for(var i=0;i<4;i++){final y=4.0+(size.height-8)*i/3;canvas.drawLine(Offset(0,y),Offset(size.width,y),grid);}
-    final points=data.map((p)=>Offset(4.0+(end == start ? 0.5 : (p.$1.millisecondsSinceEpoch-start)/(end-start))*(size.width-8),4.0+(hi == lo ? 0.5 : (hi-p.$2)/(hi-lo))*(size.height-8))).toList();
-    final paint=Paint()..color=accent..strokeWidth=2..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round..style=PaintingStyle.stroke;
-    final path=Path()..moveTo(points.first.dx,points.first.dy);
-    for(final p in points.skip(1))path.lineTo(p.dx,p.dy);
-    canvas.drawPath(path,paint);
-    canvas.drawCircle(points.last,3.5,Paint()..color=accent);
+  _TrendPainter(this.data, this.accent, this.line);
+  final List<(DateTime, double)> data;
+  final Color accent, line;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 8 || size.height <= 8 || data.isEmpty) return;
+    final lo = data.map((p) => p.$2).reduce((a, b) => a < b ? a : b),
+        hi = data.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
+    final start = data.first.$1.millisecondsSinceEpoch,
+        end = data.last.$1.millisecondsSinceEpoch;
+    final grid = Paint()
+      ..color = line
+      ..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = 4.0 + (size.height - 8) * i / 3;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final points = data
+        .map(
+          (p) => Offset(
+            4.0 +
+                (end == start
+                        ? 0.5
+                        : (p.$1.millisecondsSinceEpoch - start) /
+                              (end - start)) *
+                    (size.width - 8),
+            4.0 +
+                (hi == lo ? 0.5 : (hi - p.$2) / (hi - lo)) * (size.height - 8),
+          ),
+        )
+        .toList();
+    final paint = Paint()
+      ..color = accent
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final p in points.skip(1)) path.lineTo(p.dx, p.dy);
+    canvas.drawPath(path, paint);
+    canvas.drawCircle(points.last, 3.5, Paint()..color = accent);
   }
-  @override bool shouldRepaint(covariant _TrendPainter oldDelegate)=>oldDelegate.data!=data||oldDelegate.accent!=accent||oldDelegate.line!=line;
+
+  @override
+  bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
+      oldDelegate.data != data ||
+      oldDelegate.accent != accent ||
+      oldDelegate.line != line;
 }

@@ -38,7 +38,8 @@ class TemplateExercise {
     required this.exerciseId,
     required this.name,
     required this.targetSets,
-    this.targetRepsMin, this.targetRepsMax,
+    this.targetRepsMin,
+    this.targetRepsMax,
     required this.archived,
   });
   final String id;
@@ -46,7 +47,11 @@ class TemplateExercise {
   final String name;
   final int targetSets;
   final int? targetRepsMin, targetRepsMax;
-  String get repsLabel => targetRepsMin == null ? '—' : targetRepsMin == targetRepsMax ? '$targetRepsMin' : '$targetRepsMin–$targetRepsMax';
+  String get repsLabel => targetRepsMin == null
+      ? '—'
+      : targetRepsMin == targetRepsMax
+      ? '$targetRepsMin'
+      : '$targetRepsMin–$targetRepsMax';
   final bool archived;
 }
 
@@ -107,9 +112,14 @@ class ProgramRepository {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
-      db.execute('UPDATE programs SET archived=1 WHERE id=? AND archived=0', [id]);
+      db.execute('UPDATE programs SET archived=1 WHERE id=? AND archived=0', [
+        id,
+      ]);
       if (db.updatedRows != 1) throw StateError('Program not found');
-      db.execute("DELETE FROM preferences WHERE key='selected_training_program' AND value=?", [id]);
+      db.execute(
+        "DELETE FROM preferences WHERE key='selected_training_program' AND value=?",
+        [id],
+      );
       db.execute('COMMIT');
     } catch (_) {
       db.execute('ROLLBACK');
@@ -119,7 +129,9 @@ class ProgramRepository {
 
   void restoreProgram(String id) {
     final db = database._db;
-    db.execute('UPDATE programs SET archived=0 WHERE id=? AND archived=1', [id]);
+    db.execute('UPDATE programs SET archived=0 WHERE id=? AND archived=1', [
+      id,
+    ]);
     if (db.updatedRows != 1) throw StateError('Archived program not found');
   }
 
@@ -174,7 +186,8 @@ class ProgramRepository {
               item['exercise_id'],
               item['position'],
               item['target_sets'],
-              item['target_reps_min'], item['target_reps_max'],
+              item['target_reps_min'],
+              item['target_reps_max'],
             ],
           );
         }
@@ -273,32 +286,56 @@ class ProgramRepository {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
-      final programs = db.select('SELECT schedule_kind,cycle_position FROM programs WHERE id=? AND archived=0', [programId]);
+      final programs = db.select(
+        'SELECT schedule_kind,cycle_position FROM programs WHERE id=? AND archived=0',
+        [programId],
+      );
       if (programs.isEmpty) throw StateError('Program unavailable');
       final program = programs.single;
-      db.execute('UPDATE workout_templates SET archived=1 WHERE id=? AND program_id=? AND archived=0', [templateId, programId]);
+      db.execute(
+        'UPDATE workout_templates SET archived=1 WHERE id=? AND program_id=? AND archived=0',
+        [templateId, programId],
+      );
       if (db.updatedRows != 1) throw StateError('Template unavailable');
       if (program['schedule_kind'] == 'rotating') {
-        final before = db.select('SELECT id,template_id FROM schedule_slots WHERE program_id=? ORDER BY position', [programId]);
+        final before = db.select(
+          'SELECT id,template_id FROM schedule_slots WHERE program_id=? ORDER BY position',
+          [programId],
+        );
         final current = program['cycle_position'] as int;
         String? nextId;
         if (before.isNotEmpty) {
-          for (var offset=0; offset<before.length; offset++) {
-            final slot=before[(current+offset)%before.length];
+          for (var offset = 0; offset < before.length; offset++) {
+            final slot = before[(current + offset) % before.length];
             if (slot['template_id'] != templateId) {
-              nextId=slot['id'] as String;
+              nextId = slot['id'] as String;
               break;
             }
           }
         }
-        db.execute('DELETE FROM schedule_slots WHERE program_id=? AND template_id=?', [programId, templateId]);
-        WorkoutRepository(database)._reorder('schedule_slots', 'program_id', programId);
-        final after=db.select('SELECT id FROM schedule_slots WHERE program_id=? ORDER BY position', [programId]);
-        final next=nextId==null?0:after.indexWhere((r)=>r['id']==nextId);
-        if (next<0) throw StateError('Rotation cursor unavailable');
-        db.execute('UPDATE programs SET cycle_position=? WHERE id=?', [next, programId]);
+        db.execute(
+          'DELETE FROM schedule_slots WHERE program_id=? AND template_id=?',
+          [programId, templateId],
+        );
+        WorkoutRepository(database)
+            ._reorder('schedule_slots', 'program_id', programId);
+        final after = db.select(
+          'SELECT id FROM schedule_slots WHERE program_id=? ORDER BY position',
+          [programId],
+        );
+        final next = nextId == null
+            ? 0
+            : after.indexWhere((r) => r['id'] == nextId);
+        if (next < 0) throw StateError('Rotation cursor unavailable');
+        db.execute('UPDATE programs SET cycle_position=? WHERE id=?', [
+          next,
+          programId,
+        ]);
       } else {
-        db.execute('DELETE FROM schedule_slots WHERE program_id=? AND template_id=?', [programId, templateId]);
+        db.execute(
+          'DELETE FROM schedule_slots WHERE program_id=? AND template_id=?',
+          [programId, templateId],
+        );
       }
       db.execute('COMMIT');
     } catch (_) {
@@ -309,8 +346,11 @@ class ProgramRepository {
 
   void restoreTemplate(String programId, String templateId) {
     final db = database._db;
-    db.execute('''UPDATE workout_templates SET archived=0 WHERE id=? AND program_id=? AND archived=1
-      AND EXISTS(SELECT 1 FROM programs WHERE id=workout_templates.program_id AND archived=0)''', [templateId, programId]);
+    db.execute(
+      '''UPDATE workout_templates SET archived=0 WHERE id=? AND program_id=? AND archived=1
+      AND EXISTS(SELECT 1 FROM programs WHERE id=workout_templates.program_id AND archived=0)''',
+      [templateId, programId],
+    );
     if (db.updatedRows != 1) throw StateError('Archived template unavailable');
   }
 
@@ -349,7 +389,8 @@ class ProgramRepository {
           exerciseId: r['exercise_id'] as String,
           name: r['name'] as String,
           targetSets: r['target_sets'] as int,
-          targetRepsMin: r['target_reps_min'] as int?, targetRepsMax: r['target_reps_max'] as int?,
+          targetRepsMin: r['target_reps_min'] as int?,
+          targetRepsMax: r['target_reps_max'] as int?,
           archived: r['archived'] == 1,
         ),
       )
@@ -359,9 +400,11 @@ class ProgramRepository {
     String id,
     String templateId,
     String exerciseId,
-    int targetSets, {int? minReps, int? maxReps}
-  ) {
-    _checkRange(minReps,maxReps);
+    int targetSets, {
+    int? minReps,
+    int? maxReps,
+  }) {
+    _checkRange(minReps, maxReps);
     if (id.trim().isEmpty || targetSets < 1 || targetSets > 20) {
       throw ArgumentError('Invalid target sets');
     }
@@ -386,7 +429,7 @@ class ProgramRepository {
       ).first['next'];
       db.execute(
         'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
-        [id, templateId, exerciseId, position, targetSets,minReps,maxReps],
+        [id, templateId, exerciseId, position, targetSets, minReps, maxReps],
       );
       db.execute('COMMIT');
     } catch (_) {
@@ -396,32 +439,68 @@ class ProgramRepository {
   }
 
   /// Append the selected exercises atomically, keeping the selection order.
-  void addExercisesBatch(String templateId, List<Exercise> exercises, {int targetSets=3}) {
-    if(exercises.isEmpty || targetSets<1 || targetSets>20 || exercises.map((e)=>e.id).toSet().length!=exercises.length) throw ArgumentError('Invalid exercise selection');
-    final db=database._db;
+  void addExercisesBatch(
+    String templateId,
+    List<Exercise> exercises, {
+    int targetSets = 3,
+  }) {
+    if (exercises.isEmpty ||
+        targetSets < 1 ||
+        targetSets > 20 ||
+        exercises.map((e) => e.id).toSet().length != exercises.length)
+      throw ArgumentError('Invalid exercise selection');
+    final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
       _requireEditableTemplate(templateId);
-      var position=db.select('SELECT COALESCE(MAX(position),-1)+1 AS next FROM template_exercises WHERE template_id=?',[templateId]).single['next'] as int;
-      for(final e in exercises){
-        if(db.select('SELECT id FROM exercises WHERE id=? AND archived=0',[e.id]).isEmpty) throw StateError('Exercise unavailable');
-        db.execute('INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',[const Uuid().v4(),templateId,e.id,position++,targetSets]);
+      var position =
+          db.select(
+                'SELECT COALESCE(MAX(position),-1)+1 AS next FROM template_exercises WHERE template_id=?',
+                [templateId],
+              ).single['next']
+              as int;
+      for (final e in exercises) {
+        if (db.select('SELECT id FROM exercises WHERE id=? AND archived=0', [
+          e.id,
+        ]).isEmpty)
+          throw StateError('Exercise unavailable');
+        db.execute(
+          'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',
+          [const Uuid().v4(), templateId, e.id, position++, targetSets],
+        );
       }
       db.execute('COMMIT');
-    }catch(_){db.execute('ROLLBACK');rethrow;}
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   void _checkRange(int? min, int? max) {
-    if ((min == null) != (max == null) || (min != null && max != null && (min < 1 || max < min || max > 999))) throw ArgumentError('Invalid rep range');
+    if ((min == null) != (max == null) ||
+        (min != null && max != null && (min < 1 || max < min || max > 999)))
+      throw ArgumentError('Invalid rep range');
   }
-  void updateTargets(String templateId, String itemId, int targetSets, int? minReps, int? maxReps) {
-    _checkRange(minReps,maxReps);
-    if (targetSets < 1 || targetSets > 20) throw ArgumentError('Invalid target sets');
-    final db=database._db;
-    db.execute('''UPDATE template_exercises SET target_sets=?,target_reps_min=?,target_reps_max=? WHERE id=? AND template_id=?
-      AND EXISTS(SELECT 1 FROM workout_templates t JOIN programs p ON p.id=t.program_id WHERE t.id=template_exercises.template_id AND t.archived=0 AND p.archived=0)''',[targetSets,minReps,maxReps,itemId,templateId]);
-    if(db.updatedRows!=1)throw StateError('Template exercise unavailable');
+
+  void updateTargets(
+    String templateId,
+    String itemId,
+    int targetSets,
+    int? minReps,
+    int? maxReps,
+  ) {
+    _checkRange(minReps, maxReps);
+    if (targetSets < 1 || targetSets > 20)
+      throw ArgumentError('Invalid target sets');
+    final db = database._db;
+    db.execute(
+      '''UPDATE template_exercises SET target_sets=?,target_reps_min=?,target_reps_max=? WHERE id=? AND template_id=?
+      AND EXISTS(SELECT 1 FROM workout_templates t JOIN programs p ON p.id=t.program_id WHERE t.id=template_exercises.template_id AND t.archived=0 AND p.archived=0)''',
+      [targetSets, minReps, maxReps, itemId, templateId],
+    );
+    if (db.updatedRows != 1) throw StateError('Template exercise unavailable');
   }
+
   void updateTargetSets(String templateId, String itemId, int targetSets) {
     if (targetSets < 1 || targetSets > 20) {
       throw ArgumentError('Invalid target sets');
@@ -746,32 +825,73 @@ class ProgramRepository {
   }
 
   /// Creates the workout, snapshots and target sets in a single transaction.
-  void startFree(String sessionId, List<(String,int)> choices, DateTime now) {
-    if(choices.isEmpty || choices.any((x)=>x.$2<1||x.$2>20))throw ArgumentError('Invalid selection');
-    final db=database._db;
-    final workouts=WorkoutRepository(database);
-    const uuid=Uuid();
+  void startFree(String sessionId, List<(String, int)> choices, DateTime now) {
+    if (choices.isEmpty || choices.any((x) => x.$2 < 1 || x.$2 > 20))
+      throw ArgumentError('Invalid selection');
+    final db = database._db;
+    final workouts = WorkoutRepository(database);
+    const uuid = Uuid();
     db.execute('BEGIN IMMEDIATE');
-    try{
-      if(workouts.active()!=null)throw StateError('Active workout exists');
-      workouts.start(sessionId,now);
-      for(final (i,choice) in choices.indexed){
-        final ex=db.select('SELECT * FROM exercises WHERE archived=0 AND id=?',[choice.$1]).single;
-        final id=uuid.v4();
-        db.execute('INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot) VALUES(?,?,?,?,?,?,?)',
-          [id,sessionId,choice.$1,i,ex['name'],ex['measurement'],ex['equipment']]);
-        for(var j=0;j<choice.$2;j++){
-          final previous=database.preference('prefill_previous')=='false'?null:workouts.previousComparable(choice.$1,ExerciseMeasurement.values.byName(ex['measurement'] as String),j);
-          db.execute('INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters) VALUES(?,?,?,?,?,?,?)',
-            [uuid.v4(),id,j,previous?.loadKg,previous?.repetitions,previous?.durationSeconds,previous?.distanceMeters]);
+    try {
+      if (workouts.active() != null) throw StateError('Active workout exists');
+      workouts.start(sessionId, now);
+      for (final (i, choice) in choices.indexed) {
+        final ex = db.select(
+          'SELECT * FROM exercises WHERE archived=0 AND id=?',
+          [choice.$1],
+        ).single;
+        final id = uuid.v4();
+        db.execute(
+          'INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot) VALUES(?,?,?,?,?,?,?)',
+          [
+            id,
+            sessionId,
+            choice.$1,
+            i,
+            ex['name'],
+            ex['measurement'],
+            ex['equipment'],
+          ],
+        );
+        for (var j = 0; j < choice.$2; j++) {
+          final previous = database.preference('prefill_previous') == 'false'
+              ? null
+              : workouts.previousComparable(
+                  choice.$1,
+                  ExerciseMeasurement.values.byName(
+                    ex['measurement'] as String,
+                  ),
+                  j,
+                );
+          db.execute(
+            'INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters) VALUES(?,?,?,?,?,?,?)',
+            [
+              uuid.v4(),
+              id,
+              j,
+              previous?.loadKg,
+              previous?.repetitions,
+              previous?.durationSeconds,
+              previous?.distanceMeters,
+            ],
+          );
         }
       }
       db.execute('COMMIT');
-    }catch(_){db.execute('ROLLBACK');rethrow;}
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
-  void startTemplate(String sessionId, String templateId, DateTime now,{Map<String,int>? overrides}) {
-    if(overrides!=null&&overrides.values.any((n)=>n<1||n>20))throw ArgumentError('Invalid set count');
+  void startTemplate(
+    String sessionId,
+    String templateId,
+    DateTime now, {
+    Map<String, int>? overrides,
+  }) {
+    if (overrides != null && overrides.values.any((n) => n < 1 || n > 20))
+      throw ArgumentError('Invalid set count');
     if (sessionId.trim().isEmpty) throw ArgumentError('Session ID required');
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
@@ -814,7 +934,9 @@ class ProgramRepository {
             index,
             row['name'],
             row['measurement'],
-            row['equipment'],row['target_reps_min'],row['target_reps_max'],
+            row['equipment'],
+            row['target_reps_min'],
+            row['target_reps_max'],
           ],
         );
         for (
@@ -822,10 +944,26 @@ class ProgramRepository {
           setIndex < (overrides?[row['id']] ?? (row['target_sets'] as int));
           setIndex++
         ) {
-          final previous=database.preference('prefill_previous')=='false'?null:WorkoutRepository(database).previousComparable(row['exercise_id'] as String,ExerciseMeasurement.values.byName(row['measurement'] as String),setIndex);
+          final previous = database.preference('prefill_previous') == 'false'
+              ? null
+              : WorkoutRepository(database).previousComparable(
+                  row['exercise_id'] as String,
+                  ExerciseMeasurement.values.byName(
+                    row['measurement'] as String,
+                  ),
+                  setIndex,
+                );
           db.execute(
             'INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters) VALUES(?,?,?,?,?,?,?)',
-            [uuid.v4(), sessionExerciseId, setIndex,previous?.loadKg,previous?.repetitions,previous?.durationSeconds,previous?.distanceMeters],
+            [
+              uuid.v4(),
+              sessionExerciseId,
+              setIndex,
+              previous?.loadKg,
+              previous?.repetitions,
+              previous?.durationSeconds,
+              previous?.distanceMeters,
+            ],
           );
         }
       }

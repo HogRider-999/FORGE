@@ -5,7 +5,8 @@ import 'safety_backup_store.dart';
 CommonDatabase openSyncDatabase(String path) =>
     throw UnsupportedError('SQLite is not available on this platform.');
 
-Future<String> databasePath(String name) => throw UnsupportedError('No database');
+Future<String> databasePath(String name) =>
+    throw UnsupportedError('No database');
 
 bool databaseExists(String path) => throw UnsupportedError('No database');
 

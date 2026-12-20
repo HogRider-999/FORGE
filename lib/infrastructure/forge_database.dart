@@ -193,10 +193,18 @@ class ForgeDatabase {
       if (version < 5) {
         db.execute('BEGIN IMMEDIATE');
         try {
-          db.execute('ALTER TABLE template_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)');
-          db.execute('ALTER TABLE template_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))');
-          db.execute("ALTER TABLE exercises ADD COLUMN muscle TEXT NOT NULL DEFAULT ''");
-          db.execute('ALTER TABLE exercises ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))');
+          db.execute(
+            'ALTER TABLE template_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)',
+          );
+          db.execute(
+            'ALTER TABLE template_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))',
+          );
+          db.execute(
+            "ALTER TABLE exercises ADD COLUMN muscle TEXT NOT NULL DEFAULT ''",
+          );
+          db.execute(
+            'ALTER TABLE exercises ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1))',
+          );
           db.execute('''CREATE TABLE food_entries (
             id TEXT PRIMARY KEY NOT NULL,
             day TEXT NOT NULL, meal TEXT NOT NULL CHECK(meal IN ('Breakfast','Lunch','Dinner','Snack','Pre-workout','Post-workout')),
@@ -207,14 +215,30 @@ class ForgeDatabase {
             fat REAL NOT NULL CHECK(fat BETWEEN 0 AND 10000)
           )''');
           db.execute('CREATE INDEX food_entries_day ON food_entries(day)');
-          db.execute('ALTER TABLE session_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)');
-          db.execute('ALTER TABLE session_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))');
-          db.execute("ALTER TABLE training_sets ADD COLUMN set_type TEXT NOT NULL DEFAULT 'working' CHECK(set_type IN ('working','warmup','top','backoff','drop','restPause','cluster'))");
-          db.execute('ALTER TABLE training_sets ADD COLUMN rir INTEGER CHECK(rir IS NULL OR rir BETWEEN 0 AND 10)');
-          db.execute('ALTER TABLE training_sets ADD COLUMN rpe REAL CHECK(rpe IS NULL OR rpe BETWEEN 1 AND 10)');
-          db.execute('ALTER TABLE training_sets ADD COLUMN failure INTEGER NOT NULL DEFAULT 0 CHECK(failure IN (0,1) AND (failure=0 OR rir IS NULL OR rir=0))');
-          db.execute("ALTER TABLE training_sets ADD COLUMN technique TEXT NOT NULL DEFAULT ''");
-          db.execute("ALTER TABLE training_sets ADD COLUMN set_note TEXT NOT NULL DEFAULT ''");
+          db.execute(
+            'ALTER TABLE session_exercises ADD COLUMN target_reps_min INTEGER CHECK(target_reps_min IS NULL OR target_reps_min BETWEEN 1 AND 999)',
+          );
+          db.execute(
+            'ALTER TABLE session_exercises ADD COLUMN target_reps_max INTEGER CHECK((target_reps_min IS NULL AND target_reps_max IS NULL) OR (target_reps_min IS NOT NULL AND target_reps_max IS NOT NULL AND target_reps_max BETWEEN target_reps_min AND 999))',
+          );
+          db.execute(
+            "ALTER TABLE training_sets ADD COLUMN set_type TEXT NOT NULL DEFAULT 'working' CHECK(set_type IN ('working','warmup','top','backoff','drop','restPause','cluster'))",
+          );
+          db.execute(
+            'ALTER TABLE training_sets ADD COLUMN rir INTEGER CHECK(rir IS NULL OR rir BETWEEN 0 AND 10)',
+          );
+          db.execute(
+            'ALTER TABLE training_sets ADD COLUMN rpe REAL CHECK(rpe IS NULL OR rpe BETWEEN 1 AND 10)',
+          );
+          db.execute(
+            'ALTER TABLE training_sets ADD COLUMN failure INTEGER NOT NULL DEFAULT 0 CHECK(failure IN (0,1) AND (failure=0 OR rir IS NULL OR rir=0))',
+          );
+          db.execute(
+            "ALTER TABLE training_sets ADD COLUMN technique TEXT NOT NULL DEFAULT ''",
+          );
+          db.execute(
+            "ALTER TABLE training_sets ADD COLUMN set_note TEXT NOT NULL DEFAULT ''",
+          );
           db.execute('''CREATE TABLE daily_metrics (
             day TEXT PRIMARY KEY NOT NULL,
             weight REAL CHECK(weight IS NULL OR weight BETWEEN 1 AND 500),

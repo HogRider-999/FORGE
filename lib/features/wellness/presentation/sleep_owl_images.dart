@@ -765,7 +765,7 @@ class SleepOwlImages {
     'Th/5yNkaANbW/nRbK63tBB56aK36o+OrYg8jAPjZDz+4f3L+ZdrY8IKV6v5RVb1zMpkxKSPs/vW4NpcTTWfiPuo2tqY4DEzDEj9S'
     'OGweemht8OqrJ3mXVfwXAbu4dn7vTp8+7Q4detbNu+m/2euhh9YGShoF34LsQ+3B4NuDYdfI9t1h0wboDWV9sQjYxfupg+66sqC5'
     'kW+km5lUZeEOHXr2uvanuyrgBnw9i2txLa7FtbgW1+JaXItrcS2uxbW4FtfiWlyLa3EtrsW1uBbX4lpci2txLa7FtbgW1+JaXItr'
-    'cS2uxbW4FtfiWlyLa3EtrsW1uBbX4lpci2txLa7FtbgW1+JaXItrcS2uxbW4FtfiAoD/H9nPBvq7zYW9AAAAAElFTkSuQmCC'
+    'cS2uxbW4FtfiWlyLa3EtrsW1uBbX4lpci2txLa7FtbgW1+JaXItrcS2uxbW4FtfiAoD/H9nPBvq7zYW9AAAAAElFTkSuQmCC',
   );
   static final Uint8List asleep = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAOwAAAEiCAYAAAD6Rj5kAADcPUlEQVR42uz9abRlx3UeCH474gx3fPPLRCZmJECACQ4ikwBBEmBy'
@@ -1520,6 +1520,6 @@ class SleepOwlImages {
     'kwvfoo0NL1ipHhhV1VsmkxmTMsLuX49rcznRdCbug25ja4rDwDQs8ZnCYfPww6cGL798kndZxX8RsItr5/dubW3NHTr0rJt303+n'
     '18MPnxooaRR8F7IPtQeDbw+GXSPbd4dNG6A3lfXFImAX76cOuhvKguZGvpluZlKVhTt06Nkb2p/uqoCb8PUsrsW1uBbX4lpci2tx'
     'La7FtbgW1+JaXItrcS2uxbW4FtfiWlyLa3EtrsW1uBbX4lpci2txLa7FtbgW1+JaXItrcS2uxbW4FtfiWlyLa3EtrsW1uBbX4lpc'
-    'i2txLa7FtbgW1+JaXIsLAP5/SOiXEhB8mBkAAAAASUVORK5CYII='
+    'i2txLa7FtbgW1+JaXIsLAP5/SOiXEhB8mBkAAAAASUVORK5CYII=',
   );
 }

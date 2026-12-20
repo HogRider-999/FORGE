@@ -1,4 +1,5 @@
 import 'dart:ui' show FontFeature;
+
 import 'package:material_ui/material_ui.dart';
 
 class ForgeTheme {
@@ -47,17 +48,25 @@ class ForgeTheme {
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 28, fontWeight: FontWeight.w600,
+          fontSize: 28,
+          fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
         ),
         titleLarge: type.titleLarge?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 20, fontWeight: FontWeight.w600,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
-        titleMedium: type.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
+        titleMedium: type.titleMedium?.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
         bodyLarge: type.bodyLarge?.copyWith(fontSize: 16),
-        bodyMedium: type.bodyMedium?.copyWith(fontSize: 14, fontFeatures: const [FontFeature.tabularFigures()]),
+        bodyMedium: type.bodyMedium?.copyWith(
+          fontSize: 14,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
         bodySmall: type.bodySmall?.copyWith(fontSize: 12, color: muted),
         labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
@@ -108,7 +117,10 @@ class ForgeTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(

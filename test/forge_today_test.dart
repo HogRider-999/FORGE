@@ -1,0 +1,51 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/infrastructure/forge_database.dart';
+
+void main() {
+  late ForgeDatabase db;
+  late ProgramRepository programs;
+  late WorkoutRepository workouts;
+  late String id;
+  setUp(() {
+    db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final library = ExerciseRepository(db);
+    library.ensureBuiltInExercises(traditionalChinese: false);
+    id = library.list().first.id;
+    programs = ProgramRepository(db);
+    workouts = WorkoutRepository(db);
+  });
+
+  test('Free workout starts with the chosen number of sets', () {
+    programs.startFree('s', [(id, 2)], DateTime.now());
+    expect(workouts.sets(workouts.exercises('s').single.id), hasLength(2));
+  });
+
+  test('Invalid exercise rolls back the whole session', () {
+    expect(
+      () => programs.startFree('s', [(id, 2), ('missing', 1)], DateTime.now()),
+      throwsStateError,
+    );
+    expect(workouts.active(), isNull);
+    expect(workouts.exercises('s'), isEmpty);
+  });
+
+  test('Set overrides leave the original program intact', () {
+    programs.createProgram('p', 'Test', ProgramSchedule.flexible);
+    programs.createTemplate('t', 'p', 'A');
+    programs.addExercise('i', 't', id, 3);
+    programs.startTemplate('s', 't', DateTime.now(), overrides: {'i': 2});
+    expect(workouts.sets(workouts.exercises('s').single.id), hasLength(2));
+    expect(programs.templateExercises('t').single.targetSets, 3);
+  });
+
+  test('Overnight sleep stays on the start date', () {
+    final sleep = SleepLogRepository(db);
+    final start = DateTime(2026, 12, 19, 23);
+    sleep.start(start);
+    sleep.stop(start.add(const Duration(hours: 8)));
+    final session = sleep.read().sessions.first;
+    expect(session.day, WellnessRepository.dateKey(start));
+    expect(session.hours, 8);
+  });
+}

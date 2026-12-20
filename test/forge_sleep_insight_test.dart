@@ -11,11 +11,18 @@ void main() {
     addTearDown(db.close);
     final sleep = SleepLogRepository(db), wellness = WellnessRepository(db);
     wellness.saveMetrics('2025-12-10', {'weight': 58.3, 'energy': 4});
-    final first = sleep.saveSession(start: DateTime(2025, 12, 10, 23), end: DateTime(2025, 12, 11, 7));
+    final first = sleep.saveSession(
+      start: DateTime(2025, 12, 10, 23),
+      end: DateTime(2025, 12, 11, 7),
+    );
     expect(first.day, '2025-12-10');
     expect(wellness.metrics(first.day)['sleep'], 8);
     expect(wellness.metrics('2025-12-11')['sleep'], isNull);
-    final edited = sleep.saveSession(original: first, start: DateTime(2025, 12, 10, 23), end: DateTime(2025, 12, 11, 6));
+    final edited = sleep.saveSession(
+      original: first,
+      start: DateTime(2025, 12, 10, 23),
+      end: DateTime(2025, 12, 11, 6),
+    );
     expect(wellness.metrics(first.day)['sleep'], 7);
     expect(sleep.read().sessions.single.hours, 7);
     sleep.deleteSession(edited);
@@ -29,9 +36,18 @@ void main() {
     addTearDown(db.close);
     final sleep = SleepLogRepository(db), wellness = WellnessRepository(db);
     wellness.saveMetrics('2025-12-10', {'sleep': 6.5});
-    final session = sleep.saveSession(start: DateTime(2025, 12, 10, 23), end: DateTime(2025, 12, 11, 7));
+    final session = sleep.saveSession(
+      start: DateTime(2025, 12, 10, 23),
+      end: DateTime(2025, 12, 11, 7),
+    );
     expect(wellness.metrics(session.day)['sleep'], 6.5);
-    expect(() => sleep.saveSession(start: DateTime(2025, 12, 11, 1), end: DateTime(2025, 12, 11, 3)), throwsStateError);
+    expect(
+      () => sleep.saveSession(
+        start: DateTime(2025, 12, 11, 1),
+        end: DateTime(2025, 12, 11, 3),
+      ),
+      throwsStateError,
+    );
     final active = DateTime(2025, 12, 12, 23);
     sleep.start(active);
     sleep.deleteSession(session);
@@ -40,20 +56,37 @@ void main() {
   });
   for (final width in [320.0, 360.0, 390.0]) {
     for (final scale in [1.0, 1.6]) {
-      testWidgets('sleep insight width $width, text scale $scale', (tester) async {
+      testWidgets('sleep insight width $width, text scale $scale', (
+        tester,
+      ) async {
         tester.view.physicalSize = Size(width, 800);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final db = ForgeDatabase.open(':memory:');
         addTearDown(db.close);
-        await tester.pumpWidget(MaterialApp(theme: ForgeTheme.make(Brightness.dark),
-          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
-          home: Scaffold(appBar: AppBar(title: const Text('Recovery')), body: MetricsPage(database: db, recovery: true))));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ForgeTheme.make(Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Recovery')),
+              body: MetricsPage(database: db, recovery: true),
+            ),
+          ),
+        );
         await tester.pump();
         expect(find.byType(SleepLogCard), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.scrollUntilVisible(find.text('Weight'), 150, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(
+          find.text('Weight'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -63,7 +96,17 @@ void main() {
   testWidgets('owl toggles the timestamp-based timer', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SleepLogCard(database: db, onChanged: () {}, onSelectDay: (_) {}))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SleepLogCard(
+            database: db,
+            onChanged: () {},
+            onSelectDay: (_) {},
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('sleep-owl')));
     await tester.pump(const Duration(seconds: 1));
     expect(SleepLogRepository(db).read().startedAt, isNotNull);

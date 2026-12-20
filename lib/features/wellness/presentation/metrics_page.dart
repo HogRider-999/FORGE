@@ -1,56 +1,458 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'sleep_insight_section.dart';
 import 'sleep_session_editor.dart';
 
-typedef _Metric = (String key,String en,String zh,String unit,double min,double max,bool integer);
-const _physique= <_Metric>[
-  ('weight','Weight','體重','kg',1,500,false),('body_fat','Body fat','體脂率','%',0,100,false),('waist','Waist','腰圍','cm',1,500,false),
+typedef _Metric = (
+  String key,
+  String en,
+  String zh,
+  String unit,
+  double min,
+  double max,
+  bool integer,
+);
+const _physique = <_Metric>[
+  ('weight', 'Weight', '體重', 'kg', 1, 500, false),
+  ('body_fat', 'Body fat', '體脂率', '%', 0, 100, false),
+  ('waist', 'Waist', '腰圍', 'cm', 1, 500, false),
 ];
-const _recovery= <_Metric>[
-  ('sleep','Sleep duration','睡眠時長','h',0,24,false),('sleep_quality','Sleep quality','睡眠品質','/5',1,5,true),('energy','Energy','精神','/5',1,5,true),('fatigue','Fatigue','疲勞','/5',1,5,true),('stress','Stress','壓力','/5',1,5,true),('soreness','Muscle soreness','肌肉痠痛','/5',1,5,true),('heart_rate','Resting heart rate','靜息心率','bpm',1,300,true),('hrv','HRV','心率變異度','ms',0,1000,false),('steps','Steps','步數','',0,1000000,true),('water','Water intake','飲水量','L',0,100,false),
+const _recovery = <_Metric>[
+  ('sleep', 'Sleep duration', '睡眠時長', 'h', 0, 24, false),
+  ('sleep_quality', 'Sleep quality', '睡眠品質', '/5', 1, 5, true),
+  ('energy', 'Energy', '精神', '/5', 1, 5, true),
+  ('fatigue', 'Fatigue', '疲勞', '/5', 1, 5, true),
+  ('stress', 'Stress', '壓力', '/5', 1, 5, true),
+  ('soreness', 'Muscle soreness', '肌肉痠痛', '/5', 1, 5, true),
+  ('heart_rate', 'Resting heart rate', '靜息心率', 'bpm', 1, 300, true),
+  ('hrv', 'HRV', '心率變異度', 'ms', 0, 1000, false),
+  ('steps', 'Steps', '步數', '', 0, 1000000, true),
+  ('water', 'Water intake', '飲水量', 'L', 0, 100, false),
 ];
-String _value(Object? value)=>value is num?value.toStringAsFixed(value==value.roundToDouble()?0:1):'—';
+String _value(Object? value) => value is num
+    ? value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
+    : '—';
 
 class MetricsPage extends StatefulWidget {
-  const MetricsPage({super.key,required this.database,required this.recovery});
-  final ForgeDatabase database;final bool recovery;
-  @override State<MetricsPage> createState()=>_MetricsPageState();
+  const MetricsPage({
+    super.key,
+    required this.database,
+    required this.recovery,
+  });
+  final ForgeDatabase database;
+  final bool recovery;
+  @override
+  State<MetricsPage> createState() => _MetricsPageState();
 }
-class _MetricsPageState extends State<MetricsPage>{
-  late final repo=WellnessRepository(widget.database);DateTime date=DateTime.now();
+
+class _MetricsPageState extends State<MetricsPage> {
+  late final repo = WellnessRepository(widget.database);
+  DateTime date = DateTime.now();
   String? selectedMetric;
-  List<_Metric> get fields=>widget.recovery?_recovery:_physique;
-  String get day=>WellnessRepository.dateKey(date);
-  @override void initState(){super.initState();if(widget.recovery){try{final log=SleepLogRepository(widget.database).read();if(log.activeDay!=null){date=DateTime.parse(log.activeDay!);return;}final last=log.sessions.firstOrNull;if(last!=null){final now=DateTime.now();final yesterday=DateTime(now.year,now.month,now.day-1);if(last.day==WellnessRepository.dateKey(yesterday)&&WellnessRepository.dateKey(last.endedAt.toLocal())==WellnessRepository.dateKey(now))date=DateTime.parse(last.day);}}catch(_){}}}
-  Future<void> pickDate()async{final picked=await showDatePicker(context:context,initialDate:date,firstDate:DateTime(1900),lastDate:DateTime(2200));if(mounted&&picked!=null)setState(()=>date=picked);}
-  Future<void> edit({List<_Metric>? only})async{final targetDay=day;final result=await showDialog<Map<String,Object?>>(context:context,builder:(_)=>_MetricDialog(fields:only??fields,initial:repo.metrics(targetDay),notes:widget.recovery&&only==null));if(!mounted||result==null)return;try{repo.saveMetrics(targetDay,result);setState((){});}catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr(context,'Could not save measurements','無法儲存測量資料'))));}}
-  @override Widget build(BuildContext context){
-    if(!widget.recovery)return content(context);
-    final palette=ColorScheme.fromSeed(seedColor:const Color(0xffb99aff),brightness:Brightness.dark)
-      .copyWith(primary:const Color(0xffc2a5ff),surface:const Color(0xff1c172b),outlineVariant:const Color(0xff392e4f));
-    return Theme(data:ThemeData(colorScheme:palette,useMaterial3:true),child:ColoredBox(color:const Color(0xff100d1a),child:Builder(builder:content)));
+  List<_Metric> get fields => widget.recovery ? _recovery : _physique;
+  String get day => WellnessRepository.dateKey(date);
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recovery) {
+      try {
+        final log = SleepLogRepository(widget.database).read();
+        if (log.activeDay != null) {
+          date = DateTime.parse(log.activeDay!);
+          return;
+        }
+        final last = log.sessions.firstOrNull;
+        if (last != null) {
+          final now = DateTime.now();
+          final yesterday = DateTime(now.year, now.month, now.day - 1);
+          if (last.day == WellnessRepository.dateKey(yesterday) &&
+              WellnessRepository.dateKey(last.endedAt.toLocal()) ==
+                  WellnessRepository.dateKey(now))
+            date = DateTime.parse(last.day);
+        }
+      } catch (_) {}
+    }
   }
-  Widget content(BuildContext context){final visibleFields=widget.recovery?fields.where((f)=>f.$1!='sleep').toList():fields;final values=repo.metrics(day),history=repo.history().where((r)=>fields.any((f)=>r[f.$1]!=null)||(widget.recovery&&(r['note'] as String? ?? '').isNotEmpty)).toList(),theme=Theme.of(context);
-    return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:SafeArea(top:false,child:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,28),children:[
-      if(widget.recovery)...[
-        Row(children:[Expanded(child:Text(tr(context,'Sleep log','睡眠日誌'),style:theme.textTheme.titleMedium)),IconButton(tooltip:tr(context,'Add sleep session','新增睡眠紀錄'),onPressed:() async { final result=await showSleepSessionEditor(context,widget.database,date);if(mounted&&result!=null)setState(()=>date=DateTime.parse(result)); },icon:const Icon(Icons.add))]),
-        const SizedBox(height:8),
-        SleepInsightSection(database:widget.database,date:date,onSelect:(value){if(mounted)setState(()=>date=value);},onChanged:(){if(mounted)setState((){});},onPickDate:pickDate,onEditWeight:()=>edit(only:[_physique.first])),
-        const SizedBox(height:24), ForgeSection(title:tr(context,'Recovery metrics','恢復指標')),
-      ]else...[Row(children:[IconButton(onPressed:()=>setState(()=>date=DateTime(date.year,date.month,date.day-1)),icon:const Icon(Icons.chevron_left)),Expanded(child:TextButton(onPressed:pickDate,child:Text(MaterialLocalizations.of(context).formatMediumDate(date),textAlign:TextAlign.center))),IconButton(onPressed:()=>edit(),tooltip:tr(context,'Log measurements','記錄數據'),icon:const Icon(Icons.add)),IconButton(onPressed:()=>setState(()=>date=DateTime(date.year,date.month,date.day+1)),icon:const Icon(Icons.chevron_right))])],
-      const SizedBox(height:12),LayoutBuilder(builder:(ctx,b)=>Wrap(spacing:12,runSpacing:12,children:[for(final f in visibleFields)SizedBox(width:b.maxWidth<255||MediaQuery.textScalerOf(ctx).scale(14)>21?b.maxWidth:(b.maxWidth-12)/2,child:ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr(ctx,f.$2,f.$3),style:theme.textTheme.bodySmall),const SizedBox(height:8),Text('${_value(values[f.$1])}${values[f.$1]==null?'':' ${f.$4}'}',style:theme.textTheme.titleLarge)])))])),
-      if(widget.recovery)...[const SizedBox(height:16),ForgeSection(title:tr(context,'Daily notes','每日備註')),Text((values['note'] as String? ?? '').isEmpty?tr(context,'No notes','沒有備註'):values['note'] as String)],
-      const SizedBox(height:16),FilledButton(onPressed:()=>edit(),child:Text(tr(context,'Log / edit measurements','新增／編輯紀錄'))),const SizedBox(height:24),ForgeSection(title:tr(context,'Trend','趨勢')),
-      DropdownButtonFormField<String>(initialValue:selectedMetric??fields.first.$1,isExpanded:true,items:[for(final f in fields)DropdownMenuItem(value:f.$1,child:Text(tr(context,f.$2,f.$3)))],onChanged:(v)=>setState(()=>selectedMetric=v),decoration:InputDecoration(labelText:tr(context,'Measurement','測量項目'))),
-      const SizedBox(height:10),ForgeTrendCard(points:[for(final row in history)if(row[selectedMetric??fields.first.$1] is num)(DateTime.parse(row['day'] as String),(row[selectedMetric??fields.first.$1] as num).toDouble())],unit:fields.firstWhere((f)=>f.$1==(selectedMetric??fields.first.$1)).$4,description:tr(context,'Latest recorded measurements','最近測量紀錄')),
-      const SizedBox(height:24),ForgeSection(title:tr(context,'History','歷史紀錄')),
-      if(history.isEmpty)Text(tr(context,'Your real measurements will appear here.','實際紀錄將顯示在這裡。'),style:theme.textTheme.bodySmall),
-      for(final row in history)...[ListTile(contentPadding:EdgeInsets.zero,title:Text(row['day'] as String),subtitle:Text(fields.where((f)=>row[f.$1]!=null).map((f)=>'${tr(context,f.$2,f.$3)} ${_value(row[f.$1])} ${f.$4}').join(' · ')),trailing:const Icon(Icons.chevron_right),onTap:(){setState(()=>date=DateTime.parse(row['day'] as String));edit();}),const Divider()],
-    ]))));}
+
+  Future<void> pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2200),
+    );
+    if (mounted && picked != null) setState(() => date = picked);
+  }
+
+  Future<void> edit({List<_Metric>? only}) async {
+    final targetDay = day;
+    final result = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _MetricDialog(
+        fields: only ?? fields,
+        initial: repo.metrics(targetDay),
+        notes: widget.recovery && only == null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    try {
+      repo.saveMetrics(targetDay, result);
+      setState(() {});
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(context, 'Could not save measurements', '無法儲存測量資料')),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.recovery) return content(context);
+    final palette =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xffb99aff),
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: const Color(0xffc2a5ff),
+          surface: const Color(0xff1c172b),
+          outlineVariant: const Color(0xff392e4f),
+        );
+    return Theme(
+      data: ThemeData(colorScheme: palette, useMaterial3: true),
+      child: ColoredBox(
+        color: const Color(0xff100d1a),
+        child: Builder(builder: content),
+      ),
+    );
+  }
+
+  Widget content(BuildContext context) {
+    final visibleFields = widget.recovery
+        ? fields.where((f) => f.$1 != 'sleep').toList()
+        : fields;
+    final values = repo.metrics(day),
+        history = repo
+            .history()
+            .where(
+              (r) =>
+                  fields.any((f) => r[f.$1] != null) ||
+                  (widget.recovery && (r['note'] as String? ?? '').isNotEmpty),
+            )
+            .toList(),
+        theme = Theme.of(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SafeArea(
+          top: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              if (widget.recovery) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr(context, 'Sleep log', '睡眠日誌'),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr(context, 'Add sleep session', '新增睡眠紀錄'),
+                      onPressed: () async {
+                        final result = await showSleepSessionEditor(
+                          context,
+                          widget.database,
+                          date,
+                        );
+                        if (mounted && result != null)
+                          setState(() => date = DateTime.parse(result));
+                      },
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SleepInsightSection(
+                  database: widget.database,
+                  date: date,
+                  onSelect: (value) {
+                    if (mounted) setState(() => date = value);
+                  },
+                  onChanged: () {
+                    if (mounted) setState(() {});
+                  },
+                  onPickDate: pickDate,
+                  onEditWeight: () => edit(only: [_physique.first]),
+                ),
+                const SizedBox(height: 24),
+                ForgeSection(title: tr(context, 'Recovery metrics', '恢復指標')),
+              ] else ...[
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => setState(
+                        () => date = DateTime(
+                          date.year,
+                          date.month,
+                          date.day - 1,
+                        ),
+                      ),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: pickDate,
+                        child: Text(
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(date),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => edit(),
+                      tooltip: tr(context, 'Log measurements', '記錄數據'),
+                      icon: const Icon(Icons.add),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(
+                        () => date = DateTime(
+                          date.year,
+                          date.month,
+                          date.day + 1,
+                        ),
+                      ),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (ctx, b) => Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final f in visibleFields)
+                      SizedBox(
+                        width:
+                            b.maxWidth < 255 ||
+                                MediaQuery.textScalerOf(ctx).scale(14) > 21
+                            ? b.maxWidth
+                            : (b.maxWidth - 12) / 2,
+                        child: ForgePanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr(ctx, f.$2, f.$3),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (widget.recovery) ...[
+                const SizedBox(height: 16),
+                ForgeSection(title: tr(context, 'Daily notes', '每日備註')),
+                Text(
+                  (values['note'] as String? ?? '').isEmpty
+                      ? tr(context, 'No notes', '沒有備註')
+                      : values['note'] as String,
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => edit(),
+                child: Text(tr(context, 'Log / edit measurements', '新增／編輯紀錄')),
+              ),
+              const SizedBox(height: 24),
+              ForgeSection(title: tr(context, 'Trend', '趨勢')),
+              DropdownButtonFormField<String>(
+                initialValue: selectedMetric ?? fields.first.$1,
+                isExpanded: true,
+                items: [
+                  for (final f in fields)
+                    DropdownMenuItem(
+                      value: f.$1,
+                      child: Text(tr(context, f.$2, f.$3)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => selectedMetric = v),
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Measurement', '測量項目'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              ForgeTrendCard(
+                points: [
+                  for (final row in history)
+                    if (row[selectedMetric ?? fields.first.$1] is num)
+                      (
+                        DateTime.parse(row['day'] as String),
+                        (row[selectedMetric ?? fields.first.$1] as num)
+                            .toDouble(),
+                      ),
+                ],
+                unit: fields
+                    .firstWhere(
+                      (f) => f.$1 == (selectedMetric ?? fields.first.$1),
+                    )
+                    .$4,
+                description: tr(
+                  context,
+                  'Latest recorded measurements',
+                  '最近測量紀錄',
+                ),
+              ),
+              const SizedBox(height: 24),
+              ForgeSection(title: tr(context, 'History', '歷史紀錄')),
+              if (history.isEmpty)
+                Text(
+                  tr(
+                    context,
+                    'Your real measurements will appear here.',
+                    '實際紀錄將顯示在這裡。',
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              for (final row in history) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(row['day'] as String),
+                  subtitle: Text(
+                    fields
+                        .where((f) => row[f.$1] != null)
+                        .map(
+                          (f) =>
+                              '${tr(context, f.$2, f.$3)} ${_value(row[f.$1])} ${f.$4}',
+                        )
+                        .join(' · '),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    setState(() => date = DateTime.parse(row['day'] as String));
+                    edit();
+                  },
+                ),
+                const Divider(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
-class _MetricDialog extends StatefulWidget{const _MetricDialog({required this.fields,required this.initial,required this.notes});final List<_Metric> fields;final Map<String,Object?> initial;final bool notes;@override State<_MetricDialog> createState()=>_MetricDialogState();}
-class _MetricDialogState extends State<_MetricDialog>{final form=GlobalKey<FormState>();late final controllers={for(final f in widget.fields)f.$1:TextEditingController(text:widget.initial[f.$1]?.toString()??'')};late final note=TextEditingController(text:widget.initial['note'] as String? ?? '');@override void dispose(){for(final c in controllers.values)c.dispose();note.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(title:Text(tr(context,'Daily measurements','每日測量')),content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr(context,'Leave a field blank if it was not measured.','未測量的欄位請留空。')),for(final f in widget.fields)Padding(padding:const EdgeInsets.only(top:12),child:TextFormField(controller:controllers[f.$1],keyboardType:TextInputType.numberWithOptions(decimal:!f.$7),decoration:InputDecoration(labelText:'${tr(context,f.$2,f.$3)} (${f.$4})'),validator:(v){if(v==null||v.trim().isEmpty)return null;final n=f.$7?int.tryParse(v):double.tryParse(v);return n==null||!n.isFinite||n<f.$5||n>f.$6?tr(context,'Invalid measurement','數值無效'):null;})),if(widget.notes)TextField(controller:note,maxLines:3,decoration:InputDecoration(labelText:tr(context,'Notes','備註')))]))),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr(context,'Cancel','取消'))),FilledButton(onPressed:(){if(!form.currentState!.validate())return;Navigator.pop(context,<String,Object?>{for(final f in widget.fields)f.$1:controllers[f.$1]!.text.trim().isEmpty?null:f.$7?int.parse(controllers[f.$1]!.text):double.parse(controllers[f.$1]!.text),if(widget.notes)'note':note.text});},child:Text(tr(context,'Save','儲存')))]);
+
+class _MetricDialog extends StatefulWidget {
+  const _MetricDialog({
+    required this.fields,
+    required this.initial,
+    required this.notes,
+  });
+  final List<_Metric> fields;
+  final Map<String, Object?> initial;
+  final bool notes;
+  @override
+  State<_MetricDialog> createState() => _MetricDialogState();
+}
+
+class _MetricDialogState extends State<_MetricDialog> {
+  final form = GlobalKey<FormState>();
+  late final controllers = {
+    for (final f in widget.fields)
+      f.$1: TextEditingController(text: widget.initial[f.$1]?.toString() ?? ''),
+  };
+  late final note = TextEditingController(
+    text: widget.initial['note'] as String? ?? '',
+  );
+  @override
+  void dispose() {
+    for (final c in controllers.values) c.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(tr(context, 'Daily measurements', '每日測量')),
+    content: Form(
+      key: form,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr(
+                context,
+                'Leave a field blank if it was not measured.',
+                '未測量的欄位請留空。',
+              ),
+            ),
+            for (final f in widget.fields)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextFormField(
+                  controller: controllers[f.$1],
+                  keyboardType: TextInputType.numberWithOptions(decimal: !f.$7),
+                  decoration: InputDecoration(
+                    labelText: '${tr(context, f.$2, f.$3)} (${f.$4})',
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null;
+                    final n = f.$7 ? int.tryParse(v) : double.tryParse(v);
+                    return n == null || !n.isFinite || n < f.$5 || n > f.$6
+                        ? tr(context, 'Invalid measurement', '數值無效')
+                        : null;
+                  },
+                ),
+              ),
+            if (widget.notes)
+              TextField(
+                controller: note,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Notes', '備註'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr(context, 'Cancel', '取消')),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!form.currentState!.validate()) return;
+          Navigator.pop(context, <String, Object?>{
+            for (final f in widget.fields)
+              f.$1: controllers[f.$1]!.text.trim().isEmpty
+                  ? null
+                  : f.$7
+                  ? int.parse(controllers[f.$1]!.text)
+                  : double.parse(controllers[f.$1]!.text),
+            if (widget.notes) 'note': note.text,
+          });
+        },
+        child: Text(tr(context, 'Save', '儲存')),
+      ),
+    ],
+  );
 }

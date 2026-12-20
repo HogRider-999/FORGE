@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
@@ -10,77 +11,455 @@ class ProgressPage extends StatefulWidget {
   @override
   State<ProgressPage> createState() => _ProgressPageState();
 }
+
 class _ProgressPageState extends State<ProgressPage> {
   int tab = 0;
   int range = 30;
   String? selectedExercise;
-  bool estimatedMax=false;
+  bool estimatedMax = false;
   @override
   Widget build(BuildContext context) {
-    final s = ForgeStrings.of(context), theme = Theme.of(context), colors = theme.colorScheme;
+    final s = ForgeStrings.of(context),
+        theme = Theme.of(context),
+        colors = theme.colorScheme;
     final repo = WorkoutRepository(widget.database), all = repo.history();
     final cutoff = DateTime.now().subtract(Duration(days: range));
-    final sessions = all.where((x) => range == 0 || !x.startedAt.isBefore(cutoff)).toList();
+    final sessions = all
+        .where((x) => range == 0 || !x.startedAt.isBefore(cutoff))
+        .toList();
     final records = <String, ({String name, double kg, int reps})>{};
-    final counts = <String,int>{};
-    final names = <String,String>{};
-    int sets=0, minutes=0, workingSets=0, failureSets=0;
-    final muscleCounts=<String,int>{};
-    final muscles={for(final e in ExerciseRepository(widget.database).list(includeArchived:true)) e.id:e.muscle};
-    double volume=0;
-    for(final session in sessions){
-      minutes += session.finishedAt?.difference(session.startedAt).inMinutes ?? 0;
-      for(final e in repo.exercises(session.id)){
+    final counts = <String, int>{};
+    final names = <String, String>{};
+    int sets = 0, minutes = 0, workingSets = 0, failureSets = 0;
+    final muscleCounts = <String, int>{};
+    final muscles = {
+      for (final e in ExerciseRepository(
+        widget.database,
+      ).list(includeArchived: true))
+        e.id: e.muscle,
+    };
+    double volume = 0;
+    for (final session in sessions) {
+      minutes +=
+          session.finishedAt?.difference(session.startedAt).inMinutes ?? 0;
+      for (final e in repo.exercises(session.id)) {
         names[e.exerciseId] = e.name;
-        for(final set in repo.sets(e.id).where((x)=>x.completed)){
-          sets++; if(set.type!=TrainingSetType.warmup)counts.update(e.exerciseId,(n)=>n+1,ifAbsent:()=>1);
-          if(set.type!=TrainingSetType.warmup){workingSets++;final muscle=muscles[e.exerciseId];final group=muscle==null||muscle.isEmpty?tr(context,'Unclassified','未分類'):muscle;muscleCounts.update(group,(v)=>v+1,ifAbsent:()=>1);if(set.failure)failureSets++;}
-          if(e.measurement!=ExerciseMeasurement.loadReps||set.type==TrainingSetType.warmup)continue;
-          final kg=set.loadKg, reps=set.repetitions;
-          if(kg==null || reps==null || reps<=0)continue;
-          volume+=kg*reps;
-          final old=records[e.exerciseId];
-          if(old==null || kg>old.kg || (kg==old.kg&&reps>old.reps))records[e.exerciseId]=(name:e.name,kg:kg,reps:reps);
+        for (final set in repo.sets(e.id).where((x) => x.completed)) {
+          sets++;
+          if (set.type != TrainingSetType.warmup)
+            counts.update(e.exerciseId, (n) => n + 1, ifAbsent: () => 1);
+          if (set.type != TrainingSetType.warmup) {
+            workingSets++;
+            final muscle = muscles[e.exerciseId];
+            final group = muscle == null || muscle.isEmpty
+                ? tr(context, 'Unclassified', '未分類')
+                : muscle;
+            muscleCounts.update(group, (v) => v + 1, ifAbsent: () => 1);
+            if (set.failure) failureSets++;
+          }
+          if (e.measurement != ExerciseMeasurement.loadReps ||
+              set.type == TrainingSetType.warmup)
+            continue;
+          final kg = set.loadKg, reps = set.repetitions;
+          if (kg == null || reps == null || reps <= 0) continue;
+          volume += kg * reps;
+          final old = records[e.exerciseId];
+          if (old == null || kg > old.kg || (kg == old.kg && reps > old.reps))
+            records[e.exerciseId] = (name: e.name, kg: kg, reps: reps);
         }
       }
     }
-    String format(double x)=>x==x.roundToDouble()?x.toStringAsFixed(0):x.toStringAsFixed(1);
-    Future<void> detail(WorkoutSession x) async {await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>WorkoutRecordPage(workouts:repo,session:x)));if(mounted)setState((){});}
-    final trends=<String,List<(DateTime,double)>>{};
-    for(final session in sessions.reversed){
-      final maxes=<String,double>{};
-      for(final e in repo.exercises(session.id)){
-        if(e.measurement!=ExerciseMeasurement.loadReps)continue;
-        for(final v in repo.sets(e.id).where((s)=>s.completed&&s.loadKg!=null&&s.repetitions!=null&&s.repetitions!>0&&s.type!=TrainingSetType.warmup)){
-          if(estimatedMax&&v.repetitions!>10)continue;
-          final value=estimatedMax?v.loadKg!*(v.repetitions==1?1:1+v.repetitions!/30):v.loadKg!;
-          final current=maxes[e.exerciseId];if(current==null||value>current)maxes[e.exerciseId]=value;
+    String format(double x) =>
+        x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(1);
+    Future<void> detail(WorkoutSession x) async {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WorkoutRecordPage(workouts: repo, session: x),
+        ),
+      );
+      if (mounted) setState(() {});
+    }
+
+    final trends = <String, List<(DateTime, double)>>{};
+    for (final session in sessions.reversed) {
+      final maxes = <String, double>{};
+      for (final e in repo.exercises(session.id)) {
+        if (e.measurement != ExerciseMeasurement.loadReps) continue;
+        for (final v
+            in repo
+                .sets(e.id)
+                .where(
+                  (s) =>
+                      s.completed &&
+                      s.loadKg != null &&
+                      s.repetitions != null &&
+                      s.repetitions! > 0 &&
+                      s.type != TrainingSetType.warmup,
+                )) {
+          if (estimatedMax && v.repetitions! > 10) continue;
+          final value = estimatedMax
+              ? v.loadKg! * (v.repetitions == 1 ? 1 : 1 + v.repetitions! / 30)
+              : v.loadKg!;
+          final current = maxes[e.exerciseId];
+          if (current == null || value > current) maxes[e.exerciseId] = value;
         }
       }
-      for(final entry in maxes.entries)trends.putIfAbsent(entry.key,()=>[]).add((session.startedAt,entry.value));
+      for (final entry in maxes.entries)
+        trends.putIfAbsent(entry.key, () => []).add((
+          session.startedAt,
+          entry.value,
+        ));
     }
-    final chosen=trends.containsKey(selectedExercise)?selectedExercise:trends.keys.firstOrNull;
-    Widget strengthTrend()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Wrap(spacing:8,children:[ChoiceChip(label:Text(tr(context,'Max load','最高重量')),selected:!estimatedMax,onSelected:(_)=>setState(()=>estimatedMax=false)),ChoiceChip(label:const Text('e1RM'),selected:estimatedMax,onSelected:(_)=>setState(()=>estimatedMax=true))]),
-      const SizedBox(height:10),
-      if(chosen!=null)...[DropdownButtonFormField<String>(key:ValueKey(chosen),initialValue:chosen,isExpanded:true,decoration:InputDecoration(labelText:tr(context,'Exercise','動作')),items:trends.keys.map((k)=>DropdownMenuItem(value:k,child:Text(names[k]??k,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>selectedExercise=v)),const SizedBox(height:10)],
-      ForgeTrendCard(points:chosen==null?const []:trends[chosen]!,unit:'kg',description:estimatedMax?tr(context,'Epley estimate · 1–10 reps, non-warm-up sets','Epley 估算 · 1–10 次、非暖身組'):tr(context,'Heaviest non-warm-up set by session','每次訓練最重非暖身組')),
-    ]);
-    final labels=[s.overview,tr(context,'History','紀錄'),tr(context,'PRs','紀錄最佳'),tr(context,'Analytics','分析')];
-    return Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:800),child:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,24),children:[
-      ForgeHeading(title:s.progress,subtitle:tr(context,'Training history and performance','訓練歷史與表現')),
-      const SizedBox(height:16),Row(children:[for(var i=0;i<labels.length;i++)Expanded(child:InkWell(onTap:()=>setState(()=>tab=i),child:Column(children:[Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(labels[i],style:TextStyle(fontSize:12,fontWeight:FontWeight.w600,color:i==tab?colors.primary:colors.onSurfaceVariant))),Container(height:2,color:i==tab?colors.primary:colors.outlineVariant)])))]),
-      const SizedBox(height:16),if(tab!=1) ...[Wrap(spacing:8,children:[for(final d in [7,30,90,0])ChoiceChip(label:Text(d==0?tr(context,'All','全部'):d==7?'1W':d==30?'1M':'3M'),selected:range==d,onSelected:(_)=>setState(()=>range=d))]),const SizedBox(height:16)],
-      if(tab==0)...[LayoutBuilder(builder:(_,b)=>Wrap(spacing:12,runSpacing:12,children:[for(final m in [(s.finishedSessions,'${sessions.length}'),(s.finishedSets,'$sets'),(tr(context,'Training time','訓練時間'),'$minutes min'),(tr(context,'Working volume','正式組訓練量'),'${format(volume)} kg')])SizedBox(width:(b.maxWidth-12)/2,child:ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m.$1,style:theme.textTheme.bodySmall),const SizedBox(height:8),Text(m.$2,style:theme.textTheme.titleLarge)])))])),const SizedBox(height:20),ForgeSection(title:tr(context,'Strength progress','力量進度')),strengthTrend(),const SizedBox(height:20),ForgeSection(title:s.recentWorkouts),if(sessions.isEmpty)Text(s.noHistory,style:theme.textTheme.bodySmall),for(final x in sessions.take(3))ListTile(contentPadding:EdgeInsets.zero,title:Text(x.templateName??s.history),subtitle:Text(MaterialLocalizations.of(context).formatMediumDate(x.startedAt.toLocal())),trailing:const Icon(Icons.chevron_right),onTap:()=>detail(x))],
-      if(tab==1)...[ForgeSection(title:s.history),if(all.isEmpty)ForgePanel(child:Text(s.noHistory)),for(final x in all)...[ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.fitness_center),title:Text(x.templateName??s.history),subtitle:Text(MaterialLocalizations.of(context).formatMediumDate(x.startedAt.toLocal())),trailing:const Icon(Icons.chevron_right),onTap:()=>detail(x)),const Divider()],TextButton(onPressed:() async {await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>WorkoutHistoryPage(database:widget.database)));if(mounted)setState((){});},child:Text(s.calendar))],
-      if(tab==2)...[ForgeSection(title:tr(context,'Heaviest completed sets','最重完成組')),if(records.isEmpty)ForgePanel(child:Text(tr(context,'Log weighted sets to see records.','完成重量訓練組後會顯示紀錄。'))),for(final r in records.values)...[ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.emoji_events_outlined,color:colors.primary),title:Text(r.name),trailing:Text('${format(r.kg)} kg × ${r.reps}',style:theme.textTheme.labelLarge)),const Divider()]],
-      if(tab==3)...[ForgeSection(title:tr(context,'Training intensity','訓練強度')),
-        ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$workingSets ${tr(context,'non-warm-up sets','非暖身組')}',style:theme.textTheme.titleMedium),Text('$failureSets ${tr(context,'marked failure','標記力竭')}'),const SizedBox(height:8),LinearProgressIndicator(value:workingSets==0?0:failureSets/workingSets),Text(tr(context,'Recorded flags, not a recovery or stimulus score.','實際紀錄標記，不代表恢復或刺激評分。'),style:theme.textTheme.bodySmall)])),
-        const SizedBox(height:18),ForgeSection(title:tr(context,'Primary muscle group sets','主要肌群組數')),
-        Text(tr(context,'Non-warm-up sets grouped by current exercise metadata.','依目前動作肌群分類統計非暖身組。'),style:theme.textTheme.bodySmall),
-        if(muscleCounts.isEmpty)Text(tr(context,'No completed sets','尚無完成組別')),
-        for(final m in (muscleCounts.entries.toList()..sort((a,b)=>b.value.compareTo(a.value))))Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(children:[Row(children:[Expanded(child:Text(m.key)),Text('${m.value}')]),const SizedBox(height:6),LinearProgressIndicator(value:workingSets==0?0:m.value/workingSets)])),
-        const SizedBox(height:18),ForgeSection(title:tr(context,'Completed sets by exercise','各動作完成組數')),if(counts.isEmpty)ForgePanel(child:Text(tr(context,'Complete a workout to see analysis.','完成訓練後即可查看分析。'))),for(final e in (counts.entries.toList()..sort((a,b)=>b.value.compareTo(a.value))))Padding(padding:const EdgeInsets.symmetric(vertical:9),child:Column(children:[Row(children:[Expanded(child:Text(names[e.key]??e.key)),Text('${e.value}')]),const SizedBox(height:6),LinearProgressIndicator(value:e.value/counts.values.reduce((a,b)=>a>b?a:b),borderRadius:BorderRadius.circular(4))]))],
-    ])));
+    final chosen = trends.containsKey(selectedExercise)
+        ? selectedExercise
+        : trends.keys.firstOrNull;
+    Widget strengthTrend() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(tr(context, 'Max load', '最高重量')),
+              selected: !estimatedMax,
+              onSelected: (_) => setState(() => estimatedMax = false),
+            ),
+            ChoiceChip(
+              label: const Text('e1RM'),
+              selected: estimatedMax,
+              onSelected: (_) => setState(() => estimatedMax = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (chosen != null) ...[
+          DropdownButtonFormField<String>(
+            key: ValueKey(chosen),
+            initialValue: chosen,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: tr(context, 'Exercise', '動作'),
+            ),
+            items: trends.keys
+                .map(
+                  (k) => DropdownMenuItem(
+                    value: k,
+                    child: Text(names[k] ?? k, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) => setState(() => selectedExercise = v),
+          ),
+          const SizedBox(height: 10),
+        ],
+        ForgeTrendCard(
+          points: chosen == null ? const [] : trends[chosen]!,
+          unit: 'kg',
+          description: estimatedMax
+              ? tr(
+                  context,
+                  'Epley estimate · 1–10 reps, non-warm-up sets',
+                  'Epley 估算 · 1–10 次、非暖身組',
+                )
+              : tr(
+                  context,
+                  'Heaviest non-warm-up set by session',
+                  '每次訓練最重非暖身組',
+                ),
+        ),
+      ],
+    );
+    final labels = [
+      s.overview,
+      tr(context, 'History', '紀錄'),
+      tr(context, 'PRs', '紀錄最佳'),
+      tr(context, 'Analytics', '分析'),
+    ];
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            ForgeHeading(
+              title: s.progress,
+              subtitle: tr(
+                context,
+                'Training history and performance',
+                '訓練歷史與表現',
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => tab = i),
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              labels[i],
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: i == tab
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            height: 2,
+                            color: i == tab
+                                ? colors.primary
+                                : colors.outlineVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (tab != 1) ...[
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final d in [7, 30, 90, 0])
+                    ChoiceChip(
+                      label: Text(
+                        d == 0
+                            ? tr(context, 'All', '全部')
+                            : d == 7
+                            ? '1W'
+                            : d == 30
+                            ? '1M'
+                            : '3M',
+                      ),
+                      selected: range == d,
+                      onSelected: (_) => setState(() => range = d),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (tab == 0) ...[
+              LayoutBuilder(
+                builder: (_, b) => Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final m in [
+                      (s.finishedSessions, '${sessions.length}'),
+                      (s.finishedSets, '$sets'),
+                      (tr(context, 'Training time', '訓練時間'), '$minutes min'),
+                      (
+                        tr(context, 'Working volume', '正式組訓練量'),
+                        '${format(volume)} kg',
+                      ),
+                    ])
+                      SizedBox(
+                        width: (b.maxWidth - 12) / 2,
+                        child: ForgePanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(m.$1, style: theme.textTheme.bodySmall),
+                              const SizedBox(height: 8),
+                              Text(m.$2, style: theme.textTheme.titleLarge),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ForgeSection(title: tr(context, 'Strength progress', '力量進度')),
+              strengthTrend(),
+              const SizedBox(height: 20),
+              ForgeSection(title: s.recentWorkouts),
+              if (sessions.isEmpty)
+                Text(s.noHistory, style: theme.textTheme.bodySmall),
+              for (final x in sessions.take(3))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(x.templateName ?? s.history),
+                  subtitle: Text(
+                    MaterialLocalizations.of(context)
+                        .formatMediumDate(x.startedAt.toLocal()),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => detail(x),
+                ),
+            ],
+            if (tab == 1) ...[
+              ForgeSection(title: s.history),
+              if (all.isEmpty) ForgePanel(child: Text(s.noHistory)),
+              for (final x in all) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.fitness_center),
+                  title: Text(x.templateName ?? s.history),
+                  subtitle: Text(
+                    MaterialLocalizations.of(context)
+                        .formatMediumDate(x.startedAt.toLocal()),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => detail(x),
+                ),
+                const Divider(),
+              ],
+              TextButton(
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          WorkoutHistoryPage(database: widget.database),
+                    ),
+                  );
+                  if (mounted) setState(() {});
+                },
+                child: Text(s.calendar),
+              ),
+            ],
+            if (tab == 2) ...[
+              ForgeSection(
+                title: tr(context, 'Heaviest completed sets', '最重完成組'),
+              ),
+              if (records.isEmpty)
+                ForgePanel(
+                  child: Text(
+                    tr(
+                      context,
+                      'Log weighted sets to see records.',
+                      '完成重量訓練組後會顯示紀錄。',
+                    ),
+                  ),
+                ),
+              for (final r in records.values) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.emoji_events_outlined,
+                    color: colors.primary,
+                  ),
+                  title: Text(r.name),
+                  trailing: Text(
+                    '${format(r.kg)} kg × ${r.reps}',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+                const Divider(),
+              ],
+            ],
+            if (tab == 3) ...[
+              ForgeSection(title: tr(context, 'Training intensity', '訓練強度')),
+              ForgePanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$workingSets ${tr(context, 'non-warm-up sets', '非暖身組')}',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Text(
+                      '$failureSets ${tr(context, 'marked failure', '標記力竭')}',
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: workingSets == 0 ? 0 : failureSets / workingSets,
+                    ),
+                    Text(
+                      tr(
+                        context,
+                        'Recorded flags, not a recovery or stimulus score.',
+                        '實際紀錄標記，不代表恢復或刺激評分。',
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              ForgeSection(
+                title: tr(context, 'Primary muscle group sets', '主要肌群組數'),
+              ),
+              Text(
+                tr(
+                  context,
+                  'Non-warm-up sets grouped by current exercise metadata.',
+                  '依目前動作肌群分類統計非暖身組。',
+                ),
+                style: theme.textTheme.bodySmall,
+              ),
+              if (muscleCounts.isEmpty)
+                Text(tr(context, 'No completed sets', '尚無完成組別')),
+              for (final m
+                  in (muscleCounts.entries.toList()
+                    ..sort((a, b) => b.value.compareTo(a.value))))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(m.key)),
+                          Text('${m.value}'),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: workingSets == 0 ? 0 : m.value / workingSets,
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 18),
+              ForgeSection(
+                title: tr(context, 'Completed sets by exercise', '各動作完成組數'),
+              ),
+              if (counts.isEmpty)
+                ForgePanel(
+                  child: Text(
+                    tr(
+                      context,
+                      'Complete a workout to see analysis.',
+                      '完成訓練後即可查看分析。',
+                    ),
+                  ),
+                ),
+              for (final e
+                  in (counts.entries.toList()
+                    ..sort((a, b) => b.value.compareTo(a.value))))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(names[e.key] ?? e.key)),
+                          Text('${e.value}'),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value:
+                            e.value /
+                            counts.values.reduce((a, b) => a > b ? a : b),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

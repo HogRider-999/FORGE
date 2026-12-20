@@ -55,13 +55,12 @@ class RecipeIngredient {
     required double grams,
     required Map<String, double?> per100g,
     String? foodId,
-  }) =>
-      RecipeIngredient(
-        name: name,
-        grams: grams,
-        per100g: per100g,
-        foodId: foodId,
-      );
+  }) => RecipeIngredient(
+    name: name,
+    grams: grams,
+    per100g: per100g,
+    foodId: foodId,
+  );
 }
 
 class RecipeNutrition {
@@ -101,9 +100,9 @@ class RecipeNutrition {
 
   /// 吃了 [grams] 克成品實際攝取多少（用 per100g 換算）。
   Map<String, double?> nutrientsForGrams(double grams) => {
-        for (final e in per100g.entries)
-          e.key: e.value == null ? null : e.value! * grams / 100,
-      };
+    for (final e in per100g.entries)
+      e.key: e.value == null ? null : e.value! * grams / 100,
+  };
 }
 
 class ForgeRecipe {
@@ -143,20 +142,21 @@ class ForgeRecipe {
   /// 整批放大/縮小（備餐煮兩倍、只煮半份）。
   /// 成品總重跟著等比縮放，每 100g 不變，總量和每份跟著變。
   ForgeRecipe scaled(double factor) => ForgeRecipe(
-        name: name,
-        servings: servings * factor,
-        cookedWeightGrams:
-            cookedWeightGrams == null ? null : cookedWeightGrams! * factor,
-        ingredients: [
-          for (final i in ingredients)
-            RecipeIngredient(
-              name: i.name,
-              grams: i.grams * factor,
-              per100g: i.per100g,
-              foodId: i.foodId,
-            ),
-        ],
-      );
+    name: name,
+    servings: servings * factor,
+    cookedWeightGrams: cookedWeightGrams == null
+        ? null
+        : cookedWeightGrams! * factor,
+    ingredients: [
+      for (final i in ingredients)
+        RecipeIngredient(
+          name: i.name,
+          grams: i.grams * factor,
+          per100g: i.per100g,
+          foodId: i.foodId,
+        ),
+    ],
+  );
 
   RecipeNutrition calculate() {
     final warnings = <String>[];
@@ -173,8 +173,10 @@ class ForgeRecipe {
       effective = cooked;
       // 成品重差生重太多通常是打錯字（少打一個 0 之類），提醒但不擋。
       if (raw > 0 && (cooked < raw * 0.3 || cooked > raw * 3)) {
-        warnings.add('成品總重 ${cooked}g 跟食材加總 ${raw}g 差很多，'
-            '確認一下是不是打錯。');
+        warnings.add(
+          '成品總重 ${cooked}g 跟食材加總 ${raw}g 差很多，'
+          '確認一下是不是打錯。',
+        );
       }
     } else if (cooked != null) {
       warnings.add('成品總重應該大於 0，已先用食材克數加總估算。');
@@ -202,11 +204,9 @@ class ForgeRecipe {
     }
 
     Map<String, double?> divideBy(double divisor) => {
-          for (final e in totals.entries)
-            e.key: (e.value == null || divisor <= 0)
-                ? null
-                : e.value! / divisor,
-        };
+      for (final e in totals.entries)
+        e.key: (e.value == null || divisor <= 0) ? null : e.value! / divisor,
+    };
 
     return RecipeNutrition(
       totals: totals,

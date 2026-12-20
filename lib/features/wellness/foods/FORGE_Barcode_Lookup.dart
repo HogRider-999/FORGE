@@ -74,38 +74,38 @@ class CachedFood {
       fat100g != null;
 
   Map<String, Object?> toMap() => {
-        'barcode': barcode,
-        'name': name,
-        'brand': brand,
-        'kcal_100g': kcal100g,
-        'protein': protein100g,
-        'carbs': carbs100g,
-        'fat': fat100g,
-        'sugar': sugar100g,
-        'fiber': fiber100g,
-        'saturated_fat': saturatedFat100g,
-        'sodium_mg': sodiumMg100g,
-        'serving_size': servingGrams,
-        'source': source,
-        'fetched_at': (fetchedAt ?? DateTime.now()).toIso8601String(),
-      };
+    'barcode': barcode,
+    'name': name,
+    'brand': brand,
+    'kcal_100g': kcal100g,
+    'protein': protein100g,
+    'carbs': carbs100g,
+    'fat': fat100g,
+    'sugar': sugar100g,
+    'fiber': fiber100g,
+    'saturated_fat': saturatedFat100g,
+    'sodium_mg': sodiumMg100g,
+    'serving_size': servingGrams,
+    'source': source,
+    'fetched_at': (fetchedAt ?? DateTime.now()).toIso8601String(),
+  };
 
   factory CachedFood.fromMap(Map<String, Object?> m) => CachedFood(
-        barcode: m['barcode'] as String,
-        name: (m['name'] as String?) ?? '',
-        brand: m['brand'] as String?,
-        kcal100g: (m['kcal_100g'] as num?)?.toDouble(),
-        protein100g: (m['protein'] as num?)?.toDouble(),
-        carbs100g: (m['carbs'] as num?)?.toDouble(),
-        fat100g: (m['fat'] as num?)?.toDouble(),
-        sugar100g: (m['sugar'] as num?)?.toDouble(),
-        fiber100g: (m['fiber'] as num?)?.toDouble(),
-        saturatedFat100g: (m['saturated_fat'] as num?)?.toDouble(),
-        sodiumMg100g: (m['sodium_mg'] as num?)?.toDouble(),
-        servingGrams: (m['serving_size'] as num?)?.toDouble(),
-        source: (m['source'] as String?) ?? 'openfoodfacts',
-        fetchedAt: DateTime.tryParse((m['fetched_at'] as String?) ?? ''),
-      );
+    barcode: m['barcode'] as String,
+    name: (m['name'] as String?) ?? '',
+    brand: m['brand'] as String?,
+    kcal100g: (m['kcal_100g'] as num?)?.toDouble(),
+    protein100g: (m['protein'] as num?)?.toDouble(),
+    carbs100g: (m['carbs'] as num?)?.toDouble(),
+    fat100g: (m['fat'] as num?)?.toDouble(),
+    sugar100g: (m['sugar'] as num?)?.toDouble(),
+    fiber100g: (m['fiber'] as num?)?.toDouble(),
+    saturatedFat100g: (m['saturated_fat'] as num?)?.toDouble(),
+    sodiumMg100g: (m['sodium_mg'] as num?)?.toDouble(),
+    servingGrams: (m['serving_size'] as num?)?.toDouble(),
+    source: (m['source'] as String?) ?? 'openfoodfacts',
+    fetchedAt: DateTime.tryParse((m['fetched_at'] as String?) ?? ''),
+  );
 }
 
 /// 用你現有的 sqflite 實作這兩個方法就好，這支檔案不碰你的 DB 結構。
@@ -164,8 +164,9 @@ class BarcodeLookup {
         final request = await client.getUrl(uri);
         request.headers.set(HttpHeaders.userAgentHeader, userAgent);
         request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-        final response =
-            await request.close().timeout(const Duration(seconds: 10));
+        final response = await request.close().timeout(
+          const Duration(seconds: 10),
+        );
         final body = await response.transform(utf8.decoder).join();
         if (response.statusCode == 404) {
           return BarcodeResult(BarcodeStatus.notFound);

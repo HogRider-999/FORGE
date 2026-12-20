@@ -13,16 +13,17 @@ Future<WasmSqlite3>? _loading;
 
 Future<WasmSqlite3> _ensureWasmSqlite() {
   if (_sqlite != null) return Future.value(_sqlite!);
-  return _loading ??= () async {
-    final sqlite = await WasmSqlite3.loadFromUrlString('sqlite3.wasm');
-    _fileSystem = await IndexedDbFileSystem.open(dbName: 'forge_db');
-    sqlite.registerVirtualFileSystem(_fileSystem, makeDefault: true);
-    _sqlite = sqlite;
-    return sqlite;
-  }().catchError((Object error, StackTrace stack) {
-    _loading = null;
-    throw error;
-  });
+  return _loading ??=
+      () async {
+        final sqlite = await WasmSqlite3.loadFromUrlString('sqlite3.wasm');
+        _fileSystem = await IndexedDbFileSystem.open(dbName: 'forge_db');
+        sqlite.registerVirtualFileSystem(_fileSystem, makeDefault: true);
+        _sqlite = sqlite;
+        return sqlite;
+      }().catchError((Object error, StackTrace stack) {
+        _loading = null;
+        throw error;
+      });
 }
 
 CommonDatabase openSyncDatabase(String path) {
@@ -161,7 +162,10 @@ class WebSafetyBackupStore implements SafetyBackupStore {
         }
       }.toJS;
 
-      return ((stored as JSUint8Array).toDart, const _WebSafetyBackupHandle(true));
+      return (
+        (stored as JSUint8Array).toDart,
+        const _WebSafetyBackupHandle(true),
+      );
     } finally {
       db.close();
     }

@@ -68,11 +68,14 @@ class LabelOcrParser {
     final servingsPerPack = _extractServingsPerPack(lines);
 
     // 2) 判斷表格有沒有「每 100 公克」欄：沒有的話，數字預設是「每份」
-    final hasPer100gColumn =
-        lines.any((l) => l.contains('100') && (l.contains('公克') || l.contains('克')));
+    final hasPer100gColumn = lines.any(
+      (l) => l.contains('100') && (l.contains('公克') || l.contains('克')),
+    );
     if (!hasPer100gColumn) {
-      warnings.add('沒看到「每 100 公克」欄，數字先當作「每份」處理，'
-          '請在預覽畫面確認後再換算。');
+      warnings.add(
+        '沒看到「每 100 公克」欄，數字先當作「每份」處理，'
+        '請在預覽畫面確認後再換算。',
+      );
     }
 
     // 3) 逐行用關鍵字 + 數字配對，不要只照 OCR 的行順序讀
@@ -110,19 +113,24 @@ class LabelOcrParser {
     }
 
     if (per100g.isEmpty) {
-      warnings.add('沒解析到任何營養素：可能中文模型沒加、表格反光，'
-          '或拍到的是成分表（只有原料名、沒有數字）。');
+      warnings.add(
+        '沒解析到任何營養素：可能中文模型沒加、表格反光，'
+        '或拍到的是成分表（只有原料名、沒有數字）。',
+      );
     }
     // 合理性檢查：三大營養素熱量加總不應遠高於標示熱量
     final kcal = per100g['kcal'];
     if (kcal != null) {
-      final fromMacros = (per100g['protein'] ?? 0) * 4 +
+      final fromMacros =
+          (per100g['protein'] ?? 0) * 4 +
           (per100g['carbs'] ?? 0) * 4 +
           (per100g['fat'] ?? 0) * 9;
       if (fromMacros > 0 && (kcal - fromMacros).abs() > kcal * 0.35) {
-        warnings.add('熱量與三大營養素對不太上（標示 $kcal kcal，'
-            '由蛋白質/碳水/脂肪推算約 ${fromMacros.toStringAsFixed(0)} kcal），'
-            '可能是每份 / 每 100g 欄位對錯了，請人工確認。');
+        warnings.add(
+          '熱量與三大營養素對不太上（標示 $kcal kcal，'
+          '由蛋白質/碳水/脂肪推算約 ${fromMacros.toStringAsFixed(0)} kcal），'
+          '可能是每份 / 每 100g 欄位對錯了，請人工確認。',
+        );
       }
     }
 
@@ -141,14 +149,24 @@ class LabelOcrParser {
   /// "1O.0"（O 後面是小數點）都修不到，熱量會從 120 被讀成 12。
   static String _normalize(String line) {
     var s = line
-        .replaceAll('０', '0').replaceAll('１', '1').replaceAll('２', '2')
-        .replaceAll('３', '3').replaceAll('４', '4').replaceAll('５', '5')
-        .replaceAll('６', '6').replaceAll('７', '7').replaceAll('８', '8')
-        .replaceAll('９', '9').replaceAll('．', '.').replaceAll('。', '.')
-        .replaceAll('，', ',').trim();
+        .replaceAll('０', '0')
+        .replaceAll('１', '1')
+        .replaceAll('２', '2')
+        .replaceAll('３', '3')
+        .replaceAll('４', '4')
+        .replaceAll('５', '5')
+        .replaceAll('６', '6')
+        .replaceAll('７', '7')
+        .replaceAll('８', '8')
+        .replaceAll('９', '9')
+        .replaceAll('．', '.')
+        .replaceAll('。', '.')
+        .replaceAll('，', ',')
+        .trim();
     final chars = s.split('');
     bool isNumChar(String c) =>
-        c.isNotEmpty && ((c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57) || c == '.');
+        c.isNotEmpty &&
+        ((c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57) || c == '.');
     for (var i = 0; i < chars.length; i++) {
       final c = chars[i];
       if (c != 'O' && c != 'o' && c != 'l' && c != 'I' && c != '|') continue;
@@ -161,11 +179,12 @@ class LabelOcrParser {
     return chars.join();
   }
 
-  static List<double> _numbersIn(String line) => RegExp(r'\d+(?:\.\d+)?')
-      .allMatches(line)
-      .map((m) => double.tryParse(m.group(0)!))
-      .whereType<double>()
-      .toList();
+  static List<double> _numbersIn(String line) =>
+      RegExp(r'\d+(?:\.\d+)?')
+          .allMatches(line)
+          .map((m) => double.tryParse(m.group(0)!))
+          .whereType<double>()
+          .toList();
 
   static double? _extractServingGrams(List<String> lines) {
     for (final line in lines) {

@@ -82,12 +82,7 @@ ForgeDatabase _seededDb() {
     minReps: 6,
     maxReps: 10,
   );
-  programs.setWeekly(
-    's1',
-    'p1',
-    DateTime.now().weekday,
-    't1',
-  );
+  programs.setWeekly('s1', 'p1', DateTime.now().weekday, 't1');
   db.setPreference('selected_training_program', 'p1');
   db.setPreference(
     'dashboard_widget_layout_v1',
@@ -129,109 +124,120 @@ ForgeDatabase _seededDb() {
 
 void main() {
   group('Sleep Insight 3D verification', () {
-    testWidgets('3D owl switches images, breathes only while sleeping, and honors reduced motion', (tester) async {
-      final db = ForgeDatabase.open(':memory:');
-      addTearDown(db.close);
+    testWidgets(
+      '3D owl switches images, breathes only while sleeping, and honors reduced motion',
+      (tester) async {
+        final db = ForgeDatabase.open(':memory:');
+        addTearDown(db.close);
 
-      await tester.pumpWidget(
-        _harness(
-          child: Scaffold(
-            body: SleepLogCard(
-              database: db,
-              onChanged: () {},
-              onSelectDay: (_) {},
+        await tester.pumpWidget(
+          _harness(
+            child: Scaffold(
+              body: SleepLogCard(
+                database: db,
+                onChanged: () {},
+                onSelectDay: (_) {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final scaleFinder = find.descendant(
-        of: find.byKey(const ValueKey('sleep-owl')),
-        matching: find.byType(ScaleTransition),
-      );
-      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+        final scaleFinder = find.descendant(
+          of: find.byKey(const ValueKey('sleep-owl')),
+          matching: find.byType(ScaleTransition),
+        );
+        expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
 
-      // Tap owl to sleep -> sleeping state & breathing starts
-      await tester.tap(find.byKey(const ValueKey('sleep-owl')));
-      await tester.pump();
-      expect(find.text('Sleeping'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        tester.widget<ScaleTransition>(scaleFinder).scale.value,
-        greaterThan(1.0),
-      );
+        // Tap owl to sleep -> sleeping state & breathing starts
+        await tester.tap(find.byKey(const ValueKey('sleep-owl')));
+        await tester.pump();
+        expect(find.text('Sleeping'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          tester.widget<ScaleTransition>(scaleFinder).scale.value,
+          greaterThan(1.0),
+        );
 
-      // Reduced motion disables breathing animation
-      await tester.pumpWidget(
-        _harness(
-          disableAnimations: true,
-          child: Scaffold(
-            body: SleepLogCard(
-              database: db,
-              onChanged: () {},
-              onSelectDay: (_) {},
+        // Reduced motion disables breathing animation
+        await tester.pumpWidget(
+          _harness(
+            disableAnimations: true,
+            child: Scaffold(
+              body: SleepLogCard(
+                database: db,
+                onChanged: () {},
+                onSelectDay: (_) {},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        );
+        await tester.pump();
+        expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
 
-    test('Weight logged in Recovery is shared with Physique on the same date', () async {
-      final db = ForgeDatabase.open(':memory:');
-      addTearDown(db.close);
-      final repo = WellnessRepository(db);
-      final day = WellnessRepository.dateKey(DateTime.now());
-      repo.saveMetrics(day, {'weight': 68.5});
-      expect(repo.metrics(day)['weight'], 68.5);
-    });
+    test(
+      'Weight logged in Recovery is shared with Physique on the same date',
+      () async {
+        final db = ForgeDatabase.open(':memory:');
+        addTearDown(db.close);
+        final repo = WellnessRepository(db);
+        final day = WellnessRepository.dateKey(DateTime.now());
+        repo.saveMetrics(day, {'weight': 68.5});
+        expect(repo.metrics(day)['weight'], 68.5);
+      },
+    );
 
-    testWidgets('Weight edited via Recovery dashboard appears in Physique page', (tester) async {
-      final db = ForgeDatabase.open(':memory:');
-      addTearDown(db.close);
+    testWidgets(
+      'Weight edited via Recovery dashboard appears in Physique page',
+      (tester) async {
+        final db = ForgeDatabase.open(':memory:');
+        addTearDown(db.close);
 
-      await tester.pumpWidget(
-        _harness(
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Recovery')),
-            body: MetricsPage(database: db, recovery: true),
+        await tester.pumpWidget(
+          _harness(
+            child: Scaffold(
+              appBar: AppBar(title: const Text('Recovery')),
+              body: MetricsPage(database: db, recovery: true),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final weightCard = find.text('Weight');
-      await tester.scrollUntilVisible(
-        weightCard,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(weightCard);
-      await tester.pumpAndSettle();
-      await tester.tap(weightCard);
-      await tester.pumpAndSettle();
+        final weightCard = find.text('Weight');
+        await tester.scrollUntilVisible(
+          weightCard,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(weightCard);
+        await tester.pumpAndSettle();
+        await tester.tap(weightCard);
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField).first, '69.2');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('69.2 kg'), findsOneWidget);
+        await tester.enterText(find.byType(TextFormField).first, '69.2');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('69.2 kg'), findsOneWidget);
 
-      // Open Physique on the same date and verify shared Weight row
-      await tester.pumpWidget(
-        _harness(
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Physique')),
-            body: MetricsPage(database: db, recovery: false),
+        // Open Physique on the same date and verify shared Weight row
+        await tester.pumpWidget(
+          _harness(
+            child: Scaffold(
+              appBar: AppBar(title: const Text('Physique')),
+              body: MetricsPage(database: db, recovery: false),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('69.2 kg'), findsWidgets);
-    });
+        );
+        await tester.pump();
+        expect(find.text('69.2 kg'), findsWidgets);
+      },
+    );
 
-    testWidgets('Sleep session editor adds/edits/deletes and rejects overlap', (tester) async {
+    testWidgets('Sleep session editor adds/edits/deletes and rejects overlap', (
+      tester,
+    ) async {
       final db = ForgeDatabase.open(':memory:');
       addTearDown(db.close);
 
@@ -316,211 +322,219 @@ void main() {
   });
 
   group('Full app responsive layout audit (320, 360, 390, 430 & landscape)', () {
-    final presetJson =
-        File('assets/presets/forge_preset_catalog.json').readAsStringSync();
+    final presetJson = File('assets/presets/forge_preset_catalog.json')
+        .readAsStringSync();
 
     for (final width in [320.0, 360.0, 390.0, 430.0]) {
       for (final scale in [1.0, 1.6]) {
-        testWidgets('AppShell, Dashboard, Training, Progress, Nutrition, Recovery at ${width}px, scale $scale', (tester) async {
-          tester.view.physicalSize = Size(width, 800);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'AppShell, Dashboard, Training, Progress, Nutrition, Recovery at ${width}px, scale $scale',
+          (tester) async {
+            tester.view.physicalSize = Size(width, 800);
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          final db = _seededDb();
-          addTearDown(db.close);
+            final db = _seededDb();
+            addTearDown(db.close);
 
-          final captured = <FlutterErrorDetails>[];
-          final prevOnError = FlutterError.onError;
-          FlutterError.onError = (details) {
-            captured.add(details);
-            prevOnError?.call(details);
-          };
-          addTearDown(() => FlutterError.onError = prevOnError);
+            final captured = <FlutterErrorDetails>[];
+            final prevOnError = FlutterError.onError;
+            FlutterError.onError = (details) {
+              captured.add(details);
+              prevOnError?.call(details);
+            };
+            addTearDown(() => FlutterError.onError = prevOnError);
 
-          void assertClean(String label) {
-            final err = tester.takeException();
-            if (err != null || captured.isNotEmpty) {
-              final detail = captured.map((d) => d.toString()).join('\n');
-              captured.clear();
-              fail('$label at $width/$scale: $err\n$detail');
+            void assertClean(String label) {
+              final err = tester.takeException();
+              if (err != null || captured.isNotEmpty) {
+                final detail = captured.map((d) => d.toString()).join('\n');
+                captured.clear();
+                fail('$label at $width/$scale: $err\n$detail');
+              }
             }
-          }
 
-          // 1. AppShell + Home Dashboard (small & wide widgets)
-          await tester.pumpWidget(
-            _harness(
-              textScale: scale,
-              child: AppShell(
-                destinations: [
-                  ShellDestination(
-                    label: 'Home',
-                    icon: Icons.home_outlined,
-                    page: TrainingDashboard(
-                      database: db,
-                      openSettings: () async {},
-                      openTraining: () async {},
-                    ),
-                  ),
-                  ShellDestination(
-                    label: 'Training',
-                    icon: Icons.fitness_center,
-                    page: TrainingWorkspace(database: db),
-                  ),
-                  ShellDestination(
-                    label: 'Progress',
-                    icon: Icons.show_chart,
-                    page: ProgressPage(database: db),
-                  ),
-                  ShellDestination(
-                    label: 'More',
-                    icon: Icons.more_horiz,
-                    page: const SizedBox(),
-                  ),
-                ],
-              ),
-            ),
-          );
-          await tester.pump();
-          assertClean('Dashboard');
-
-          // 2. Switch to Training tab
-          await tester.tap(find.text('Training').last);
-          await tester.pump();
-          assertClean('TrainingWorkspace');
-
-          // 3. Switch to Progress tab (and test all 4 sub-tabs)
-          await tester.tap(find.text('Progress').last);
-          await tester.pump();
-          assertClean('Progress Overview');
-          for (final tabLabel in ['History', 'PRs', 'Analytics']) {
-            await tester.tap(find.text(tabLabel));
-            await tester.pump();
-            assertClean('Progress $tabLabel');
-          }
-
-          // 4. Nutrition page
-          await tester.pumpWidget(
-            _harness(
-              textScale: scale,
-              child: Scaffold(
-                appBar: AppBar(title: const Text('Nutrition')),
-                body: NutritionPage(database: db),
-              ),
-            ),
-          );
-          await tester.pump();
-          assertClean('NutritionPage');
-
-          // 5. Recovery Sleep Insight (at 430px too, plus light mode on 360)
-          await tester.pumpWidget(
-            _harness(
-              textScale: scale,
-              brightness: width == 360 ? Brightness.light : Brightness.dark,
-              locale: width == 360
-                  ? const Locale.fromSubtags(
-                      languageCode: 'zh',
-                      scriptCode: 'Hant',
-                    )
-                  : const Locale('en'),
-              child: Scaffold(
-                appBar: AppBar(title: const Text('Recovery')),
-                body: MetricsPage(database: db, recovery: true),
-              ),
-            ),
-          );
-          await tester.pump();
-          expect(find.byType(SleepInsightSection), findsOneWidget);
-          assertClean('MetricsPage Recovery');
-
-          // 6. Active Workout + Set Table + Keyboard Inset
-          ProgramRepository(db).startTemplate('ws1', 't1', DateTime.now());
-          await tester.pumpWidget(
-            _harness(
-              textScale: scale,
-              viewInsets: const EdgeInsets.only(bottom: 260),
-              child: Scaffold(body: WorkoutPage(database: db)),
-            ),
-          );
-          await tester.pump();
-          assertClean('WorkoutPage');
-
-          // 7. Presets detail preview
-          final catalog = PresetCatalog.parse(presetJson);
-          await tester.pumpWidget(
-            _harness(
-              textScale: scale,
-              child: PresetProgramDetailPage(
-                database: db,
-                catalog: catalog,
-                program: catalog.programs.first,
-              ),
-            ),
-          );
-          await tester.pump();
-          assertClean('PresetProgramDetailPage');
-
-          // 8. ExercisePage, ProgramPage, ConnectPage, BackupPage
-          for (final page in [
-            ExercisePage(database: db),
-            ProgramPage(database: db),
-            ConnectPage(database: db),
-            BackupPage(
-              database: db,
-              files: _FakeBackupFiles(),
-              onRestored: () {},
-            ),
-          ]) {
+            // 1. AppShell + Home Dashboard (small & wide widgets)
             await tester.pumpWidget(
               _harness(
                 textScale: scale,
-                child: Scaffold(
-                  appBar: AppBar(title: Text(ForgeStrings(const Locale('en')).training)),
-                  body: page,
+                child: AppShell(
+                  destinations: [
+                    ShellDestination(
+                      label: 'Home',
+                      icon: Icons.home_outlined,
+                      page: TrainingDashboard(
+                        database: db,
+                        openSettings: () async {},
+                        openTraining: () async {},
+                      ),
+                    ),
+                    ShellDestination(
+                      label: 'Training',
+                      icon: Icons.fitness_center,
+                      page: TrainingWorkspace(database: db),
+                    ),
+                    ShellDestination(
+                      label: 'Progress',
+                      icon: Icons.show_chart,
+                      page: ProgressPage(database: db),
+                    ),
+                    ShellDestination(
+                      label: 'More',
+                      icon: Icons.more_horiz,
+                      page: const SizedBox(),
+                    ),
+                  ],
                 ),
               ),
             );
             await tester.pump();
-            assertClean('${page.runtimeType}');
-          }
+            assertClean('Dashboard');
 
-          await tester.pumpWidget(const SizedBox.shrink());
-        });
+            // 2. Switch to Training tab
+            await tester.tap(find.text('Training').last);
+            await tester.pump();
+            assertClean('TrainingWorkspace');
+
+            // 3. Switch to Progress tab (and test all 4 sub-tabs)
+            await tester.tap(find.text('Progress').last);
+            await tester.pump();
+            assertClean('Progress Overview');
+            for (final tabLabel in ['History', 'PRs', 'Analytics']) {
+              await tester.tap(find.text(tabLabel));
+              await tester.pump();
+              assertClean('Progress $tabLabel');
+            }
+
+            // 4. Nutrition page
+            await tester.pumpWidget(
+              _harness(
+                textScale: scale,
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('Nutrition')),
+                  body: NutritionPage(database: db),
+                ),
+              ),
+            );
+            await tester.pump();
+            assertClean('NutritionPage');
+
+            // 5. Recovery Sleep Insight (at 430px too, plus light mode on 360)
+            await tester.pumpWidget(
+              _harness(
+                textScale: scale,
+                brightness: width == 360 ? Brightness.light : Brightness.dark,
+                locale: width == 360
+                    ? const Locale.fromSubtags(
+                        languageCode: 'zh',
+                        scriptCode: 'Hant',
+                      )
+                    : const Locale('en'),
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('Recovery')),
+                  body: MetricsPage(database: db, recovery: true),
+                ),
+              ),
+            );
+            await tester.pump();
+            expect(find.byType(SleepInsightSection), findsOneWidget);
+            assertClean('MetricsPage Recovery');
+
+            // 6. Active Workout + Set Table + Keyboard Inset
+            ProgramRepository(db).startTemplate('ws1', 't1', DateTime.now());
+            await tester.pumpWidget(
+              _harness(
+                textScale: scale,
+                viewInsets: const EdgeInsets.only(bottom: 260),
+                child: Scaffold(body: WorkoutPage(database: db)),
+              ),
+            );
+            await tester.pump();
+            assertClean('WorkoutPage');
+
+            // 7. Presets detail preview
+            final catalog = PresetCatalog.parse(presetJson);
+            await tester.pumpWidget(
+              _harness(
+                textScale: scale,
+                child: PresetProgramDetailPage(
+                  database: db,
+                  catalog: catalog,
+                  program: catalog.programs.first,
+                ),
+              ),
+            );
+            await tester.pump();
+            assertClean('PresetProgramDetailPage');
+
+            // 8. ExercisePage, ProgramPage, ConnectPage, BackupPage
+            for (final page in [
+              ExercisePage(database: db),
+              ProgramPage(database: db),
+              ConnectPage(database: db),
+              BackupPage(
+                database: db,
+                files: _FakeBackupFiles(),
+                onRestored: () {},
+              ),
+            ]) {
+              await tester.pumpWidget(
+                _harness(
+                  textScale: scale,
+                  child: Scaffold(
+                    appBar: AppBar(
+                      title: Text(ForgeStrings(const Locale('en')).training),
+                    ),
+                    body: page,
+                  ),
+                ),
+              );
+              await tester.pump();
+              assertClean('${page.runtimeType}');
+            }
+
+            await tester.pumpWidget(const SizedBox.shrink());
+          },
+        );
       }
     }
 
-    testWidgets('Landscape 640x360 Recovery & Active Workout with keyboard inset have no overflow', (tester) async {
-      tester.view.physicalSize = const Size(640, 360);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Landscape 640x360 Recovery & Active Workout with keyboard inset have no overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(640, 360);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final db = _seededDb();
-      addTearDown(db.close);
+        final db = _seededDb();
+        addTearDown(db.close);
 
-      await tester.pumpWidget(
-        _harness(
-          textScale: 1.3,
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Recovery')),
-            body: MetricsPage(database: db, recovery: true),
+        await tester.pumpWidget(
+          _harness(
+            textScale: 1.3,
+            child: Scaffold(
+              appBar: AppBar(title: const Text('Recovery')),
+              body: MetricsPage(database: db, recovery: true),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(tester.takeException(), isNull);
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
 
-      ProgramRepository(db).startTemplate('ws_land', 't1', DateTime.now());
-      await tester.pumpWidget(
-        _harness(
-          textScale: 1.3,
-          viewInsets: const EdgeInsets.only(bottom: 140),
-          child: Scaffold(body: WorkoutPage(database: db)),
-        ),
-      );
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        ProgramRepository(db).startTemplate('ws_land', 't1', DateTime.now());
+        await tester.pumpWidget(
+          _harness(
+            textScale: 1.3,
+            viewInsets: const EdgeInsets.only(bottom: 140),
+            child: Scaffold(body: WorkoutPage(database: db)),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   });
 }

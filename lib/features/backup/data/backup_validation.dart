@@ -185,7 +185,8 @@ class BackupValidator {
       'name_snapshot': 'text',
       'measurement_snapshot': 'text',
       'equipment_snapshot': 'text',
-      'target_reps_min': 'int?', 'target_reps_max': 'int?',
+      'target_reps_min': 'int?',
+      'target_reps_max': 'int?',
     },
     'training_sets': {
       'id': 'text',
@@ -196,17 +197,39 @@ class BackupValidator {
       'duration_seconds': 'int?',
       'distance_meters': 'number?',
       'completed': 'int',
-      'set_type':'text', 'rir':'int?', 'rpe':'number?', 'failure':'int', 'technique':'text','set_note':'text',
+      'set_type': 'text',
+      'rir': 'int?',
+      'rpe': 'number?',
+      'failure': 'int',
+      'technique': 'text',
+      'set_note': 'text',
     },
     'food_entries': {
-      'id': 'text', 'day': 'text', 'meal': 'text', 'name': 'text',
-      'kcal': 'number', 'protein': 'number', 'carbs': 'number', 'fat': 'number',
+      'id': 'text',
+      'day': 'text',
+      'meal': 'text',
+      'name': 'text',
+      'kcal': 'number',
+      'protein': 'number',
+      'carbs': 'number',
+      'fat': 'number',
     },
     'daily_metrics': {
-      'day': 'text', 'weight': 'number?', 'body_fat': 'number?', 'waist': 'number?',
-      'sleep': 'number?', 'sleep_quality': 'int?', 'energy': 'int?', 'fatigue': 'int?',
-      'stress': 'int?', 'soreness': 'int?', 'heart_rate': 'int?', 'hrv': 'number?',
-      'steps': 'int?', 'water': 'number?', 'note': 'text',
+      'day': 'text',
+      'weight': 'number?',
+      'body_fat': 'number?',
+      'waist': 'number?',
+      'sleep': 'number?',
+      'sleep_quality': 'int?',
+      'energy': 'int?',
+      'fatigue': 'int?',
+      'stress': 'int?',
+      'soreness': 'int?',
+      'heart_rate': 'int?',
+      'hrv': 'number?',
+      'steps': 'int?',
+      'water': 'number?',
+      'note': 'text',
     },
   };
 
@@ -269,7 +292,8 @@ class BackupValidator {
         manifest['format_version'] is! int ||
         manifest['format_version'] != 1 ||
         manifest['schema_version'] is! int ||
-        (manifest['schema_version'] != 3 && manifest['schema_version'] != 4 &&
+        (manifest['schema_version'] != 3 &&
+            manifest['schema_version'] != 4 &&
             manifest['schema_version'] != ForgeDatabase.schemaVersion)) {
       throw const FormatException('Unsupported backup format');
     }
@@ -282,7 +306,8 @@ class BackupValidator {
         !timestamp.isUtc ||
         modules is! List ||
         modules.length != (manifest['schema_version'] == 5 ? 4 : 2) ||
-        (manifest['schema_version'] == 5 && !modules.toSet().containsAll({'nutrition','wellness'})) ||
+        (manifest['schema_version'] == 5 &&
+            !modules.toSet().containsAll({'nutrition', 'wellness'})) ||
         !modules.toSet().containsAll({'preferences', 'training'}) ||
         units is! Map ||
         units.length != 3 ||
@@ -303,7 +328,9 @@ class BackupValidator {
     final rawPayload = jsonDecode(utf8.decode(dataBytes));
     final sourceColumns = manifest['schema_version'] == 3
         ? _columnsV3
-        : manifest['schema_version'] == 4 ? _columnsV4 : _columns;
+        : manifest['schema_version'] == 4
+        ? _columnsV4
+        : _columns;
     if (rawPayload is! Map<String, dynamic> ||
         rawPayload.length != sourceColumns.length ||
         !rawPayload.keys.toSet().containsAll(sourceColumns.keys)) {
@@ -344,10 +371,46 @@ class BackupValidator {
           .toList();
     }
     if (manifest['schema_version'] != 5) {
-      payload['exercises'] = (payload['exercises'] as List).map((row) => <String,dynamic>{...row as Map<String,dynamic>, 'muscle':'', 'favorite':0}).toList();
-      payload['template_exercises'] = (payload['template_exercises'] as List).map((row) => <String,dynamic>{...row as Map<String,dynamic>, 'target_reps_min':null, 'target_reps_max':null}).toList();
-      payload['session_exercises']=(payload['session_exercises'] as List).map((r)=><String,dynamic>{...r as Map<String,dynamic>,'target_reps_min':null,'target_reps_max':null}).toList();
-      payload['training_sets']=(payload['training_sets'] as List).map((r)=><String,dynamic>{...r as Map<String,dynamic>,'set_type':'working','rir':null,'rpe':null,'failure':0,'technique':'','set_note':''}).toList();
+      payload['exercises'] = (payload['exercises'] as List)
+          .map(
+            (row) => <String, dynamic>{
+              ...row as Map<String, dynamic>,
+              'muscle': '',
+              'favorite': 0,
+            },
+          )
+          .toList();
+      payload['template_exercises'] = (payload['template_exercises'] as List)
+          .map(
+            (row) => <String, dynamic>{
+              ...row as Map<String, dynamic>,
+              'target_reps_min': null,
+              'target_reps_max': null,
+            },
+          )
+          .toList();
+      payload['session_exercises'] = (payload['session_exercises'] as List)
+          .map(
+            (r) => <String, dynamic>{
+              ...r as Map<String, dynamic>,
+              'target_reps_min': null,
+              'target_reps_max': null,
+            },
+          )
+          .toList();
+      payload['training_sets'] = (payload['training_sets'] as List)
+          .map(
+            (r) => <String, dynamic>{
+              ...r as Map<String, dynamic>,
+              'set_type': 'working',
+              'rir': null,
+              'rpe': null,
+              'failure': 0,
+              'technique': '',
+              'set_note': '',
+            },
+          )
+          .toList();
       payload['food_entries'] = <Object>[];
       payload['daily_metrics'] = <Object>[];
     }
@@ -389,7 +452,8 @@ class BackupValidator {
           }
           if (table == 'food_entries' || table == 'daily_metrics') {
             final day = row['day'] as String;
-            if (!WellnessRepository.validDay(day)) throw const FormatException('Invalid log date');
+            if (!WellnessRepository.validDay(day))
+              throw const FormatException('Invalid log date');
           }
           if (table == 'workout_sessions') {
             final start = DateTime.tryParse(row['started_at_utc'] as String);

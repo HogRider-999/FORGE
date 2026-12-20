@@ -70,22 +70,22 @@ class TaiwanFood {
       fat100g != null;
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'name_zh': nameZh,
-        'alias': alias,
-        'name_en': nameEn,
-        'category': category,
-        'description': description,
-        'kcal_100g': kcal100g,
-        'protein_100g': protein100g,
-        'carbs_100g': carbs100g,
-        'fat_100g': fat100g,
-        'fiber_100g': fiber100g,
-        'sugar_100g': sugar100g,
-        'saturated_fat_100g': saturatedFat100g,
-        'sodium_mg_100g': sodiumMg100g,
-        'source': 'taiwan_fda',
-      };
+    'id': id,
+    'name_zh': nameZh,
+    'alias': alias,
+    'name_en': nameEn,
+    'category': category,
+    'description': description,
+    'kcal_100g': kcal100g,
+    'protein_100g': protein100g,
+    'carbs_100g': carbs100g,
+    'fat_100g': fat100g,
+    'fiber_100g': fiber100g,
+    'sugar_100g': sugar100g,
+    'saturated_fat_100g': saturatedFat100g,
+    'sodium_mg_100g': sodiumMg100g,
+    'source': 'taiwan_fda',
+  };
 }
 
 class TaiwanFdaResult {
@@ -136,12 +136,15 @@ class TaiwanFdaImport {
     final rows = _extractRows(decoded);
     if (rows.isEmpty) {
       return TaiwanFdaResult(
-          [], '解析出 0 列。回傳型別: ${decoded.runtimeType}，先看原始內容前 500 字。');
+        [],
+        '解析出 0 列。回傳型別: ${decoded.runtimeType}，先看原始內容前 500 字。',
+      );
     }
     final keys = rows.first.keys.toList();
     final foods = _isLongFormat(keys) ? _parseLong(rows) : _parseWide(rows);
     final core = foods.where((f) => f.hasCore).length;
-    final summary = '欄位: ${keys.join(', ')}\n'
+    final summary =
+        '欄位: ${keys.join(', ')}\n'
         '原始列數: ${rows.length}，食物筆數: ${foods.length}（預期約 2,213），'
         '核心營養素齊全: $core';
     return TaiwanFdaResult(foods, summary);
@@ -169,13 +172,13 @@ class TaiwanFdaImport {
   }
 
   static bool _isLongFormat(List<String> keys) =>
-      keys.any((k) => k.contains('分析項')) &&
-      keys.any((k) => k.contains('含量'));
+      keys.any((k) => k.contains('分析項')) && keys.any((k) => k.contains('含量'));
 
   static String? _pick(Map<String, dynamic> row, List<String> candidates) {
     for (final c in candidates) {
       final v = row[c];
-      if (v != null && v.toString().trim().isNotEmpty) return v.toString().trim();
+      if (v != null && v.toString().trim().isNotEmpty)
+        return v.toString().trim();
     }
     // 候選名全 miss 時退一步：欄位名包含候選字串也算。
     for (final entry in row.entries) {
@@ -196,13 +199,13 @@ class TaiwanFdaImport {
   }
 
   static TaiwanFood _baseFood(Map<String, dynamic> row) => TaiwanFood(
-        id: _pick(row, ['整合編號', '編號']) ?? '',
-        nameZh: _pick(row, ['樣品名稱', '食品名稱', '名稱']) ?? '',
-        alias: _pick(row, ['俗名', '樣品中文俗名', '中文俗名']),
-        nameEn: _pick(row, ['樣品英文名稱', '英文名稱']),
-        category: _pick(row, ['食品分類', '分類']),
-        description: _pick(row, ['內容物描述', '樣品內容物描述']),
-      );
+    id: _pick(row, ['整合編號', '編號']) ?? '',
+    nameZh: _pick(row, ['樣品名稱', '食品名稱', '名稱']) ?? '',
+    alias: _pick(row, ['俗名', '樣品中文俗名', '中文俗名']),
+    nameEn: _pick(row, ['樣品英文名稱', '英文名稱']),
+    category: _pick(row, ['食品分類', '分類']),
+    description: _pick(row, ['內容物描述', '樣品內容物描述']),
+  );
 
   static void _setNutrient(TaiwanFood food, String field, double? value) {
     if (value == null) return;
@@ -255,8 +258,7 @@ class TaiwanFdaImport {
       if (base.id.isEmpty || base.nameZh.isEmpty) continue;
       final food = byId.putIfAbsent(base.id, () => base);
       final analysis = _pick(row, ['分析項', '分析項目']);
-      final value = _num(_pick(
-          row, ['每100克含量', '每100公克含量', '每100克', '含量']));
+      final value = _num(_pick(row, ['每100克含量', '每100公克含量', '每100克', '含量']));
       if (analysis == null || value == null) continue;
       final field = _fieldForNutrientName(analysis);
       if (field == 'kcalCorrected') {

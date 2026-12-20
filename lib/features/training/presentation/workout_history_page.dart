@@ -264,7 +264,17 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                         if (mounted && value != null) await apply(set: value);
                       },
                 title: Text(s.setLabel(index + 1)),
-                subtitle: Text([_setSummary(s,entry),entry.type.name,if(entry.rir!=null)'RIR ${entry.rir}',if(entry.rpe!=null)'RPE ${entry.rpe}',if(entry.failure)'Failure',if(entry.technique.isNotEmpty)entry.technique,if(entry.note.isNotEmpty)entry.note].join(' · ')),
+                subtitle: Text(
+                  [
+                    _setSummary(s, entry),
+                    entry.type.name,
+                    if (entry.rir != null) 'RIR ${entry.rir}',
+                    if (entry.rpe != null) 'RPE ${entry.rpe}',
+                    if (entry.failure) 'Failure',
+                    if (entry.technique.isNotEmpty) entry.technique,
+                    if (entry.note.isNotEmpty) entry.note,
+                  ].join(' · '),
+                ),
                 trailing: Icon(
                   entry.completed
                       ? Icons.check_circle_outline

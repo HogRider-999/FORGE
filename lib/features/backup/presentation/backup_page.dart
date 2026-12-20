@@ -156,8 +156,12 @@ class _BackupPageState extends State<BackupPage> {
                     preview.counts['training_sets']!,
                   ),
                 ),
-                Text('${tr(context,'Food entries','飲食紀錄')}: ${preview.counts['food_entries']??0}'),
-                Text('${tr(context,'Daily metrics','每日測量')}: ${preview.counts['daily_metrics']??0}'),
+                Text(
+                  '${tr(context, 'Food entries', '飲食紀錄')}: ${preview.counts['food_entries'] ?? 0}',
+                ),
+                Text(
+                  '${tr(context, 'Daily metrics', '每日測量')}: ${preview.counts['daily_metrics'] ?? 0}',
+                ),
                 const SizedBox(height: 16),
                 Text(strings.importConfirm),
               ],

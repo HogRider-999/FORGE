@@ -195,8 +195,8 @@ class WorkoutController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void insertWarmups(String exerciseId,List<WorkoutSet> sets){
-    workouts.insertWarmups(exerciseId,sets);
+  void insertWarmups(String exerciseId, List<WorkoutSet> sets) {
+    workouts.insertWarmups(exerciseId, sets);
     notifyListeners();
   }
 
@@ -232,13 +232,15 @@ class WorkoutController extends ChangeNotifier {
 
   void finish(String sessionId) {
     workouts.finish(sessionId, DateTime.now());
-    if(restRemaining(sessionId)!=null)database.setPreference('rest_timer','');
+    if (restRemaining(sessionId) != null)
+      database.setPreference('rest_timer', '');
     notifyListeners();
   }
 
   void discard(String sessionId) {
     workouts.discardActive(sessionId);
-    if(restRemaining(sessionId)!=null)database.setPreference('rest_timer','');
+    if (restRemaining(sessionId) != null)
+      database.setPreference('rest_timer', '');
     notifyListeners();
   }
 

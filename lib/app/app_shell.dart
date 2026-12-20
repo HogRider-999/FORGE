@@ -55,10 +55,7 @@ class _AppShellState extends State<AppShell> {
           tween: Tween<double>(begin: animate ? 0.42 : 1.0, end: 1.0),
           duration: animate ? const Duration(milliseconds: 180) : Duration.zero,
           curve: _motionCurve,
-          child: KeyedSubtree(
-            key: PageStorageKey<int>(selected),
-            child: page,
-          ),
+          child: KeyedSubtree(key: PageStorageKey<int>(selected), child: page),
           builder: (context, opacity, child) => Opacity(
             opacity: MediaQuery.disableAnimationsOf(context) ? 1.0 : opacity,
             child: child,
@@ -97,7 +94,8 @@ class _AppShellState extends State<AppShell> {
                   padding: const EdgeInsets.all(5),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final slotWidth = constraints.maxWidth / destinations.length;
+                      final slotWidth =
+                          constraints.maxWidth / destinations.length;
                       return Stack(
                         fit: StackFit.expand,
                         clipBehavior: Clip.hardEdge,
@@ -138,10 +136,13 @@ class _AppShellState extends State<AppShell> {
                                         splashColor: Colors.transparent,
                                         highlightColor: Colors.transparent,
                                         hoverColor: Colors.transparent,
-                                        focusColor: colors.onSurface.withValues(alpha: 0.07),
+                                        focusColor: colors.onSurface.withValues(
+                                          alpha: 0.07,
+                                        ),
                                         child: ExcludeSemantics(
                                           child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
                                               Icon(
                                                 item.icon,
@@ -152,21 +153,27 @@ class _AppShellState extends State<AppShell> {
                                               ),
                                               const SizedBox(height: 3),
                                               Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 3,
+                                                    ),
                                                 child: Text(
                                                   item.label,
                                                   textAlign: TextAlign.center,
                                                   maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     fontSize: 11,
                                                     height: 1.2,
-                                                    fontWeight: index == selected
+                                                    fontWeight:
+                                                        index == selected
                                                         ? FontWeight.w600
                                                         : FontWeight.w400,
                                                     color: index == selected
                                                         ? colors.onSurface
-                                                        : colors.onSurfaceVariant,
+                                                        : colors
+                                                              .onSurfaceVariant,
                                                   ),
                                                 ),
                                               ),

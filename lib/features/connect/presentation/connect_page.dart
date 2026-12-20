@@ -1,84 +1,326 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key, required this.database});
   final ForgeDatabase database;
-  @override State<ConnectPage> createState()=>_ConnectPageState();
+  @override
+  State<ConnectPage> createState() => _ConnectPageState();
 }
+
 class _ConnectPageState extends State<ConnectPage> {
-  late final repo=ForgeConnectRepository(widget.database);
-  bool training=true, nutrition=false, recovery=false, busy=false;
-  int days=28;
+  late final repo = ForgeConnectRepository(widget.database);
+  bool training = true, nutrition = false, recovery = false, busy = false;
+  int days = 28;
   String? source;
   ForgePlan? plan;
-  void message(String value){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));}
-  Future<void> export() async {
-    setState(()=>busy=true);
-    try {
-      final data=repo.snapshot(now:DateTime.now(),days:days,training:training,nutrition:nutrition,recovery:recovery);
-      final name='forge_snapshot_${WellnessRepository.dateKey(DateTime.now())}.json';
-      final saved=await FilePicker.saveFile(fileName:name,mimeType:'application/json',bytes:Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data))));
-      if(saved!=null&&mounted)message(tr(context,'Snapshot exported. Share only with assistants you trust.','已匯出快照，請僅分享給信任的助理。'));
-    }catch(e){message('Export: $e');}finally{if(mounted)setState(()=>busy=false);}
+  void message(String value) {
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(value)));
   }
-  Future<void> load() async {
-    setState((){busy=true;source=null;plan=null;});
+
+  Future<void> export() async {
+    setState(() => busy = true);
     try {
-      final file=await FilePicker.pickFile(type:FileType.custom,allowedExtensions:['json']);
-      if(file==null)return;
-      final length=file.lengthSync();
-      if(length!=null&&length>ForgeConnectRepository.maxPlanBytes)throw const FormatException('Plan too large');
-      final bytes=BytesBuilder(copy:false);
-      await for(final chunk in file.readAsByteStream()){
-        if(bytes.length+chunk.length>ForgeConnectRepository.maxPlanBytes)throw const FormatException('Plan too large');
+      final data = repo.snapshot(
+        now: DateTime.now(),
+        days: days,
+        training: training,
+        nutrition: nutrition,
+        recovery: recovery,
+      );
+      final name =
+          'forge_snapshot_${WellnessRepository.dateKey(DateTime.now())}.json';
+      final saved = await FilePicker.saveFile(
+        fileName: name,
+        mimeType: 'application/json',
+        bytes: Uint8List.fromList(
+          utf8.encode(const JsonEncoder.withIndent('  ').convert(data)),
+        ),
+      );
+      if (saved != null && mounted)
+        message(
+          tr(
+            context,
+            'Snapshot exported. Share only with assistants you trust.',
+            '已匯出快照，請僅分享給信任的助理。',
+          ),
+        );
+    } catch (e) {
+      message('Export: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      source = null;
+      plan = null;
+    });
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (file == null) return;
+      final length = file.lengthSync();
+      if (length != null && length > ForgeConnectRepository.maxPlanBytes)
+        throw const FormatException('Plan too large');
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in file.readAsByteStream()) {
+        if (bytes.length + chunk.length > ForgeConnectRepository.maxPlanBytes)
+          throw const FormatException('Plan too large');
         bytes.add(chunk);
       }
-      final draft=utf8.decode(bytes.takeBytes());
-      final checked=repo.validatePlan(draft);
-      if(mounted)setState((){source=draft;plan=checked;});
-    }catch(e){message('Import: $e');}finally{if(mounted)setState(()=>busy=false);}
+      final draft = utf8.decode(bytes.takeBytes());
+      final checked = repo.validatePlan(draft);
+      if (mounted)
+        setState(() {
+          source = draft;
+          plan = checked;
+        });
+    } catch (e) {
+      message('Import: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
+
   Future<void> apply() async {
-    final draft=source;
-    if(draft==null||plan==null)return;
-    final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr(ctx,'Apply reviewed plan?','套用已審查計畫？')),
-      content:Text(tr(ctx,'A new program is created without changing existing programs. If included, nutrition targets replace your current targets.','將新增課表，不修改既有課表；若包含營養目標，將取代目前目標。')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr(ctx,'Cancel','取消'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(ctx,'Apply','套用')))]));
-    if(!mounted||approved!=true||source!=draft)return;
-    try{repo.applyPlan(draft);setState((){source=null;plan=null;});message(tr(context,'Plan applied. Choose the new program from Training.','計畫已套用，請至 Training 選擇新課表。'));}catch(e){message('Apply: $e');}
-  }
-  @override Widget build(BuildContext context) {
-    final draft=plan, old=WellnessRepository(widget.database).targets;
-    return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:ListView(padding:const EdgeInsets.all(16),children:[
-      ForgeHeading(title:'FORGE Connect',subtitle:tr(context,'Local file exchange · no automatic uploads','本機檔案交換 · 不會自動上傳')),
-      const SizedBox(height:16),
-      ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text(tr(context,'Export assistant snapshot','匯出助理資料快照'),style:Theme.of(context).textTheme.titleMedium),
-        Text(tr(context,'The active exercise catalog is always included. Choose which private history to share. Free-text health notes are excluded.','一律包含可用動作庫；自行選擇要分享的私人紀錄。不包含健康備註。')),
-        const SizedBox(height:12),DropdownButtonFormField<int>(initialValue:days,decoration:InputDecoration(labelText:tr(context,'History range','紀錄範圍')),items:[for(final n in [7,14,28,60,90])DropdownMenuItem(value:n,child:Text('$n ${tr(context,'days','天')}'))],onChanged:busy?null:(n){if(n!=null)setState(()=>days=n);}),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Training & programs','訓練及課表')),value:training,onChanged:busy?null:(v)=>setState(()=>training=v)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Daily nutrition totals','每日飲食總量')),value:nutrition,onChanged:busy?null:(v)=>setState(()=>nutrition=v)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Recovery & physique','恢復與體態')),value:recovery,onChanged:busy?null:(v)=>setState(()=>recovery=v)),
-        FilledButton.icon(onPressed:busy?null:export,icon:const Icon(Icons.file_upload_outlined),label:Text(tr(context,'Export JSON','匯出 JSON'))),
-      ])),const SizedBox(height:16),
-      ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Text(tr(context,'Import reviewed plan','匯入計畫'),style:Theme.of(context).textTheme.titleMedium),
-        Text(tr(context,'Ask your assistant for a forge.plan.v1 JSON file. Review all changes before applying.','請助理產生 forge.plan.v1 JSON，先檢查所有變更再套用。')),
-        const SizedBox(height:12),OutlinedButton.icon(onPressed:busy?null:load,icon:const Icon(Icons.file_download_outlined),label:Text(tr(context,'Choose plan JSON','選擇計畫 JSON'))),
-        if(draft!=null)...[
-          const SizedBox(height:12),Text(tr(context,'Review pending changes','審查待套用變更'),style:Theme.of(context).textTheme.titleSmall),
-          if(draft.name!=null)...[Text(draft.name!,style:Theme.of(context).textTheme.titleLarge),for(final day in draft.days)...[const Divider(),Text('${(Localizations.localeOf(context).languageCode=='zh'?['週一','週二','週三','週四','週五','週六','週日']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])[day.weekday-1]} · ${day.name}',style:Theme.of(context).textTheme.titleSmall),for(final e in day.exercises)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${e.name} · ${e.sets} ${tr(context,'sets','組')}${e.min==null?'':' × ${e.min}–${e.max}'}'))]],
-          if(draft.targets!=null)...[const Divider(),Text(tr(context,'Current → proposed nutrition targets','目前 → 建議營養目標')),for(final item in [('kcal',old?.kcal,draft.targets!.kcal),('Protein',old?.protein,draft.targets!.protein),('Carbs',old?.carbs,draft.targets!.carbs),('Fat',old?.fat,draft.targets!.fat)])Text('${item.$1}: ${item.$2?.toStringAsFixed(0)??'—'} → ${item.$3.toStringAsFixed(0)}')],
-          const SizedBox(height:12),FilledButton(onPressed:busy?null:apply,child:Text(tr(context,'Confirm & apply','確認套用'))),
-          TextButton(onPressed:()=>setState((){source=null;plan=null;}),child:Text(tr(context,'Discard preview','取消預覽'))),
+    final draft = source;
+    if (draft == null || plan == null) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(ctx, 'Apply reviewed plan?', '套用已審查計畫？')),
+        content: Text(
+          tr(
+            ctx,
+            'A new program is created without changing existing programs. If included, nutrition targets replace your current targets.',
+            '將新增課表，不修改既有課表；若包含營養目標，將取代目前目標。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(ctx, 'Cancel', '取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(ctx, 'Apply', '套用')),
+          ),
         ],
-      ])),const SizedBox(height:16),Text(tr(context,'Direct ChatGPT connection is not configured. You can use exported files without a plugin.','尚未連接 ChatGPT，可不透過 Plugin 直接使用匯出的檔案。'),style:Theme.of(context).textTheme.bodySmall),
-    ])));
+      ),
+    );
+    if (!mounted || approved != true || source != draft) return;
+    try {
+      repo.applyPlan(draft);
+      setState(() {
+        source = null;
+        plan = null;
+      });
+      message(
+        tr(
+          context,
+          'Plan applied. Choose the new program from Training.',
+          '計畫已套用，請至 Training 選擇新課表。',
+        ),
+      );
+    } catch (e) {
+      message('Apply: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = plan, old = WellnessRepository(widget.database).targets;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ForgeHeading(
+              title: 'FORGE Connect',
+              subtitle: tr(
+                context,
+                'Local file exchange · no automatic uploads',
+                '本機檔案交換 · 不會自動上傳',
+              ),
+            ),
+            const SizedBox(height: 16),
+            ForgePanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tr(context, 'Export assistant snapshot', '匯出助理資料快照'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    tr(
+                      context,
+                      'The active exercise catalog is always included. Choose which private history to share. Free-text health notes are excluded.',
+                      '一律包含可用動作庫；自行選擇要分享的私人紀錄。不包含健康備註。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: days,
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'History range', '紀錄範圍'),
+                    ),
+                    items: [
+                      for (final n in [7, 14, 28, 60, 90])
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text('$n ${tr(context, 'days', '天')}'),
+                        ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (n) {
+                            if (n != null) setState(() => days = n);
+                          },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr(context, 'Training & programs', '訓練及課表')),
+                    value: training,
+                    onChanged: busy
+                        ? null
+                        : (v) => setState(() => training = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      tr(context, 'Daily nutrition totals', '每日飲食總量'),
+                    ),
+                    value: nutrition,
+                    onChanged: busy
+                        ? null
+                        : (v) => setState(() => nutrition = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr(context, 'Recovery & physique', '恢復與體態')),
+                    value: recovery,
+                    onChanged: busy
+                        ? null
+                        : (v) => setState(() => recovery = v),
+                  ),
+                  FilledButton.icon(
+                    onPressed: busy ? null : export,
+                    icon: const Icon(Icons.file_upload_outlined),
+                    label: Text(tr(context, 'Export JSON', '匯出 JSON')),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            ForgePanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tr(context, 'Import reviewed plan', '匯入計畫'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    tr(
+                      context,
+                      'Ask your assistant for a forge.plan.v1 JSON file. Review all changes before applying.',
+                      '請助理產生 forge.plan.v1 JSON，先檢查所有變更再套用。',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : load,
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: Text(tr(context, 'Choose plan JSON', '選擇計畫 JSON')),
+                  ),
+                  if (draft != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr(context, 'Review pending changes', '審查待套用變更'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    if (draft.name != null) ...[
+                      Text(
+                        draft.name!,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      for (final day in draft.days) ...[
+                        const Divider(),
+                        Text(
+                          '${(Localizations.localeOf(context).languageCode == 'zh' ? ['週一', '週二', '週三', '週四', '週五', '週六', '週日'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])[day.weekday - 1]} · ${day.name}',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        for (final e in day.exercises)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Text(
+                              '${e.name} · ${e.sets} ${tr(context, 'sets', '組')}${e.min == null ? '' : ' × ${e.min}–${e.max}'}',
+                            ),
+                          ),
+                      ],
+                    ],
+                    if (draft.targets != null) ...[
+                      const Divider(),
+                      Text(
+                        tr(
+                          context,
+                          'Current → proposed nutrition targets',
+                          '目前 → 建議營養目標',
+                        ),
+                      ),
+                      for (final item in [
+                        ('kcal', old?.kcal, draft.targets!.kcal),
+                        ('Protein', old?.protein, draft.targets!.protein),
+                        ('Carbs', old?.carbs, draft.targets!.carbs),
+                        ('Fat', old?.fat, draft.targets!.fat),
+                      ])
+                        Text(
+                          '${item.$1}: ${item.$2?.toStringAsFixed(0) ?? '—'} → ${item.$3.toStringAsFixed(0)}',
+                        ),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: busy ? null : apply,
+                      child: Text(tr(context, 'Confirm & apply', '確認套用')),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        source = null;
+                        plan = null;
+                      }),
+                      child: Text(tr(context, 'Discard preview', '取消預覽')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr(
+                context,
+                'Direct ChatGPT connection is not configured. You can use exported files without a plugin.',
+                '尚未連接 ChatGPT，可不透過 Plugin 直接使用匯出的檔案。',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

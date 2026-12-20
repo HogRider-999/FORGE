@@ -11,6 +11,7 @@
 
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
+
 import 'FORGE_Label_OCR_Parser.dart';
 
 /// 掃描結果：同時回傳 Raw 文字（除錯用）和解析結果（顯示用）。
@@ -65,8 +66,7 @@ class LabelOcrScanner {
     // iOS: Podfile / SPM 加 GoogleMLKit/TextRecognitionChinese
     // 沒加會直接拋錯或回傳空的，這就是上次「都掃不到」最可能的原因。
     // 第一次用 Chinese 模型時，手機需要連網下載模型一次，之後離線也能用。
-    final recognizer =
-        TextRecognizer(script: TextRecognitionScript.chinese);
+    final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
     try {
       final result = await recognizer.processImage(input);
 
@@ -92,8 +92,9 @@ class LabelOcrScanner {
       // 如果 Chinese 掃不到任何東西，Fallback 試一次 Latin（數字和英文還是認得到）
       List<String> effectiveLines = lines;
       if (lines.isEmpty) {
-        final latinRecognizer =
-            TextRecognizer(script: TextRecognitionScript.latin);
+        final latinRecognizer = TextRecognizer(
+          script: TextRecognitionScript.latin,
+        );
         try {
           final latinResult = await latinRecognizer.processImage(input);
           effectiveLines = [
