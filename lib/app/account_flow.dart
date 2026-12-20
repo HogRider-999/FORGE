@@ -1,0 +1,645 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+
+import '../core/forge_components.dart';
+import '../core/today_art.dart';
+import '../infrastructure/forge_database.dart';
+
+class AccountLanguage extends StatelessWidget {
+  const AccountLanguage({super.key, required this.onLanguage});
+  final ValueChanged<String> onLanguage;
+  @override
+  Widget build(BuildContext context) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    return TextButton.icon(
+      onPressed: () {
+        try {
+          onLanguage(zh ? 'en' : 'zh');
+        } catch (_) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                tr(context, 'Could not switch languages.', '無法切換語言。'),
+              ),
+            ),
+          );
+        }
+      },
+      icon: const Icon(Icons.translate, size: 18),
+      label: Text(zh ? 'English' : '繁體中文'),
+    );
+  }
+}
+
+class AccountFlow extends StatefulWidget {
+  const AccountFlow({
+    super.key,
+    required this.database,
+    required this.onLanguage,
+    required this.onDone,
+    this.editing = false,
+  });
+  final ForgeDatabase database;
+  final ValueChanged<String> onLanguage;
+  final VoidCallback onDone;
+  final bool editing;
+  @override
+  State<AccountFlow> createState() => _AccountFlowState();
+}
+
+class _AccountFlowState extends State<AccountFlow> {
+  LocalAccount get account => LocalAccount(widget.database);
+  late final Map<String, String> draft;
+  late final TextEditingController nickname;
+  late int step;
+  bool saving = false;
+  String t(String en, String zh) => tr(context, en, zh);
+  bool get zh => Localizations.localeOf(context).languageCode == 'zh';
+  static const fields = [
+    'nickname',
+    'wake',
+    'bed',
+    'goal',
+    'plan',
+    'start',
+    'weeks',
+  ];
+  List<String> get titles => [
+    t('Nickname', '暱稱'),
+    t('Wake-up time', '起床時間'),
+    t('Bedtime', '就寢時間'),
+    t('Goal', '目標'),
+    t('Training program', '訓練課表'),
+    t('Start date', '開始日期'),
+    t('Duration', '持續時間'),
+  ];
+  Map<String, String> get defaults => {
+    ...LocalAccount.defaults,
+    'start': WellnessRepository.dateKey(DateTime.now()),
+    'plan': account.selected.isEmpty ? 'new:upper' : account.selected,
+  };
+  @override
+  void initState() {
+    super.initState();
+    step = widget.editing ? fields.length : -2;
+    draft = account.read();
+    nickname = TextEditingController(text: draft['nickname']);
+  }
+
+  @override
+  void dispose() {
+    nickname.dispose();
+    super.dispose();
+  }
+
+  void jump(int n) {
+    FocusScope.of(context).unfocus();
+    setState(() => step = n);
+  }
+
+  void fill() {
+    for (final e in defaults.entries) {
+      if ((draft[e.key] ?? '').isEmpty) draft[e.key] = e.value;
+    }
+    jump(fields.length);
+  }
+
+  bool reviewing = false;
+  void advance() {
+    jump(reviewing || widget.editing ? fields.length : step + 1);
+  }
+
+  void save() {
+    if (saving) return;
+    saving = true;
+    try {
+      account.complete(draft, zh: zh);
+    } catch (_) {
+      saving = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('Could not save. Try again.', '儲存失敗，請再試一次。'))),
+      );
+      return;
+    }
+    widget.onDone();
+  }
+
+  void back() {
+    if (widget.editing && step == fields.length) {
+      Navigator.pop(context);
+      return;
+    }
+    if (step < fields.length && (reviewing || widget.editing)) {
+      jump(fields.length);
+      return;
+    }
+    reviewing = false;
+    jump(step - 1);
+  }
+
+  Map<String, String> get goals => {
+    'bulk': t('Bulk', '增肌'),
+    'cut': t('Cut', '減脂'),
+    'maintain': t('Maintain', '維持'),
+  };
+  Map<String, String> get programs => {
+    for (final p in ProgramRepository(widget.database).programs()) p.id: p.name,
+    for (final p in LocalAccount.plans.entries)
+      if (!ProgramRepository(widget.database).programs().any(
+        (v) => v.id == widget.database.preference('rhythm_seed_${p.key}'),
+      ))
+        'new:${p.key}': zh ? p.value.$2 : p.value.$1,
+    LocalAccount.free: t('Free training', '自由訓練'),
+  };
+  String value(String key) {
+    final v = draft[key] ?? '';
+    if (v.isEmpty) return t('Not set', '未設定');
+    if (key == 'plan') return programs[v] ?? t('Not set', '未設定');
+    if (key == 'goal') return goals[v] ?? '—';
+    if (key == 'weeks') return zh ? '$v 週' : '$v weeks';
+    return v;
+  }
+
+  Widget title(String text) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 16),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+        letterSpacing: -.7,
+      ),
+    ),
+  );
+  Widget note(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        height: 1.5,
+      ),
+    ),
+  );
+  Widget action(
+    String label,
+    VoidCallback onTap, {
+    IconData icon = Icons.arrow_forward_rounded,
+  }) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 54),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    onPressed: onTap,
+    icon: Icon(icon),
+    label: Text(label, textAlign: TextAlign.center),
+  );
+  Widget tile(
+    String label,
+    Widget icon,
+    VoidCallback onTap, {
+    bool selected = false,
+    String? subtitle,
+    String? id,
+  }) {
+    final c = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: selected ? c.primary : c.outlineVariant),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        color: selected ? c.primary.withValues(alpha: .09) : c.surface,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          key: id == null ? null : ValueKey(id),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 4,
+          ),
+          leading: icon,
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: Icon(
+            selected ? Icons.check_circle : Icons.chevron_right,
+            color: selected ? c.primary : c.onSurfaceVariant,
+          ),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> login() {
+    void enter() => jump(-1);
+    return [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: ColoredBox(
+          color: const Color(0xff192016),
+          child: CustomPaint(
+            painter: const RidgeArt(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 32, 14, 36),
+              child: Text(
+                t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 36,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.1,
+                  height: 1.15,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      title(t('Sign in', '登入')),
+      note(
+        t(
+          'All four options open the same local account on this device.',
+          '目前所有登入方式都會開啟這台裝置上的同一個本機帳號。',
+        ),
+      ),
+      KeyedSubtree(
+        key: const ValueKey('login-local'),
+        child: action(
+          t('Use local account', '使用本機帳號'),
+          enter,
+          icon: Icons.account_circle_outlined,
+        ),
+      ),
+      const SizedBox(height: 12),
+      tile(
+        'Google',
+        const SizedBox(
+          width: 24,
+          child: Center(
+            child: Text(
+              'G',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Color(0xff729eff),
+              ),
+            ),
+          ),
+        ),
+        enter,
+        id: 'login-google',
+      ),
+      tile(
+        'Apple',
+        const Icon(Icons.apple, size: 26),
+        enter,
+        id: 'login-apple',
+      ),
+      tile(
+        t('Email', '電子郵件'),
+        const Icon(Icons.mail_outline_rounded),
+        enter,
+        id: 'login-email',
+      ),
+    ];
+  }
+
+  List<Widget> choice() => [
+    title(t('Set up your account', '設定本機帳號')),
+    note(
+      t(
+        'Each question is optional. Change your answers anytime in Settings.',
+        '每一題都能跳過，之後可隨時在設定中調整。',
+      ),
+    ),
+    tile(
+      t('Customize', '自己設定'),
+      const Icon(Icons.tune),
+      () => jump(0),
+      id: 'customize',
+      subtitle: t('Schedule, goal and program', '作息、目標與課表'),
+    ),
+    tile(
+      t('Skip setup', '略過設定'),
+      const Icon(Icons.fast_forward_outlined),
+      save,
+      id: 'skip-all',
+      subtitle: t('Go to Today with your existing data', '保留現有資料，直接進入首頁'),
+    ),
+    const SizedBox(height: 14),
+    OutlinedButton(
+      onPressed: fill,
+      child: Text(t('Preview defaults', '預覽預設值')),
+    ),
+    note(
+      t(
+        '07:00 wake-up · 23:00 bedtime · Maintain for 12 weeks. Keep your current program or start Upper / Lower.',
+        '07:00 起床、23:00 就寢、維持 12 週。沿用目前課表，首次使用採上下身分化。',
+      ),
+    ),
+  ];
+  Future<void> pickTime(String key) async {
+    final raw = (draft[key]!.isEmpty ? defaults[key]! : draft[key]!).split(':');
+    final h = int.tryParse(raw.first) ?? 7;
+    final m = int.tryParse(raw.last) ?? 0;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: h % 24, minute: m % 60),
+    );
+    if (mounted && time != null)
+      setState(
+        () => draft[key] =
+            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+      );
+  }
+
+  Future<void> pickDate() async {
+    final day = DateTime.tryParse(draft['start'] ?? '') ?? DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2200, 12, 31),
+      initialDate: day.year < 1900 || day.year > 2200 ? DateTime.now() : day,
+    );
+    if (mounted && d != null)
+      setState(() => draft['start'] = WellnessRepository.dateKey(d));
+  }
+
+  List<Widget> question() {
+    final key = fields[step];
+    final n = int.tryParse(draft['weeks'] ?? '') ?? 0;
+    final choices = key == 'goal'
+        ? goals
+        : key == 'plan'
+        ? programs
+        : <String, String>{};
+    return [
+      LinearProgressIndicator(
+        value: (step + 1) / fields.length,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      const SizedBox(height: 20),
+      Text('${step + 1} / ${fields.length}'),
+      title(titles[step]),
+      if (key == 'nickname')
+        TextField(
+          controller: nickname,
+          maxLength: 24,
+          decoration: InputDecoration(
+            labelText: t('Optional nickname', '暱稱（選填）'),
+          ),
+          onChanged: (s) => draft[key] = s.trim(),
+          onSubmitted: (_) => advance(),
+        ),
+      if (key == 'wake' || key == 'bed')
+        tile(
+          value(key),
+          Icon(
+            key == 'wake' ? Icons.wb_sunny_outlined : Icons.bedtime_outlined,
+          ),
+          () => pickTime(key),
+        ),
+      if (key == 'start')
+        tile(value(key), const Icon(Icons.calendar_month_outlined), pickDate),
+      if (key == 'weeks') ...[
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final w in [4, 8, 12, 16, 24])
+              ChoiceChip(
+                label: Text(zh ? '$w 週' : '$w weeks'),
+                selected: n == w,
+                onSelected: (_) => setState(() => draft[key] = '$w'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          key: ValueKey(n),
+          initialValue: n >= 1 && n <= 104 ? n : null,
+          decoration: InputDecoration(labelText: t('Weeks', '週數')),
+          items: [
+            for (int i = 1; i <= 104; i++)
+              DropdownMenuItem(value: i, child: Text('$i')),
+          ],
+          onChanged: (i) {
+            if (i != null) setState(() => draft[key] = '$i');
+          },
+        ),
+      ],
+      for (final item in choices.entries)
+        tile(
+          item.value,
+          Icon(key == 'goal' ? Icons.flag_outlined : Icons.fitness_center),
+          () => setState(() => draft[key] = item.key),
+          selected: draft[key] == item.key,
+          subtitle: item.key.startsWith('new:')
+              ? t('New weekly program', '建立每週課表')
+              : null,
+        ),
+      if (defaults.containsKey(key))
+        TextButton(
+          onPressed: () => setState(() => draft[key] = defaults[key]!),
+          child: Text(t('Use default', '使用預設值')),
+        ),
+      const SizedBox(height: 18),
+      action(t('Continue', '繼續'), advance),
+      TextButton(
+        onPressed: () {
+          draft[key] = '';
+          if (key == 'nickname') nickname.clear();
+          advance();
+        },
+        child: Text(
+          widget.editing
+              ? t('Clear this answer', '清除此項')
+              : t('Skip this question', '跳過這一題'),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> review() {
+    final end = LocalAccount.lastDay(draft['start'], draft['weeks']);
+    return [
+      title(t('Your plan', '你的計畫')),
+      for (final (i, key) in fields.indexed)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(titles[i]),
+          subtitle: Text(value(key)),
+          trailing: const Icon(Icons.edit_outlined, size: 20),
+          onTap: () {
+            reviewing = true;
+            jump(i);
+          },
+        ),
+      if (end != null)
+        note('${t("End date", "結束日期")} · ${WellnessRepository.dateKey(end)}'),
+      OutlinedButton(
+        onPressed: fill,
+        child: Text(t('Fill empty fields with defaults', '以預設值補齊空白項目')),
+      ),
+      const SizedBox(height: 10),
+      action(widget.editing ? t('Save', '儲存') : t('Go to Today', '進入首頁'), save),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = step == -2
+        ? login()
+        : step == -1
+        ? choice()
+        : step == fields.length
+        ? review()
+        : question();
+    return PopScope(
+      canPop: step == -2 || (widget.editing && step == fields.length),
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && step != -2) back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                key: ValueKey(step),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                children: [
+                  Row(
+                    children: [
+                      if (step != -2)
+                        IconButton(
+                          onPressed: back,
+                          icon: const Icon(Icons.arrow_back),
+                        ),
+                      const Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'FORGE',
+                            style: TextStyle(
+                              fontSize: 17,
+                              letterSpacing: 3,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                      AccountLanguage(onLanguage: widget.onLanguage),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  ...content,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ResetAccountTile extends StatelessWidget {
+  const ResetAccountTile({
+    super.key,
+    required this.database,
+    required this.onReset,
+  });
+  final ForgeDatabase database;
+  final VoidCallback onReset;
+  Future<void> reset(BuildContext context) async {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final token = zh ? '重設' : 'RESET';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) {
+        bool valid = false;
+        return StatefulBuilder(
+          builder: (ctx, refresh) => AlertDialog(
+            scrollable: true,
+            title: Text(tr(c, 'Erase local account?', '清除本機帳號？')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr(
+                    c,
+                    'This permanently clears this account, settings, programs, custom exercises, workouts, timers, saved foods, meal logs and health records. Backups are kept.',
+                    '這會永久清除本機帳號、設定、課表、自訂動作、訓練、計時、儲存的食品、飲食與健康紀錄。保留既有備份。',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: tr(c, 'Type RESET to confirm', '輸入「重設」確認'),
+                  ),
+                  onChanged: (v) => refresh(() => valid = v.trim() == token),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(tr(c, 'Cancel', '取消')),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(c).colorScheme.error,
+                  foregroundColor: Theme.of(c).colorScheme.onError,
+                ),
+                onPressed: valid ? () => Navigator.pop(c, true) : null,
+                child: Text(tr(c, 'Erase and restart', '清除並重新開始')),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      final folder = await getApplicationSupportDirectory();
+      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      LocalAccount(database).reset(
+        confirmed: true,
+        catalogPath: path.join(folder.path, 'forge_food_catalog.sqlite'),
+        zh:
+            WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
+            'zh',
+      );
+      onReset();
+    } catch (_) {
+      if (context.mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(context, 'Reset failed. Please try again.', '重設失敗，請再試一次。'),
+            ),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.restart_alt),
+    textColor: Theme.of(context).colorScheme.error,
+    iconColor: Theme.of(context).colorScheme.error,
+    title: Text(tr(context, 'Reset local account', '重設本機帳號')),
+    onTap: () => reset(context),
+  );
+}

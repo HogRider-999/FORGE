@@ -28,11 +28,11 @@ class _WorkoutSetTable extends StatelessWidget {
     Widget row(List<Widget> values) => Row(
       children: [
         SizedBox(width: 28, child: values[0]),
-        Expanded(flex: 2, child: values[1]),
+        Expanded(flex: 3, child: values[1]),
         for (final field in values.skip(2).take(values.length - 4))
-          Expanded(child: field),
-        SizedBox(width: 48, child: values[values.length - 2]),
-        SizedBox(width: 48, child: values.last),
+          Expanded(flex: 2,child: field),
+        SizedBox(width: 39, child: values[values.length - 2]),
+        SizedBox(width: 39, child: values.last),
       ],
     );
     Widget input(WorkoutSet set, String field, num? value, String label, bool integer) => set.completed
@@ -70,12 +70,12 @@ class _WorkoutSetTable extends StatelessWidget {
       ],
     ]);
     return LayoutBuilder(builder: (context, bounds) {
-      if (bounds.maxWidth < 340 || MediaQuery.textScalerOf(context).scale(14) > 19) return compact();
+      if (bounds.maxWidth < 285 || MediaQuery.textScalerOf(context).scale(14) > 19) return compact();
       return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColoredBox(
-          color: theme.colorScheme.surface,
+          color: Colors.transparent,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: DefaultTextStyle(
@@ -101,11 +101,11 @@ class _WorkoutSetTable extends StatelessWidget {
           InkWell(
             onTap: () => edit(set),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 56),
               child: row([
                 Text(set.type==TrainingSetType.warmup?'W${sets.take(i+1).where((x)=>x.type==TrainingSetType.warmup).length}':'${sets.take(i+1).where((x)=>x.type!=TrainingSetType.warmup).length}', style:set.type==TrainingSetType.warmup?const TextStyle(color:Color(0xFFFBBF24),fontWeight:FontWeight.w600):null, semanticsLabel:set.type==TrainingSetType.warmup?'Warm-up ${sets.take(i+1).where((x)=>x.type==TrainingSetType.warmup).length}':s.setLabel(sets.take(i+1).where((x)=>x.type!=TrainingSetType.warmup).length)),
                 if (previous(i) case final WorkoutSet prior)
-                  Text(_setSummary(s, prior), style: theme.textTheme.bodySmall)
+                  Text(_setSummary(s, prior), style: theme.textTheme.bodySmall?.copyWith(fontSize:11))
                 else
                   Text('—', semanticsLabel: s.noPrevious),
                 if (load) input(set,'load',set.loadKg,s.loadKg,false),
@@ -114,16 +114,11 @@ class _WorkoutSetTable extends StatelessWidget {
                   input(set,'duration',set.durationSeconds,s.seconds,true),
                 if (measurement == ExerciseMeasurement.distance)
                   input(set,'distance',set.distanceMeters,s.meters,false),
-                IconButton(tooltip:set.completed?s.done:s.pending,onPressed:()=>complete(set),icon:Icon(
-                  set.completed
-                      ? Icons.check_circle_outline
-                      : Icons.circle_outlined,
-                  color: set.completed
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                  semanticLabel: set.completed ? s.done : s.pending,
-                  size: 20,
-                )),
+                IconButton(padding:EdgeInsets.zero,tooltip:set.completed?s.done:s.pending,onPressed:()=>complete(set),
+                  icon:AnimatedContainer(duration:const Duration(milliseconds:150),width:33,height:35,
+                    decoration:BoxDecoration(color:set.completed?theme.colorScheme.primary:Colors.transparent,
+                      borderRadius:BorderRadius.circular(10),border:Border.all(color:set.completed?theme.colorScheme.primary:theme.colorScheme.outline)),
+                    child:Icon(Icons.check,size:18,color:set.completed?theme.colorScheme.onPrimary:theme.colorScheme.onSurfaceVariant))),
                 menu(i, set),
               ]),
             ),
@@ -160,7 +155,7 @@ class _QuickSetInputState extends State<_QuickSetInput> {
     textInputAction:TextInputAction.done,
     inputFormatters:[TextInputFormatter.withFunction((old,next){final raw=next.text;if(raw.isEmpty)return next;final pattern=widget.integer?RegExp(r'^\d{1,7}$'):RegExp(r'^\d{0,7}(\.\d{0,3})?$');if(!pattern.hasMatch(raw))return old;final n=num.tryParse(raw);return n!=null&&n.isFinite&&n>=0&&n<=1000000?next:old;})],
     style:widget.large?Theme.of(context).textTheme.headlineMedium:Theme.of(context).textTheme.bodyMedium,
-    decoration:InputDecoration(isDense:true,hintText:'—',contentPadding:EdgeInsets.symmetric(horizontal:2,vertical:widget.large?14:10)),
+    decoration:InputDecoration(filled:true,fillColor:Theme.of(context).brightness==Brightness.dark?const Color(0xff242925):null,enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(8),borderSide:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),isDense:true,hintText:'—',contentPadding:EdgeInsets.symmetric(horizontal:2,vertical:widget.large?14:10)),
     onTap:()=>text.selection=TextSelection(baseOffset:0,extentOffset:text.text.length),
     onChanged:(v){if(v.isEmpty){widget.onChanged(null);return;}final n=widget.integer?int.tryParse(v):double.tryParse(v);if(n!=null&&n.isFinite&&n>=0&&n<=1000000)widget.onChanged(n);},
     onSubmitted:(_)=>focus.unfocus(),

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+part 'local_account.dart';
 part '../features/training/data/exercise_repository.dart';
 part '../features/training/data/workout_repository.dart';
 part '../features/training/data/program_repository.dart';

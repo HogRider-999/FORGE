@@ -85,17 +85,6 @@ class SleepInsightSection extends StatelessWidget {
           Text(tr(context, 'Bedtime date', '入睡日期'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
         ]))), IconButton(tooltip: tr(context, 'Next day', '後一天'), onPressed: () => onSelect(shift(date, 1)), icon: const Icon(Icons.chevron_right))]),
       const SizedBox(height: 8),
-      Row(children: [for (var i = 0; i < days.length; i++) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
-        child: Semantics(selected: i == 6, button: true, label: fmtDay(days[i]), child: Material(
-          color: i == 6 ? c.primary.withValues(alpha: .12) : Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: i == 6 ? c.primary.withValues(alpha: .3) : Colors.transparent)),
-          child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () => onSelect(days[i]),
-            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: [
-              Text(shortDay(days[i]), style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-              FittedBox(fit: BoxFit.scaleDown, child: Text('${days[i].day}', style: theme.textTheme.bodyMedium?.copyWith(color: i == 6 ? c.primary : null))),
-              const SizedBox(height: 4), Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: values[i] != null ? c.primary : Colors.transparent)),
-            ])))))))]),
-      const SizedBox(height: 12),
       SleepLogCard(database: database, selectedDay: selected, onChanged: onChanged, onSelectDay: (day) => onSelect(DateTime.parse(day))),
       const SizedBox(height: 22), ForgeSection(title: tr(context, 'Sleep trend', '睡眠趨勢')),
       ForgePanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

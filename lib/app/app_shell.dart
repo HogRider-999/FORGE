@@ -11,7 +11,6 @@ class ShellDestination {
   final Widget page;
 }
 
-/// Navigation only contains destinations provided by implemented features.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.destinations});
 
@@ -22,40 +21,173 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _motionCurve = Cubic(0.22, 0.8, 0.25, 1);
+  final _pageStorage = PageStorageBucket();
   int selected = 0;
-  int _direction = 0;
+  bool _hasSwitched = false;
 
   void _select(int index) {
-    if (index == selected) return;
+    if (index == selected || index < 0 || index >= widget.destinations.length) {
+      return;
+    }
     setState(() {
-      _direction = index > selected ? 1 : -1;
       selected = index;
+      _hasSwitched = true;
     });
   }
 
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (selected >= widget.destinations.length) {
+      selected = 0;
+      _hasSwitched = false;
+    }
+  }
+
   Widget _page(BuildContext context, Widget page) {
+    final animate = _hasSwitched && !MediaQuery.disableAnimationsOf(context);
+    return PageStorage(
+      bucket: _pageStorage,
+      child: ClipRect(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey<int>(selected),
+          tween: Tween<double>(begin: animate ? 0.42 : 1.0, end: 1.0),
+          duration: animate ? const Duration(milliseconds: 180) : Duration.zero,
+          curve: _motionCurve,
+          child: KeyedSubtree(
+            key: PageStorageKey<int>(selected),
+            child: page,
+          ),
+          builder: (context, opacity, child) => Opacity(
+            opacity: MediaQuery.disableAnimationsOf(context) ? 1.0 : opacity,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomNavigation(BuildContext context, double availableWidth) {
+    final destinations = widget.destinations;
+    final colors = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final animate = !reducedMotion && _direction != 0;
-    final direction = Directionality.of(context) == TextDirection.rtl
-        ? -_direction
-        : _direction;
-    return ClipRect(
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey<int>(selected),
-        tween: Tween<double>(begin: animate ? 0.0 : 1.0, end: 1.0),
-        duration: animate ? const Duration(milliseconds: 200) : Duration.zero,
-        curve: Curves.easeOutCubic,
-        child: page,
-        builder: (context, progress, child) {
-          final t = MediaQuery.disableAnimationsOf(context) ? 1.0 : progress;
-          return Opacity(
-            opacity: 0.78 + 0.22 * t,
-            child: Transform.translate(
-              offset: Offset(8.0 * direction * (1.0 - t), 0),
-              child: child,
+    final labelHeight = MediaQuery.textScalerOf(context).scale(11) * 1.2;
+    final height = (32 + labelHeight * 2 + 10).clamp(68.0, 160.0).toDouble();
+    final margin = availableWidth < 360 ? 10.0 : 20.0;
+    final radius = BorderRadius.circular(999);
+
+    return SafeArea(
+      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 12),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: radius,
+              border: Border.all(color: colors.outlineVariant),
             ),
-          );
-        },
+            child: ClipRRect(
+              borderRadius: radius,
+              child: SizedBox(
+                height: height,
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final slotWidth = constraints.maxWidth / destinations.length;
+                      return Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.hardEdge,
+                        children: [
+                          AnimatedPositionedDirectional(
+                            key: const ValueKey('forge-nav-indicator'),
+                            duration: reducedMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 240),
+                            curve: _motionCurve,
+                            start: slotWidth * selected,
+                            width: slotWidth,
+                            top: 0,
+                            bottom: 0,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceContainerHigh,
+                                  borderRadius: radius,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              for (final (index, item) in destinations.indexed)
+                                Expanded(
+                                  child: Semantics(
+                                    selected: index == selected,
+                                    label: item.label,
+                                    button: true,
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: radius,
+                                        onTap: () => _select(index),
+                                        splashFactory: NoSplash.splashFactory,
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        hoverColor: Colors.transparent,
+                                        focusColor: colors.onSurface.withValues(alpha: 0.07),
+                                        child: ExcludeSemantics(
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                item.icon,
+                                                size: 24,
+                                                color: index == selected
+                                                    ? colors.primary
+                                                    : colors.onSurfaceVariant,
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                                child: Text(
+                                                  item.label,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    height: 1.2,
+                                                    fontWeight: index == selected
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w400,
+                                                    color: index == selected
+                                                        ? colors.onSurface
+                                                        : colors.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -91,94 +223,7 @@ class _AppShellState extends State<AppShell> {
             ),
           ),
           bottomNavigationBar: showNavigation && !expanded
-              ? SafeArea(
-                  minimum: EdgeInsets.fromLTRB(constraints.maxWidth < 360 ? 10 : 20, 0, constraints.maxWidth < 360 ? 10 : 20, 12),
-                  child: Center(
-                    heightFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: SizedBox(
-                          height: (38 + MediaQuery.textScalerOf(context).scale(11) * 2.5).clamp(68.0, 112.0).toDouble(),
-                          child: Stack(
-                            children: [
-                              AnimatedAlign(
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 240),
-                                curve: Curves.easeOutCubic,
-                                alignment: AlignmentDirectional(
-                                  -1 + 2 * selected / (destinations.length - 1),
-                                  0,
-                                ),
-                                child: FractionallySizedBox(
-                                  widthFactor: 1 / destinations.length,
-                                  heightFactor: 1,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .surfaceContainerHigh,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.max,
-                                children: [
-                                  for (final (index, item)
-                                      in destinations.indexed)
-                                    Expanded(
-                                      child: Semantics(
-                                        selected: index == selected,
-                                        label: item.label,
-                                        button: true,
-                                        child: Material(
-                                          color: Colors.transparent,
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(999),
-                                            onTap: () => _select(index),
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                Icon(item.icon, size: 24, color: index == selected
-                                                  ? Theme.of(context).colorScheme.primary
-                                                  : Theme.of(context).colorScheme.onSurfaceVariant),
-                                                const SizedBox(height: 3),
-                                                Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text(item.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(fontSize: 11, fontWeight: index == selected ? FontWeight.w600 : FontWeight.w400,
-                                                    color: index == selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant))),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                )
+              ? _bottomNavigation(context, constraints.maxWidth)
               : null,
         );
       },

@@ -26,10 +26,16 @@ class _MetricsPageState extends State<MetricsPage>{
   @override void initState(){super.initState();if(widget.recovery){try{final log=SleepLogRepository(widget.database).read();if(log.activeDay!=null){date=DateTime.parse(log.activeDay!);return;}final last=log.sessions.firstOrNull;if(last!=null){final now=DateTime.now();final yesterday=DateTime(now.year,now.month,now.day-1);if(last.day==WellnessRepository.dateKey(yesterday)&&WellnessRepository.dateKey(last.endedAt.toLocal())==WellnessRepository.dateKey(now))date=DateTime.parse(last.day);}}catch(_){}}}
   Future<void> pickDate()async{final picked=await showDatePicker(context:context,initialDate:date,firstDate:DateTime(1900),lastDate:DateTime(2200));if(mounted&&picked!=null)setState(()=>date=picked);}
   Future<void> edit({List<_Metric>? only})async{final targetDay=day;final result=await showDialog<Map<String,Object?>>(context:context,builder:(_)=>_MetricDialog(fields:only??fields,initial:repo.metrics(targetDay),notes:widget.recovery&&only==null));if(!mounted||result==null)return;try{repo.saveMetrics(targetDay,result);setState((){});}catch(_){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr(context,'Could not save measurements','無法儲存測量資料'))));}}
-  @override Widget build(BuildContext context){final visibleFields=widget.recovery?fields.where((f)=>f.$1!='sleep').toList():fields;final values=repo.metrics(day),history=repo.history().where((r)=>fields.any((f)=>r[f.$1]!=null)||(widget.recovery&&(r['note'] as String? ?? '').isNotEmpty)).toList(),theme=Theme.of(context);
+  @override Widget build(BuildContext context){
+    if(!widget.recovery)return content(context);
+    final palette=ColorScheme.fromSeed(seedColor:const Color(0xffb99aff),brightness:Brightness.dark)
+      .copyWith(primary:const Color(0xffc2a5ff),surface:const Color(0xff1c172b),outlineVariant:const Color(0xff392e4f));
+    return Theme(data:ThemeData(colorScheme:palette,useMaterial3:true),child:ColoredBox(color:const Color(0xff100d1a),child:Builder(builder:content)));
+  }
+  Widget content(BuildContext context){final visibleFields=widget.recovery?fields.where((f)=>f.$1!='sleep').toList():fields;final values=repo.metrics(day),history=repo.history().where((r)=>fields.any((f)=>r[f.$1]!=null)||(widget.recovery&&(r['note'] as String? ?? '').isNotEmpty)).toList(),theme=Theme.of(context);
     return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:SafeArea(top:false,child:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,28),children:[
       if(widget.recovery)...[
-        ForgeHeading(title:tr(context,'Sleep','睡眠'),actions:[IconButton(tooltip:tr(context,'Add sleep session','新增睡眠紀錄'),onPressed:() async { final result=await showSleepSessionEditor(context,widget.database,date);if(mounted&&result!=null)setState(()=>date=DateTime.parse(result)); },icon:const Icon(Icons.add))]),
+        Row(children:[Expanded(child:Text(tr(context,'Sleep log','睡眠日誌'),style:theme.textTheme.titleMedium)),IconButton(tooltip:tr(context,'Add sleep session','新增睡眠紀錄'),onPressed:() async { final result=await showSleepSessionEditor(context,widget.database,date);if(mounted&&result!=null)setState(()=>date=DateTime.parse(result)); },icon:const Icon(Icons.add))]),
         const SizedBox(height:8),
         SleepInsightSection(database:widget.database,date:date,onSelect:(value){if(mounted)setState(()=>date=value);},onChanged:(){if(mounted)setState((){});},onPickDate:pickDate,onEditWeight:()=>edit(only:[_physique.first])),
         const SizedBox(height:24), ForgeSection(title:tr(context,'Recovery metrics','恢復指標')),

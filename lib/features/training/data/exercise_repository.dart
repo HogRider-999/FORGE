@@ -631,6 +631,16 @@ class ExerciseRepository {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
+      _populate(traditionalChinese:traditionalChinese);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void _populate({required bool traditionalChinese}) {
+    final db = database._db;
       final existing = db.select('SELECT id,name FROM exercises');
       final ids = existing.map((r) => r['id'] as String).toSet();
       String normalize(String name) => name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -646,11 +656,6 @@ class ExerciseRepository {
         names.add(normalize(chinese));
       }
       database.setPreference('exercise_catalog_version', catalogVersion);
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
   }
 
   List<Exercise> list({bool includeArchived = false}) {

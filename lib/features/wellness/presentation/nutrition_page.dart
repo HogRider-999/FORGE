@@ -1,3 +1,11 @@
+import '../../../core/today_art.dart';
+import 'dart:io';
+import 'package:mobile_scanner/mobile_scanner.dart' show MobileScanner;
+import '../foods/catalog.dart';
+import '../foods/FORGE_Barcode_Lookup.dart';
+import '../foods/FORGE_Food_Search.dart';
+import '../foods/FORGE_Label_OCR_Scanner.dart';
+import '../foods/FORGE_Recipe.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/forge_components.dart';
@@ -86,17 +94,304 @@ class _NutritionPageState extends State<NutritionPage> {
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tr(ctx,'Delete food?','刪除食品？')),content:Text(food.name),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr(ctx,'Cancel','取消'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(ctx,'Delete','刪除')))]));
     if(mounted&&ok==true)_save(()=>repo.deleteFood(food.id));
   }
-  @override Widget build(BuildContext context){final foods=repo.foods(day),theme=Theme.of(context);
-    return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:ListView(padding:const EdgeInsets.all(16),children:[
-      ForgeHeading(title:tr(context,'Daily nutrition','每日營養'),actions:[IconButton(tooltip:tr(context,'Targets','目標'),onPressed:()=>_targets(),icon:const Icon(Icons.tune))]),
-      Row(children:[IconButton(tooltip:tr(context,'Previous day','前一天'),onPressed:()=>setState(()=>date=DateTime(date.year,date.month,date.day-1)),icon:const Icon(Icons.chevron_left)),Expanded(child:Text(MaterialLocalizations.of(context).formatMediumDate(date),textAlign:TextAlign.center)),IconButton(tooltip:tr(context,'Next day','後一天'),onPressed:()=>setState(()=>date=DateTime(date.year,date.month,date.day+1)),icon:const Icon(Icons.chevron_right))]),
-      const SizedBox(height:8),NutritionCard(total:repo.totals(day),targets:repo.targets,onWizard:()=>_targets(wizard:true),onManual:()=>_edit(),onRecent:_recent),const SizedBox(height:24),ForgeSection(title:tr(context,'Food log','飲食紀錄'),action:TextButton.icon(onPressed:_copyDay,icon:const Icon(Icons.copy_outlined,size:16),label:Text(tr(context,'Copy meals','複製餐點')))),
-      if(foods.isEmpty)Text(tr(context,'No food logged for this day. Add your first food.','這天尚無飲食紀錄，請新增食品。'),style:theme.textTheme.bodySmall),
-      for(final meal in WellnessRepository.meals)if(foods.any((f)=>f.meal==meal)) ...[const SizedBox(height:12),ForgeSection(title:meal),for(final f in foods.where((f)=>f.meal==meal))...[
-        ListTile(contentPadding:EdgeInsets.zero,title:Text(f.name),subtitle:Text('P ${_n(f.protein)} g · C ${_n(f.carbs)} g · F ${_n(f.fat)} g'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text('${_n(f.kcal)} kcal'),IconButton(tooltip:tr(context,'Delete','刪除'),icon:const Icon(Icons.delete_outline,size:20),onPressed:()=>_delete(f))]),onTap:()=>_edit(f)),const Divider()]],
-      const SizedBox(height:24),ForgeSection(title:tr(context,'Calorie trend','熱量趨勢')),
-      ForgeTrendCard(points:repo.calorieHistory(day),unit:'kcal',description:tr(context,'Last 30 days · logged days only','近 30 日 · 僅已紀錄日期')),
-    ])));}
+  final expandedMeals=<String>{};
+  bool busy=false;
+  String t(String en,String zh)=>tr(context,en,zh);
+  void message(String text){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text)));
+  }
+  Future<void> guard(Future<void> Function() job)async{
+    if(busy)return;
+    setState(()=>busy=true);
+    try{await job();}catch(e){
+      if(mounted)message(t('Could not finish. Check connection, permissions or input.','操作未完成，請檢查連線、權限或輸入資料。'));
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<T?> panel<T>(String title,Widget Function(BuildContext,StateSetter) body){
+    return showModalBottomSheet<T>(context:context,isScrollControlled:true,showDragHandle:true,useSafeArea:true,
+      builder:(c)=>Padding(padding:EdgeInsets.only(bottom:MediaQuery.viewInsetsOf(c).bottom),
+        child:SafeArea(top:false,child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,0,18,20),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+            Text(title,style:Theme.of(c).textTheme.titleLarge),const SizedBox(height:14),
+            StatefulBuilder(builder:body)
+          ])))));
+  }
+  Future<int?> menu(String title,List<String> items)=>panel<int>(title,(c,_)=>Column(children:[
+    for(final (i,label) in items.indexed)ListTile(title:Text(label),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.pop(c,i))
+  ]));
+  Widget field(String label,String value,ValueChanged<String> change,{bool number=true,Key? key})=>
+    Padding(key:key,padding:const EdgeInsets.only(bottom:12),child:TextFormField(
+      initialValue:value,keyboardType:number?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,
+      decoration:InputDecoration(labelText:label),onChanged:change));
+  double? valid(String raw){
+    final x=double.tryParse(raw.trim().replaceAll(',','.'));
+    return x!=null&&x.isFinite&&x>=0&&x<=100000?x:null;
+  }
+  String source(FoodSource s)=>switch(s){
+    FoodSource.taiwanFda=>'Taiwan FDA',FoodSource.barcode=>'Barcode',FoodSource.labelOcr=>'OCR',FoodSource.custom=>t('Custom','自訂')};
+  Future<ForgeFood?> pick(FoodCatalog db)async{
+    final foods=db.all();
+    String query='';
+    FoodSource? filter;
+    return panel<ForgeFood>(t('Search foods','搜尋食品'),(c,update){
+      final list=foods.where((f)=>filter==null||f.source==filter).toList();
+      final hits=query.trim().isEmpty?list.take(30):FoodSearch.search(list,query).map((h)=>h.food);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        TextField(decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:t('Name, brand or alias','名稱、品牌或俗名')),onChanged:(v)=>update(()=>query=v)),
+        SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+          for(final f in <FoodSource?>[null,...FoodSource.values])Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
+            label:Text(f==null?t('All','全部'):source(f)),selected:filter==f,onSelected:(_)=>update(()=>filter=f)))
+        ])),
+        if(hits.isEmpty)Text(t('No matches. Create a food or import Taiwan FDA from the menu.','查無資料。可建立食品或從選單匯入食藥署資料。')),
+        TextButton.icon(onPressed:()async{final f=await review(db);if(c.mounted&&f!=null)Navigator.pop(c,f);},icon:const Icon(Icons.add),label:Text(t('Create food per 100 g','新增每 100 克食品'))),
+        for(final f in hits)ListTile(contentPadding:EdgeInsets.zero,title:Text(f.name),subtitle:Text('${source(f.source)} · ${f.kcal100g==null?"—":_n(f.kcal100g!)} kcal / 100 g'),
+          trailing:const Icon(Icons.add),onTap:()async{
+            final chosen=f.hasCore?f:await review(db,initial:f);
+            if(c.mounted&&chosen!=null)Navigator.pop(c,chosen);
+          })
+      ]);
+    });
+  }
+  Future<ForgeFood?> review(FoodCatalog db,{ForgeFood? initial,LabelScanResult? scan})async{
+    String name=initial?.name??'',error='';
+    const keys=ForgeRecipe.nutrientKeys;
+    final values=initial?.nutrientsForGrams(100);
+    final raw=[for(final k in keys)values?[k]?.toString()??''];
+    var serving=initial?.servingGrams?.toString()??'';
+    final food=await panel<ForgeFood>(t('Review • per 100 g','核對每 100 克資料'),(c,update)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(scan!=null)...[
+        Text(t('Verify all values against the label before saving.','儲存前請逐項核對標示及每份換算。')),
+        for(final w in scan.parsed.warnings)Text(w,style:TextStyle(color:Theme.of(c).colorScheme.error)),
+        ExpansionTile(title:Text(t('Detected text','辨識原文')),children:[Text(scan.rawLines.join('\n'))])
+      ],
+      field(t('Food name','食品名稱'),name,(v)=>name=v,number:false),
+      for(final (i,k) in keys.indexed)field('$k (${i==0?"kcal":k=="sodiumMg"?"mg":"g"})${i<4?" *":""}',raw[i],(v)=>raw[i]=v),
+      field(t('Serving (g), optional','每份克數，可留空'),serving,(v)=>serving=v),
+      if(error.isNotEmpty)Text(error,style:TextStyle(color:Theme.of(c).colorScheme.error)),
+      FilledButton(onPressed:(){
+        final n=raw.map(valid).toList();
+        if(name.trim().isEmpty||n.take(4).contains(null)||raw.any((v)=>v.isNotEmpty&&valid(v)==null)||(serving.isNotEmpty&&(valid(serving)??0)<=0)){
+          update(()=>error=t('Check required fields and numbers','請檢查必填欄位與數值'));return;}
+        Navigator.pop(c,ForgeFood(id:const Uuid().v4(),name:name.trim(),source:scan==null?FoodSource.custom:FoodSource.labelOcr,
+          kcal100g:n[0],protein100g:n[1],carbs100g:n[2],fat100g:n[3],fiber100g:n[4],sugar100g:n[5],
+          saturatedFat100g:n[6],transFat100g:n[7],sodiumMg100g:n[8],servingGrams:valid(serving)));
+      },child:Text(t('Save food','儲存食品')))
+    ]));
+    if(food!=null)db.save(food);
+    return food;
+  }
+  Future<void> logFood(ForgeFood f,String meal)async{
+    String weight=(f.servingGrams??100).toString();
+    final entry=await panel<FoodEntry>(f.name,(c,update){
+      final grams=valid(weight)??0.0;
+      final n=f.nutrientsForGrams(grams);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        field(t('Amount (g)','食用克數'),weight,(v)=>update(()=>weight=v)),
+        DropdownButtonFormField<String>(initialValue:meal,items:[for(final m in WellnessRepository.meals)DropdownMenuItem(value:m,child:Text(m))],onChanged:(v)=>meal=v??meal),
+        const SizedBox(height:14),
+        Text(['kcal','protein','carbs','fat'].map((k)=>'$k ${_n(n[k]!)}').join('  ·  ')),
+        const SizedBox(height:14),
+        FilledButton(onPressed:grams<=0?null:()=>Navigator.pop(c,FoodEntry(id:const Uuid().v4(),day:day,meal:meal,
+          name:'${f.name} · ${_n(grams)} g',kcal:n['kcal']!,protein:n['protein']!,carbs:n['carbs']!,fat:n['fat']!)),child:Text(t('Add to log','加入紀錄')))
+      ]);
+    });
+    if(mounted&&entry!=null)_save(()=>repo.saveFood(entry));
+  }
+  Future<ForgeFood?> scanLabel(FoodCatalog db)async{
+    if(!Platform.isAndroid&&!Platform.isIOS)return review(db);
+    final action=await menu('Label OCR',[t('Take photo','拍攝營養標示'),t('Choose photo','從相簿選取'),t('Enter manually','手動輸入')]);
+    if(action==null||!mounted)return null;
+    if(action==2)return review(db);
+    final scanner=LabelOcrScanner(debug:false);
+    final result=await (action==0?scanner.scanFromCamera():scanner.scanFromGallery());
+    if(!mounted||result==null)return null;
+    final f=ForgeFood.fromOcrMap(id:'draft',name:'',per100g:result.parsed.per100g,servingGrams:result.parsed.servingGrams);
+    return review(db,initial:f,scan:result);
+  }
+  Future<ForgeFood?> barcode(FoodCatalog db)async{
+    String raw='';
+    final code=await panel<String>(t('Barcode','商品條碼'),(c,update)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      field(t('Barcode number','條碼數字'),raw,(v)=>update(()=>raw=v),number:false),
+      FilledButton(onPressed:RegExp(r'^\d{8,14}$').hasMatch(raw.trim())?()=>Navigator.pop(c,raw.trim()):null,child:Text(t('Look up','查詢'))),
+      if(Platform.isAndroid||Platform.isIOS)TextButton.icon(icon:const Icon(Icons.camera_alt_outlined),label:Text(t('Scan barcode','掃描條碼')),onPressed:()=>Navigator.pop(c,'camera')),
+      Text(t('If not cached, the barcode is sent to Open Food Facts.','若無快取，會送出條碼至 Open Food Facts 查詢。'))
+    ]));
+    if(!mounted||code==null)return null;
+    final value=code=='camera'?await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const _ScanCode())):code;
+    if(value==null||!mounted)return null;
+    final result=await BarcodeLookup(cache:db).lookup(value).timeout(const Duration(seconds:25));
+    if(!mounted)return null;
+    final item=result.food;
+    if(item!=null){
+      final f=ForgeFood.fromBarcodeMap(item.toMap());
+      if(f.hasCore&&f.name.trim().isNotEmpty)return f;
+      final a=await menu(t('Incomplete product','商品資料不完整'),[t('Complete values','補齊數值'),'Label OCR']);
+      if(a==null||!mounted)return null;
+      return a==0?review(db,initial:f):scanLabel(db);
+    }
+    message(result.status==BarcodeStatus.offline?t('Offline • no cached product','離線且無快取'):t('Product not found','找不到商品'));
+    return scanLabel(db);
+  }
+  Future<ForgeFood?> recipe(FoodCatalog db)async{
+    final items=<(String,ForgeFood,String)>[];
+    String name='',weight='',servings='1';
+    final result=await panel<ForgeFood>(t('Recipe builder','食譜拆解'),(c,update){
+      final portions=valid(servings)??0.0;
+      final dish=ForgeRecipe(name:name,cookedWeightGrams:valid(weight),servings:portions,ingredients:[
+        for(final item in items)RecipeIngredient(name:item.$2.name,grams:valid(item.$3)??0,per100g:item.$2.nutrientsForGrams(100))
+      ]);
+      final calc=dish.calculate();
+      final ok=name.trim().isNotEmpty&&items.isNotEmpty&&portions>0&&items.every((e)=>(valid(e.$3)??0)>0)&&
+        (weight.isEmpty||(valid(weight)??0)>0)&&calc.hasCore;
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        field(t('Recipe name','食譜名稱'),name,(v)=>update(()=>name=v),number:false),
+        for(final (i,x) in items.indexed)Row(key:ValueKey(x.$1),children:[
+          Expanded(child:Text(x.$2.name)),SizedBox(width:96,child:field('g',x.$3,(v)=>update(()=>items[i]=(x.$1,x.$2,v)))),
+          IconButton(icon:const Icon(Icons.close),onPressed:()=>update(()=>items.removeAt(i)))
+        ]),
+        OutlinedButton.icon(onPressed:()async{final f=await pick(db);if(c.mounted&&f!=null)update(()=>items.add((const Uuid().v4(),f,'100')));},
+          icon:const Icon(Icons.add),label:Text(t('Add ingredient','加入食材'))),
+        const SizedBox(height:14),
+        field(t('Cooked weight (g), optional','熟重（克，可留空）'),weight,(v)=>update(()=>weight=v)),
+        field(t('Servings','份數'),servings,(v)=>update(()=>servings=v)),
+        if(items.isNotEmpty)...[
+          for(final w in calc.warnings)Text(w),
+          if(ok)Text('${_n(calc.totals["kcal"]!)} kcal  ·  ${_n(calc.perServing["kcal"]!)} kcal / ${t("serving","份")}'),
+          if(weight.isEmpty)Text(t('Using total ingredient weight','以食材總重估算濃度'))
+        ],
+        FilledButton(onPressed:!ok?null:(){
+          final n=calc.per100g;
+          Navigator.pop(c,ForgeFood(id:const Uuid().v4(),name:name.trim(),source:FoodSource.custom,
+            servingGrams:(valid(weight)??dish.rawWeightGrams)/portions,kcal100g:n['kcal'],protein100g:n['protein'],carbs100g:n['carbs'],fat100g:n['fat'],
+            fiber100g:n['fiber'],sugar100g:n['sugar'],saturatedFat100g:n['saturatedFat'],transFat100g:n['transFat'],sodiumMg100g:n['sodiumMg']));
+        },child:Text(t('Save as food','儲存為食品')))
+      ]);
+    });
+    if(result!=null)db.save(result);
+    return result;
+  }
+  Future<void> add(int mode,[String meal='Breakfast'])=>guard(()async{
+    final db=await FoodCatalog.open();
+    if(!mounted)return;
+    final Future<ForgeFood?> task=switch(mode){1=>barcode(db),2=>scanLabel(db),3=>recipe(db),_=>pick(db)};
+    final f=await task;
+    if(mounted&&f!=null)await logFood(f,meal);
+  });
+  Future<void> options()async{
+    final i=await menu(t('Nutrition tools','營養工具'),[
+      t('Manual entry','手動記錄'),t('Recent foods','最近食品'),t('Import / update Taiwan FDA online','連線匯入／更新食藥署資料'),
+      t('Targets','目標'),'TDEE Wizard',t('Copy meals','複製餐點')]);
+    if(!mounted)return;
+    switch(i){
+      case 0:await _edit();
+      case 1:await _recent();
+      case 2:await guard(()async{
+        final count=await (await FoodCatalog.open()).refresh();
+        if(mounted)message('${t("Imported","已匯入")} $count');
+      });
+      case 3:await _targets();
+      case 4:await _targets(wizard:true);
+      case 5:await _copyDay();
+      default:return;
+    }
+  }
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context),c=theme.colorScheme;
+    final dark=theme.brightness==Brightness.dark;
+    final total=repo.totals(day),foods=repo.foods(day),goal=repo.targets;
+    final surface=dark?const Color(0xff151815):c.surface;
+    BoxDecoration box(double radius)=>BoxDecoration(color:surface,border:Border.all(color:c.outlineVariant),borderRadius:BorderRadius.circular(radius));
+    return ColoredBox(color:dark?const Color(0xff0c0e0d):c.surface,child:SafeArea(bottom:false,child:Center(child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:720),child:ListView(padding:const EdgeInsets.fromLTRB(16,10,16,24),children:[
+        if(busy)const LinearProgressIndicator(),
+        Row(children:[
+          Expanded(child:Text(MaterialLocalizations.of(context).formatMediumDate(date),style:theme.textTheme.titleMedium)),
+          for(final n in [-1,1])IconButton(onPressed:()=>setState(()=>date=DateTime(date.year,date.month,date.day+n)),icon:Icon(n<0?Icons.chevron_left:Icons.chevron_right)),
+          IconButton(onPressed:busy?null:options,tooltip:t('Tools & database','工具與資料庫'),icon:const Icon(Icons.tune))
+        ]),
+        const SizedBox(height:8),
+        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
+          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:dark?const [Color(0xff222c1d),Color(0xff181e17)]:[c.primaryContainer,c.surface]),
+          borderRadius:BorderRadius.circular(18),border:Border.all(color:c.primary.withValues(alpha:.24))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(t('Logged energy','已記錄熱量'),style:theme.textTheme.bodySmall),
+              FittedBox(fit:BoxFit.scaleDown,child:Text(_n(total.kcal),style:const TextStyle(fontSize:35,fontWeight:FontWeight.w700,letterSpacing:-1.2))),
+              Text(goal==null?'kcal':'/ ${_n(goal.kcal)} kcal',style:theme.textTheme.bodySmall)
+            ])),
+            TweenAnimationBuilder<double>(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:350),
+              tween:Tween(end:goal==null||goal.kcal<=0?0.0:total.kcal/goal.kcal),
+              builder:(ctx,v,_)=>CustomPaint(painter:CitrusArt(v.clamp(0.0,1.0).toDouble()),child:SizedBox(width:110,height:90,
+                child:Center(child:Transform.translate(offset:const Offset(4,0),child:SizedBox(width:42,child:FittedBox(fit:BoxFit.scaleDown,
+                  child:Text(goal==null?'—':'${(v*100).round()}%',style:const TextStyle(color:Color(0xfffff9e7),fontSize:15,fontWeight:FontWeight.w700)))))))))
+          ]),
+          const Divider(height:23),
+          Row(children:[
+            for(final m in [(t('Protein','蛋白質'),total.protein,0xffb2ee61,goal?.protein),(t('Carbs','碳水'),total.carbs,0xffe1b56b,goal?.carbs),(t('Fat','脂肪'),total.fat,0xffa8baf9,goal?.fat)])
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[Icon(Icons.circle,size:7,color:Color(m.$3)),const SizedBox(width:5),Flexible(child:Text(m.$1,style:theme.textTheme.bodySmall))]),
+                FittedBox(fit:BoxFit.scaleDown,child:Text('${_n(m.$2)} g',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w700))),
+                if(m.$4!=null)Text('/ ${_n(m.$4!)} g',style:theme.textTheme.bodySmall),
+                Padding(padding:const EdgeInsets.only(top:8,right:9),child:LinearProgressIndicator(
+                  value:(m.$4??0)<=0?0:(m.$2/m.$4!).clamp(0.0,1.0).toDouble(),color:Color(m.$3),backgroundColor:c.outlineVariant,borderRadius:BorderRadius.circular(6)))
+              ]))
+          ])
+        ])),
+        const SizedBox(height:16),
+        Container(decoration:box(12),child:ListTile(dense:true,leading:const Icon(Icons.search),title:Text(t('Search foods','搜尋食品')),onTap:busy?null:()=>add(0))),
+        const SizedBox(height:9),
+        Row(children:[
+          for(final a in [(Icons.qr_code_scanner,t('Barcode','條碼'),1),(Icons.document_scanner_outlined,t('Label OCR','標示辨識'),2),(Icons.rice_bowl_outlined,t('Recipe','食譜'),3)])...[
+            if(a.$3>1)const SizedBox(width:8),
+            Expanded(child:Container(decoration:box(11),child:InkWell(onTap:busy?null:()=>add(a.$3),child:Padding(padding:const EdgeInsets.symmetric(vertical:11),child:Column(children:[
+              Icon(a.$1,color:c.primary,size:20),const SizedBox(height:6),Text(a.$2,style:theme.textTheme.bodySmall,textAlign:TextAlign.center)
+            ])))))
+          ]
+        ]),
+        const SizedBox(height:16),
+        Row(children:[Expanded(child:Text(t('Food log','飲食紀錄'),style:theme.textTheme.titleMedium)),TextButton(onPressed:_recent,child:Text(t('Recent','最近'))),TextButton(onPressed:()=>_edit(),child:Text(t('Manual','手動')))]),
+        for(final m in WellnessRepository.meals)Builder(builder:(_){
+          final list=foods.where((x)=>x.meal==m).toList();
+          final key='$day/$m';
+          final open=expandedMeals.contains(key);
+          return Container(margin:const EdgeInsets.only(bottom:9),decoration:box(14),clipBehavior:Clip.antiAlias,child:Column(children:[
+            ColoredBox(color:c.onSurface.withValues(alpha:.035),child:Padding(padding:const EdgeInsets.only(left:12),child:Row(children:[
+              Expanded(child:InkWell(onTap:busy?null:(){
+                if(list.isEmpty){add(0,m);return;}
+                setState((){if(open){expandedMeals.remove(key);}else{expandedMeals.add(key);}});
+              },child:Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Row(children:[
+                Flexible(child:Text(m,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:14))),
+                if(list.isNotEmpty)Icon(open?Icons.expand_less:Icons.expand_more,size:17)
+              ])))),
+              Text('${_n(list.fold<double>(0,(a,x)=>a+x.kcal))} kcal',style:theme.textTheme.bodySmall),
+              IconButton(onPressed:busy?null:()=>add(0,m),icon:Icon(Icons.add,color:c.primary,size:20))
+            ]))),
+            if(open)for(final f in list)ListTile(dense:true,contentPadding:const EdgeInsets.only(left:12),title:Text(f.name),
+              subtitle:Text('${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}'),
+              onTap:()=>_edit(f),trailing:IconButton(icon:const Icon(Icons.delete_outline,size:19),onPressed:()=>_delete(f)))
+          ]));
+        }),
+        ExpansionTile(title:Text(t('Calorie trend','熱量趨勢')),children:[
+          ForgeTrendCard(points:repo.calorieHistory(day),unit:'kcal',description:t('Last 30 days · logged days only','近 30 日 · 僅已紀錄日期'))
+        ])
+      ])))));
+  }
+}
+
+class _ScanCode extends StatefulWidget{
+  const _ScanCode();
+  @override State<_ScanCode> createState()=>_ScanCodeState();
+}
+class _ScanCodeState extends State<_ScanCode>{
+  bool done=false;
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr(context,'Scan barcode','掃描商品條碼'))),
+    body:MobileScanner(onDetect:(capture){
+      if(done||!mounted||ModalRoute.of(context)?.isCurrent!=true)return;
+      for(final item in capture.barcodes){
+        final value=item.rawValue??'';
+        if(RegExp(r'^\d{8,14}$').hasMatch(value)){done=true;Navigator.pop(context,value);return;}
+      }
+    }));
 }
 
 class _RecentFoodDialog extends StatefulWidget {

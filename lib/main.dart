@@ -1,3 +1,5 @@
+import 'app/account_flow.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -29,7 +31,14 @@ Future<void> main() async {
     final db = ForgeDatabase.open(p.join(directory.path, 'forge.sqlite'));
     try {
       ExerciseRepository(db).ensureBuiltInExercises(
-        traditionalChinese: WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh',
+        traditionalChinese:
+            (LocalAccount(db).language ??
+                WidgetsBinding
+                    .instance
+                    .platformDispatcher
+                    .locale
+                    .languageCode) ==
+            'zh',
       );
     } catch (_) {
       db.close();
@@ -37,7 +46,9 @@ Future<void> main() async {
     }
     // Legacy sleep date normalization is independent of catalog startup.
     // Malformed historical logs are preserved and remain visible as unavailable.
-    try { SleepLogRepository(db).read(); } catch (_) {}
+    try {
+      SleepLogRepository(db).read();
+    } catch (_) {}
     runApp(ForgeApp(database: db));
   } on UnsupportedDatabaseVersion {
     runApp(const StartupError(newerDatabase: true));
@@ -84,6 +95,28 @@ class ForgeApp extends StatefulWidget {
 class _ForgeAppState extends State<ForgeApp> {
   late ThemeMode mode;
   int restoreEpoch = 0;
+  int accountEpoch = 0;
+  LocalAccount get account => LocalAccount(widget.database);
+  void language(String code) {
+    widget.database.setPreference(LocalAccount.languageKey, code);
+    setState(() {});
+  }
+
+  void restart() {
+    setState(() {
+      mode = ThemeMode.dark;
+      accountEpoch++;
+    });
+  }
+
+  Locale? get locale => switch (account.language) {
+    'zh' => const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    'en' => const Locale('en'),
+    _ =>
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'zh'
+          ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+          : const Locale('en'),
+  };
   @override
   void initState() {
     super.initState();
@@ -102,12 +135,15 @@ class _ForgeAppState extends State<ForgeApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    key: ValueKey(accountEpoch),
+    locale: locale,
     title: 'FORGE',
     theme: ForgeTheme.make(Brightness.light),
     darkTheme: ForgeTheme.make(Brightness.dark),
     themeMode: mode,
     supportedLocales: const [
-      Locale('en'),Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      Locale('en'),
+      Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
     ],
     localizationsDelegates: const [
       GlobalMaterialLocalizations.delegate,
@@ -116,6 +152,33 @@ class _ForgeAppState extends State<ForgeApp> {
     ],
     home: Builder(
       builder: (context) {
+        if (!account.ready)
+          return AccountFlow(
+            database: widget.database,
+            onLanguage: language,
+            onDone: () {
+              setState(() {});
+            },
+          );
+        Future<void> editAccount() async {
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (c) => AccountFlow(
+                database: widget.database,
+                onLanguage: language,
+                editing: true,
+                onDone: () {
+                  Navigator.pop(c);
+                  setState(() {
+                    restoreEpoch++;
+                  });
+                },
+              ),
+            ),
+          );
+        }
+
         final strings = ForgeStrings.of(context);
         final tools = [
           ShellDestination(
@@ -137,11 +200,22 @@ class _ForgeAppState extends State<ForgeApp> {
               onRestored: () => setState(() {
                 try {
                   ExerciseRepository(widget.database).ensureBuiltInExercises(
-                    traditionalChinese: Localizations.localeOf(context).languageCode == 'zh',
+                    traditionalChinese:
+                        Localizations.localeOf(context).languageCode == 'zh',
                   );
                 } catch (_) {
                   // Restore succeeded. The library's manual import remains available.
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(context, 'Built-in catalog could not be loaded.', '無法載入內建動作庫。'))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        tr(
+                          context,
+                          'Built-in catalog could not be loaded.',
+                          '無法載入內建動作庫。',
+                        ),
+                      ),
+                    ),
+                  );
                 }
                 mode =
                     ThemeMode.values
@@ -157,80 +231,221 @@ class _ForgeAppState extends State<ForgeApp> {
           ShellDestination(
             label: strings.appearance,
             icon: Icons.palette_outlined,
-            page: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    Text(
-                      strings.appearance,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<ThemeMode>(
-                      initialValue: mode,
-                      decoration: InputDecoration(labelText: strings.theme),
-                      items: [
-                        DropdownMenuItem(
-                          value: ThemeMode.system,
-                          child: Text(strings.system),
+            page: Builder(
+              builder: (ctx) {
+                final strings = ForgeStrings.of(ctx);
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        Text(
+                          strings.appearance,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        DropdownMenuItem(
-                          value: ThemeMode.light,
-                          child: Text(strings.light),
-                        ),
-                        DropdownMenuItem(
-                          value: ThemeMode.dark,
-                          child: Text(strings.dark),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<ThemeMode>(
+                          initialValue: mode,
+                          decoration: InputDecoration(labelText: strings.theme),
+                          items: [
+                            DropdownMenuItem(
+                              value: ThemeMode.system,
+                              child: Text(strings.system),
+                            ),
+                            DropdownMenuItem(
+                              value: ThemeMode.light,
+                              child: Text(strings.light),
+                            ),
+                            DropdownMenuItem(
+                              value: ThemeMode.dark,
+                              child: Text(strings.dark),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value == null) return;
+                            try {
+                              widget.database.setPreference(
+                                'theme',
+                                value.name,
+                              );
+                              setState(() => mode = value);
+                            } catch (_) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(strings.saveError)),
+                              );
+                            }
+                          },
                         ),
                       ],
-                      onChanged: (value) {
-                        if (value == null) return;
-                        try {
-                          widget.database.setPreference('theme', value.name);
-                          setState(() => mode = value);
-                        } catch (_) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(strings.saveError)),
-                          );
-                        }
-                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ];
+        Future<void> openTool(ShellDestination tool) =>
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(
+                    title: Text(
+                      tool == tools[3]
+                          ? ForgeStrings.of(context).appearance
+                          : tool == tools[2]
+                          ? ForgeStrings.of(context).dataPrivacy
+                          : tool.label,
+                    ),
+                  ),
+                  body: SafeArea(child: tool.page),
+                ),
+              ),
+            );
+        Future<void> openSettings() => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (settingsContext) => Scaffold(
+              appBar: AppBar(
+                title: Text(tr(settingsContext, 'Settings', '設定')),
+              ),
+              body: SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    ForgeSection(
+                      title: tr(settingsContext, 'Local account', '本機帳號'),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.manage_accounts_outlined),
+                      title: Text(
+                        tr(settingsContext, 'Profile and plan', '個人資料與計畫'),
+                      ),
+                      onTap: editAccount,
+                      trailing: const Icon(Icons.chevron_right),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.language),
+                      title: Text(tr(settingsContext, 'Language', '語言')),
+                      trailing: AccountLanguage(onLanguage: language),
+                    ),
+                    const Divider(),
+                    ForgeSection(
+                      title: tr(settingsContext, 'Preferences', '偏好設定'),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(tools[3].icon),
+                      title: Text(ForgeStrings.of(settingsContext).appearance),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openTool(tools[3]),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 24),
+                    ForgeSection(title: tr(settingsContext, 'Training', '訓練')),
+                    StatefulBuilder(
+                      builder: (ctx, refresh) => Column(
+                        children: [
+                          for (final item in [
+                            (
+                              'prefill_previous',
+                              tr(
+                                ctx,
+                                'Prefill previous set values',
+                                '帶入上次組別數據',
+                              ),
+                            ),
+                            (
+                              'auto_rest',
+                              tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
+                            ),
+                            (
+                              'auto_advance_focus',
+                              tr(
+                                ctx,
+                                'Auto-advance in Focus mode',
+                                '專注模式自動進至下一組',
+                              ),
+                            ),
+                            (
+                              'haptic_enabled',
+                              tr(ctx, 'Haptic feedback', '觸覺回饋'),
+                            ),
+                            (
+                              'auto_advance_rotation',
+                              tr(ctx, 'Advance completed rotation', '完成後推進循環'),
+                            ),
+                          ])
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(item.$2),
+                              value:
+                                  widget.database.preference(item.$1) !=
+                                  'false',
+                              onChanged: (v) {
+                                widget.database.setPreference(
+                                  item.$1,
+                                  v.toString(),
+                                );
+                                refresh(() {});
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 24),
+                    ForgeSection(
+                      title: tr(settingsContext, 'Integrations', '整合'),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.hub_outlined),
+                      title: const Text('FORGE Connect'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openTool(
+                        ShellDestination(
+                          label: 'FORGE Connect',
+                          icon: Icons.hub_outlined,
+                          page: ConnectPage(database: widget.database),
+                        ),
+                      ),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 24),
+                    ForgeSection(
+                      title: tr(settingsContext, 'Data & privacy', '資料與隱私'),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(tools[2].icon),
+                      title: Text(ForgeStrings.of(settingsContext).dataPrivacy),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openTool(tools[2]),
+                    ),
+                    const Divider(),
+                    ResetAccountTile(
+                      database: widget.database,
+                      onReset: restart,
                     ),
                   ],
                 ),
               ),
             ),
           ),
-        ];
-        Future<void> openTool(ShellDestination tool) => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(tool.label)), body: SafeArea(child: tool.page))),
         );
-        Future<void> openSettings() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (settingsContext) => Scaffold(
-          appBar: AppBar(title: Text(tr(settingsContext, 'Settings', '設定'))),
-          body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-            ForgeSection(title: tr(settingsContext, 'Preferences', '偏好設定')),
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(tools[3].icon), title: Text(tools[3].label), trailing: const Icon(Icons.chevron_right), onTap: () => openTool(tools[3])),
-            const Divider(), const SizedBox(height: 24),
-            ForgeSection(title: tr(settingsContext,'Training','訓練')),
-            StatefulBuilder(builder:(ctx,refresh)=>Column(children:[
-              for(final item in [('prefill_previous',tr(ctx,'Prefill previous set values','帶入上次組別數據')),('auto_rest',tr(ctx,'Auto-start rest timer','自動開始休息計時')),('auto_advance_focus',tr(ctx,'Auto-advance in Focus mode','專注模式自動進至下一組')),('haptic_enabled',tr(ctx,'Haptic feedback','觸覺回饋')),('auto_advance_rotation',tr(ctx,'Advance completed rotation','完成後推進循環'))]) SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(item.$2),value:widget.database.preference(item.$1)!='false',onChanged:(v){widget.database.setPreference(item.$1,v.toString());refresh((){});}),
-            ])),
-            const Divider(), const SizedBox(height: 24),
-            ForgeSection(title: tr(settingsContext, 'Integrations', '整合')),
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.hub_outlined), title: const Text('FORGE Connect'), trailing: const Icon(Icons.chevron_right), onTap: () => openTool(ShellDestination(label:'FORGE Connect',icon:Icons.hub_outlined,page:ConnectPage(database:widget.database)))),
-            const Divider(), const SizedBox(height: 24),
-            ForgeSection(title: tr(settingsContext, 'Data & privacy', '資料與隱私')),
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(tools[2].icon), title: Text(tools[2].label), trailing: const Icon(Icons.chevron_right), onTap: () => openTool(tools[2])),
-          ])),
-        )));
         return AppShell(
           key: ValueKey(restoreEpoch),
           destinations: [
             ShellDestination(
               label: strings.home,
               icon: Icons.home_outlined,
-              page: TrainingDashboard(database: widget.database, openSettings: openSettings, openTraining: () => openTool(tools[1])),
+              page: TrainingDashboard(
+                database: widget.database,
+                openSettings: openSettings,
+                openTraining: () => openTool(tools[1]),
+              ),
             ),
             ShellDestination(
               label: strings.training,
@@ -245,22 +460,76 @@ class _ForgeAppState extends State<ForgeApp> {
             ShellDestination(
               label: strings.more,
               icon: Icons.more_horiz,
-              page: ListView(padding: const EdgeInsets.all(16), children: [
-                ForgeHeading(title: strings.more, subtitle: tr(context, 'Your workspace', '你的工作區')),
-                const SizedBox(height: 20),
-                ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person_outline)), title: Text(tr(context, 'Local profile', '本機個人資料')), subtitle: Text(tr(context, 'Offline workspace', '離線工作區'))),
-                const Divider(), const SizedBox(height: 18),
-                ForgeSection(title: tr(context, 'Workspace', '工作區')),
-                for (final item in [
-                  ShellDestination(label:tr(context,'Nutrition','營養'),icon:Icons.restaurant_outlined,page:NutritionPage(database:widget.database)),
-                  ShellDestination(label:tr(context,'Physique','體態'),icon:Icons.monitor_weight_outlined,page:MetricsPage(database:widget.database,recovery:false)),
-                  ShellDestination(label:tr(context,'Recovery','恢復'),icon:Icons.bedtime_outlined,page:MetricsPage(database:widget.database,recovery:true)),
-                  ShellDestination(label:'FORGE Connect',icon:Icons.hub_outlined,page:ConnectPage(database:widget.database)),
-                ]) ListTile(contentPadding:EdgeInsets.zero,leading:Icon(item.icon),title:Text(item.label),trailing:const Icon(Icons.chevron_right),onTap:()=>openTool(item)),
-                const Divider(), const SizedBox(height: 18),
-                ForgeSection(title: tr(context, 'General', '一般')),
-                ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.settings_outlined), title: Text(tr(context, 'Settings', '設定')), subtitle: Text(tr(context, 'Appearance, backup and privacy', '外觀、備份與隱私')), trailing: const Icon(Icons.chevron_right), onTap: openSettings),
-              ]),
+              page: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ForgeHeading(
+                    title: strings.more,
+                    subtitle: tr(context, 'Your workspace', '你的工作區'),
+                  ),
+                  const SizedBox(height: 20),
+                  ListTile(
+                    onTap: editAccount,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.person_outline),
+                    ),
+                    title: Text(tr(context, 'Local profile', '本機個人資料')),
+                    subtitle: Text(tr(context, 'Offline workspace', '離線工作區')),
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 18),
+                  ForgeSection(title: tr(context, 'Workspace', '工作區')),
+                  for (final item in [
+                    ShellDestination(
+                      label: tr(context, 'Nutrition', '營養'),
+                      icon: Icons.restaurant_outlined,
+                      page: NutritionPage(database: widget.database),
+                    ),
+                    ShellDestination(
+                      label: tr(context, 'Physique', '體態'),
+                      icon: Icons.monitor_weight_outlined,
+                      page: MetricsPage(
+                        database: widget.database,
+                        recovery: false,
+                      ),
+                    ),
+                    ShellDestination(
+                      label: tr(context, 'Recovery', '恢復'),
+                      icon: Icons.bedtime_outlined,
+                      page: MetricsPage(
+                        database: widget.database,
+                        recovery: true,
+                      ),
+                    ),
+                    ShellDestination(
+                      label: 'FORGE Connect',
+                      icon: Icons.hub_outlined,
+                      page: ConnectPage(database: widget.database),
+                    ),
+                  ])
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(item.icon),
+                      title: Text(item.label),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openTool(item),
+                    ),
+                  const Divider(),
+                  const SizedBox(height: 18),
+                  ForgeSection(title: tr(context, 'General', '一般')),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.settings_outlined),
+                    title: Text(tr(context, 'Settings', '設定')),
+                    subtitle: Text(
+                      tr(context, 'Appearance, backup and privacy', '外觀、備份與隱私'),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: openSettings,
+                  ),
+                ],
+              ),
             ),
           ],
         );

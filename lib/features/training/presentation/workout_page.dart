@@ -50,7 +50,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   value.name == widget.database.preference('workout_view'),
             )
             .firstOrNull ??
-        WorkoutView.table;
+        WorkoutView.mixed;
     _syncNote();
     controller.addListener(_changed);
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -123,7 +123,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
       if(available.isEmpty)return;
     }
     final selected=await pickExercises(context,exercises:available,recent:controller.workouts.recentExerciseIds(),multiple:false);
-    if(mounted&&selected!=null&&selected.isNotEmpty){_run(()=>controller.addExercise(session.id,selected.first.id));}
+    if(mounted&&selected!=null&&selected.isNotEmpty){_run(()=>controller.addExercise(session.id,selected.first.id));
+      setState(() {focusIndex=controller.exercises(session.id).length-1;focusSetIndex=0;});}
   }
 
   Future<void> _warmup(WorkoutExercise exercise) async {
@@ -462,32 +463,46 @@ class _WorkoutPageState extends State<WorkoutPage> {
             (item) => item.$1 == focusSetIndex.clamp(0, sets.length - 1),
           )
         : sets.indexed;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                exercise.name,
-                style: view == WorkoutView.focus
-                    ? Theme.of(context).textTheme.headlineSmall
-                    : Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            _actions(
-              s,
-              canMoveUp: exerciseIndex > 0,
-              canMoveDown: exerciseIndex < exerciseCount - 1,
-              onSelected: (action) =>
-                  _exerciseAction(action, sessionId, exercise, exerciseIndex),
-            ),
-          ],
-        ),
-        if(exercise.targetLabel.isNotEmpty)Text('${tr(context,'Target reps','目標次數')}: ${exercise.targetLabel}',style:Theme.of(context).textTheme.bodySmall),
-        if (sets.isEmpty) Text(s.noSets),
-        if(exercise.measurement==ExerciseMeasurement.loadReps&&sets.isNotEmpty&&!sets.any((s)=>s.completed||s.type==TrainingSetType.warmup))
-          Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>_warmup(exercise),icon:const Icon(Icons.local_fire_department_outlined,color:Color(0xFFFBBF24)),label:Text(tr(context,'Generate warm-up sets','生成暖身組')))),
+    final open = view==WorkoutView.table || exerciseIndex==focusIndex;
+    final colors=Theme.of(context).colorScheme;
+    final dark=Theme.of(context).brightness==Brightness.dark;
+    final canWarm=exercise.measurement==ExerciseMeasurement.loadReps && sets.isNotEmpty &&
+        !sets.any((x)=>x.completed||x.type==TrainingSetType.warmup);
+    return AnimatedSize(
+      key: ValueKey(exercise.id),alignment:Alignment.topCenter,
+      duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),
+      curve:Curves.easeOutCubic,child:Container(
+      margin:const EdgeInsets.only(bottom:12),
+      padding:const EdgeInsets.symmetric(horizontal:11,vertical:5),
+      decoration:BoxDecoration(
+        color:dark?const Color(0xff151815):colors.surface,
+        border:Border.all(color:open?colors.primary.withValues(alpha:.33):colors.outlineVariant),
+        borderRadius:BorderRadius.circular(18)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        InkWell(onTap:view==WorkoutView.table?null:()=>setState((){
+          focusIndex=open && view==WorkoutView.mixed ? -1 : exerciseIndex;
+          focusSetIndex=0;
+        }),child:Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Row(children:[
+          Container(width:35,height:35,alignment:Alignment.center,
+            decoration:BoxDecoration(color:colors.primary.withValues(alpha:open ? 0.12 : 0.04),borderRadius:BorderRadius.circular(10)),
+            child:Text((exerciseIndex+1).toString().padLeft(2,'0'),style:TextStyle(fontWeight:FontWeight.w800,color:open?colors.primary:colors.onSurfaceVariant,fontSize:13))),
+          const SizedBox(width:10),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(exercise.name,style:const TextStyle(fontSize:17,letterSpacing:-.5,fontWeight:FontWeight.w700)),
+            Text([exercise.equipment,exercise.targetLabel].where((t)=>t.isNotEmpty).join(' · '),style:Theme.of(context).textTheme.bodySmall)])),
+          if(!open)...[Text('${sets.where((x)=>x.completed).length}/${sets.length}'),const Icon(Icons.expand_more)]
+          else _actions(s,canMoveUp:exerciseIndex>0,canMoveDown:exerciseIndex<exerciseCount-1,
+            onSelected:(a)=>_exerciseAction(a,sessionId,exercise,exerciseIndex))
+        ]))),
+        if(open)...[
+        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+          if(canWarm) Flexible(child:TextButton.icon(
+            style:TextButton.styleFrom(foregroundColor:dark?const Color(0xffefc079):const Color(0xff854700),backgroundColor:const Color(0x19efb350),textStyle:const TextStyle(fontSize:12,fontWeight:FontWeight.w600)),
+            onPressed:()=>_warmup(exercise),icon:const Icon(Icons.local_fire_department_outlined,size:16),label:Text(tr(context,'Warm-up','暖身')))),
+          if(!canWarm)const Spacer(),
+          TextButton.icon(onPressed:_history,icon:const Icon(Icons.history,size:16),label:Text(tr(context,'History','歷史'),style:const TextStyle(fontSize:12)))
+        ]),
+        if(sets.isEmpty)Text(s.noSets),
         if (view == WorkoutView.focus && sets.isNotEmpty)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -523,9 +538,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
               onSelected: (action) => _setAction(action, exercise, set, index),
             ),
           ),
-        if(view==WorkoutView.mixed)for(final (index,entry) in sets.indexed) ExpansionTile(
-          title:Text(entry.type==TrainingSetType.warmup?setName(index,entry):'${setName(index,entry)} · ${entry.type.name}'),subtitle:Text([if(entry.rir!=null)'RIR ${entry.rir}',if(entry.rpe!=null)'RPE ${entry.rpe}',if(entry.failure)'Failure',if(entry.technique.isNotEmpty)entry.technique].join(' · ')),children:[
-            if(entry.note.isNotEmpty)ListTile(title:Text(entry.note)),TextButton(onPressed:()=>_editSet(exercise,entry),child:Text(tr(context,'Edit set details','編輯組別細節')))]),
         if(view==WorkoutView.focus)for(final (index,entry) in visible) ForgePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(setName(index,entry),style:Theme.of(context).textTheme.bodySmall?.copyWith(color:entry.type==TrainingSetType.warmup?const Color(0xFFFBBF24):null)),const SizedBox(height:10),summary(index,entry),const SizedBox(height:12),
           if (!entry.completed) Wrap(spacing: 12, runSpacing: 12, children: [
@@ -540,17 +552,44 @@ class _WorkoutPageState extends State<WorkoutPage> {
           ]),
           OutlinedButton.icon(onPressed:()=>_editSet(exercise,entry),icon:const Icon(Icons.edit_outlined),label:Text(tr(context,'Edit weight / reps','編輯重量／次數'))),const SizedBox(height:8),FilledButton.icon(onPressed:()=>_toggleComplete(exercise,entry),icon:Icon(entry.completed?Icons.undo:Icons.check),label:Text(entry.completed?tr(context,'Mark pending','取消完成'):tr(context,'Complete set','完成組別'))),
         ])),
-        OutlinedButton(
-          onPressed: () => _appendSet(exercise),
-          child: Text(s.addSet),
-        ),
-        TextButton(
-          onPressed: () => _startRest(sessionId, exercise),
-          child: Text(s.startRest),
-        ),
-        const SizedBox(height: 16),
-      ],
-    );
+        TextButton.icon(onPressed:()=>_appendSet(exercise),icon:const Icon(Icons.add,size:17),label:Text(s.addSet)),
+        ],
+      ]),
+    ));
+  }
+
+  Future<void> _tools(WorkoutSession session, ForgeStrings s) async {
+    final choice=await showModalBottomSheet<int>(context:context,showDragHandle:true,builder:(c)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+      ListTile(leading:const Icon(Icons.notes),title:Text(s.notes),onTap:()=>Navigator.pop(c,1)),
+      ListTile(leading:const Icon(Icons.history),title:Text(s.history),onTap:()=>Navigator.pop(c,2)),
+      ListTile(leading:const Icon(Icons.delete_outline),textColor:Theme.of(c).colorScheme.error,title:Text(s.discardWorkout),onTap:()=>Navigator.pop(c,3))
+    ])));
+    if(!mounted)return;
+    if(choice==2)await _history();
+    if(choice==3)await _discard(session);
+    if(choice==1 && mounted)await showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,
+      builder:(c)=>SafeArea(child:SingleChildScrollView(padding:EdgeInsets.fromLTRB(16,0,16,MediaQuery.viewInsetsOf(c).bottom+18),
+        child:TextField(controller:note,autofocus:true,minLines:3,maxLines:6,decoration:InputDecoration(labelText:s.notes),onChanged:(v)=>_run(()=>controller.saveNote(session.id,v))))));
+  }
+
+  void _restPanel(String id,ForgeStrings s){
+    showModalBottomSheet<void>(context:context,showDragHandle:true,builder:(c)=>SafeArea(child:SingleChildScrollView(child:StreamBuilder<int>(
+      stream:Stream<int>.periodic(const Duration(seconds:1),(i)=>i),builder:(c,_){
+        final ms=controller.restRemaining(id)?.inMilliseconds??0;
+        final sec=(ms.abs()+999)~/1000;
+        final time='${(sec~/60).toString().padLeft(2,"0")}:${(sec%60).toString().padLeft(2,"0")}';
+        return Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(ms<0?s.restOvertime(time):s.restRemaining(time),style:Theme.of(c).textTheme.titleLarge),
+          Wrap(alignment:WrapAlignment.center,children:[
+            for(final n in [-30,-15,15,30]) TextButton(onPressed:()=>_run(()=>controller.adjustRest(id,n)),child:Text(n>0?'+$n':'$n')),
+          ]),
+          Wrap(alignment:WrapAlignment.center,children:[
+            TextButton(onPressed:()=>_run(()=>controller.resetRest(id)),child:Text(s.resetTimer)),
+            FilledButton(onPressed:()=>_run(()=>controller.restPaused(id)?controller.resumeRest(id):controller.pauseRest(id)),child:Text(controller.restPaused(id)?s.resumeTimer:s.pauseTimer)),
+            TextButton(onPressed:(){Navigator.pop(c);_run(controller.dismissRest);},child:Text(s.cancelRest))
+          ]),const SizedBox(height:14)
+        ]);
+      }))));
   }
 
   @override
@@ -588,117 +627,54 @@ class _WorkoutPageState extends State<WorkoutPage> {
         .clamp(0, 1 << 40);
     final elapsedClock =
         '${(elapsedSeconds ~/ 3600).toString().padLeft(2, '0')}:${((elapsedSeconds ~/ 60) % 60).toString().padLeft(2, '0')}:${(elapsedSeconds % 60).toString().padLeft(2, '0')}';
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: SafeArea(child:Column(children:[
-          Padding(padding:const EdgeInsets.fromLTRB(16,8,16,0),child:Row(children:[IconButton(tooltip:MaterialLocalizations.of(context).backButtonTooltip,onPressed:()=>Navigator.maybePop(context),icon:const Icon(Icons.arrow_back)),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(session.templateName??s.training,style:Theme.of(context).textTheme.titleLarge),Text(s.elapsed(elapsedClock),style:Theme.of(context).textTheme.bodySmall)])),FilledButton(onPressed:()=>_finish(session),child:Text(s.finishWorkout))])),
-          Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Builder(builder:(ctx){final sets=[for(final e in exercises)...controller.sets(e.id)];final count=sets.where((x)=>x.completed).length;return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[LinearProgressIndicator(value:sets.isEmpty?0:count/sets.length),const SizedBox(height:5),Text('$count / ${sets.length} ${tr(ctx,'sets completed','完成組數')}',style:Theme.of(ctx).textTheme.bodySmall)]); })),
-          Expanded(child:ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (session.programName != null) Text(session.programName!,style:Theme.of(context).textTheme.bodySmall),
-            Wrap(spacing:8,children:[for(final v in [(WorkoutView.table,s.tableView),(WorkoutView.focus,s.focusView),(WorkoutView.mixed,s.mixedView)])ChoiceChip(label:Text(v.$2),selected:view==v.$1,onSelected:(_)=>_changeView(v.$1))]),
-            ExpansionTile(title:Text(s.notes),children:[TextField(controller:note,decoration:InputDecoration(labelText:s.notes),maxLines:null,onChanged:(v)=>_run(()=>controller.saveNote(session.id,v)))]),
-            Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:_history,child:Text(s.history))),
-            const SizedBox(height: 16),
-            if (view == WorkoutView.focus && exercises.isNotEmpty) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    tooltip: s.previousExercise,
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: focusIndex > 0
-                        ? () => setState(() {
-                            focusIndex--;
-                            focusSetIndex = 0;
-                          })
-                        : null,
-                  ),
-                  IconButton(
-                    tooltip: s.nextExercise,
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: focusIndex < exercises.length - 1
-                        ? () => setState(() {
-                            focusIndex++;
-                            focusSetIndex = 0;
-                          })
-                        : null,
-                  ),
-                ],
-              ),
-              _exerciseCard(
-                exercises[focusIndex.clamp(0, exercises.length - 1)],
-                s,
-                session.id,
-                focusIndex.clamp(0, exercises.length - 1),
-                exercises.length,
-              ),
-            ] else
-              for (final (index, exercise) in exercises.indexed)
-                _exerciseCard(exercise, s, session.id, index, exercises.length),
-            OutlinedButton(
-              onPressed: () => _chooseExercise(session),
-              child: Text(s.addToWorkout),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => _discard(session),
-              child: Text(s.discardWorkout),
-            ),
-          ],
-        )),
-        Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),child:Column(children:[
-      if (remainingMs != null) ForgePanel(padding:const EdgeInsets.symmetric(horizontal:8,vertical:2),child:ExpansionTile(
-                leading:Icon(Icons.timer_outlined,color:Theme.of(context).colorScheme.primary),
-                title: Text(
-                  remainingMs < 0
-                      ? s.restOvertime(clock)
-                      : s.restRemaining(clock),
-                ),
-                subtitle: restTargetMs>0 ? LinearProgressIndicator(value:(remainingMs/restTargetMs).clamp(0.0,1.0).toDouble(),borderRadius:BorderRadius.circular(3)):null,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      if (controller.restTarget(session.id) != null)
-                        TextButton(
-                          onPressed: () =>
-                              _run(() => controller.resetRest(session.id)),
-                          child: Text(s.resetTimer),
-                        ),
-                      for (final seconds in [-30, -15, 15, 30])
-                        TextButton(
-                          onPressed: () => _run(
-                            () => controller.adjustRest(session.id, seconds),
-                          ),
-                          child: Text(seconds > 0 ? '+$seconds' : '$seconds'),
-                        ),
-                      TextButton(
-                        onPressed: () => _run(
-                          () => controller.restPaused(session.id)
-                              ? controller.resumeRest(session.id)
-                              : controller.pauseRest(session.id),
-                        ),
-                        child: Text(
-                          controller.restPaused(session.id)
-                              ? s.resumeTimer
-                              : s.pauseTimer,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _run(controller.dismissRest),
-                        child: Text(s.cancelRest),
-                      ),
-                    ],
-                  ),
-                ],
-              )),
+    final all=[for(final ex in exercises)...controller.sets(ex.id)];
+    final count=all.where((x)=>x.completed).length;
+    final fraction=all.isEmpty?0.0:count/all.length;
+    final c=Theme.of(context).colorScheme;
+    final dark=Theme.of(context).brightness==Brightness.dark;
+    final views={WorkoutView.table:s.tableView,WorkoutView.focus:s.focusView,WorkoutView.mixed:s.mixedView};
+    final current=exercises.isEmpty?null:exercises[focusIndex.clamp(0,exercises.length-1)];
+    final small=Theme.of(context).textTheme.bodySmall;
+    if(focusIndex>=exercises.length || (view==WorkoutView.focus&&focusIndex<0))focusIndex=0;
+    return ColoredBox(color:dark?const Color(0xff0c0e0d):c.surface,child:SafeArea(child:Center(child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:720),child:Column(children:[
+        Padding(padding:const EdgeInsets.fromLTRB(8,8,16,6),child:Row(children:[
+          const BackButton(),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(session.templateName??s.training,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w700,letterSpacing:-1)),
+            Row(children:[const Icon(Icons.access_time,size:14),const SizedBox(width:4),Flexible(child:Text(elapsedClock,style:small))])])),
+          FilledButton(style:FilledButton.styleFrom(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10))),onPressed:()=>_finish(session),child:Text(tr(context,'Finish','結束')))
         ])),
+        Padding(padding:const EdgeInsets.fromLTRB(18,4,18,12),child:Column(children:[
+          Row(children:[Expanded(child:Text('$count / ${all.length} ${tr(context,"sets completed","完成組數")}',style:small)),Text('${(fraction*100).round()}%',style:small)]),
+          const SizedBox(height:7),TweenAnimationBuilder<double>(tween:Tween<double>(end:fraction),duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:220),
+            builder:(_,v,child)=>LinearProgressIndicator(value:v,minHeight:5,borderRadius:BorderRadius.circular(6)))
         ])),
-      ),
-    );
+        const Divider(height:1),
+        Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(14,8,14,16),children:[
+          if(session.programName!=null)Text(session.programName!,style:small),
+          Row(children:[
+            Expanded(child:Text('${s.exercises} (${exercises.length})',style:const TextStyle(fontWeight:FontWeight.w700,fontSize:15))),
+            PopupMenuButton<WorkoutView>(initialValue:view,onSelected:_changeView,itemBuilder:(_)=>[for(final v in views.entries) CheckedPopupMenuItem(value:v.key,checked:view==v.key,child:Text(v.value))],
+              child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.view_agenda_outlined,size:16),const SizedBox(width:5),Text(views[view]!,style:small)]))),
+            IconButton(onPressed:()=>_tools(session,s),tooltip:s.itemActions,icon:const Icon(Icons.more_vert))
+          ]),
+          for(final (i,e) in exercises.indexed)_exerciseCard(e,s,session.id,i,exercises.length),
+        ])),
+        const Divider(height:1),
+        Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+          Expanded(flex:4,child:FilledButton.icon(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:13),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
+            onPressed:()=>_chooseExercise(session),icon:const Icon(Icons.add,size:18),label:Text(tr(context,'Add exercise','新增動作')))),
+          const SizedBox(width:9),
+          Expanded(flex:3,child:OutlinedButton(style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
+            onPressed:remainingMs!=null?()=>_restPanel(session.id,s):current==null?null:()=>_startRest(session.id,current),
+            child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.timer_outlined,size:17),const SizedBox(width:5),
+                Flexible(child:Text(remainingMs==null?tr(context,'Rest timer','休息計時'):'${remainingMs<0?"+":""}$clock'))]),
+              if(remainingMs!=null && restTargetMs>0)...[const SizedBox(height:5),LinearProgressIndicator(value:(remainingMs/restTargetMs).clamp(0.0,1.0).toDouble())]
+            ])))
+        ]))
+      ])))));
   }
 }
 
@@ -918,7 +894,7 @@ class _SetDialogState extends State<_SetDialog> {
                 TextFormField(controller:rir,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'RIR (0–10)'),validator:(v){if(v==null||v.isEmpty)return null;final n=int.tryParse(v);return n==null||n<0||n>10||(failure&&n!=0)?s.invalidNumber:null;}),
                 TextFormField(controller:rpe,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'RPE (1–10)'),validator:(v){if(v==null||v.isEmpty)return null;final n=double.tryParse(v);return n==null||!n.isFinite||n<1||n>10?s.invalidNumber:null;}),
                 SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr(context,'Failure','力竭')),value:failure,onChanged:(v)=>setState((){failure=v;if(v)rir.text='0';})),
-                TextField(controller:technique,decoration:InputDecoration(labelText:tr(context,'Technique (e.g. partial reps)','技巧（例如半程次數）'))),
+                TextField(controller:technique,decoration:InputDecoration(labelText:tr(context,'Technique','技巧'))),
                 TextField(controller:setNote,decoration:InputDecoration(labelText:tr(context,'Set notes','組別備註'))),
               ]),
               SwitchListTile(

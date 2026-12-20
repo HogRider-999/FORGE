@@ -746,7 +746,32 @@ class ProgramRepository {
   }
 
   /// Creates the workout, snapshots and target sets in a single transaction.
-  void startTemplate(String sessionId, String templateId, DateTime now) {
+  void startFree(String sessionId, List<(String,int)> choices, DateTime now) {
+    if(choices.isEmpty || choices.any((x)=>x.$2<1||x.$2>20))throw ArgumentError('Invalid selection');
+    final db=database._db;
+    final workouts=WorkoutRepository(database);
+    const uuid=Uuid();
+    db.execute('BEGIN IMMEDIATE');
+    try{
+      if(workouts.active()!=null)throw StateError('Active workout exists');
+      workouts.start(sessionId,now);
+      for(final (i,choice) in choices.indexed){
+        final ex=db.select('SELECT * FROM exercises WHERE archived=0 AND id=?',[choice.$1]).single;
+        final id=uuid.v4();
+        db.execute('INSERT INTO session_exercises(id,session_id,exercise_id,position,name_snapshot,measurement_snapshot,equipment_snapshot) VALUES(?,?,?,?,?,?,?)',
+          [id,sessionId,choice.$1,i,ex['name'],ex['measurement'],ex['equipment']]);
+        for(var j=0;j<choice.$2;j++){
+          final previous=database.preference('prefill_previous')=='false'?null:workouts.previousComparable(choice.$1,ExerciseMeasurement.values.byName(ex['measurement'] as String),j);
+          db.execute('INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,duration_seconds,distance_meters) VALUES(?,?,?,?,?,?,?)',
+            [uuid.v4(),id,j,previous?.loadKg,previous?.repetitions,previous?.durationSeconds,previous?.distanceMeters]);
+        }
+      }
+      db.execute('COMMIT');
+    }catch(_){db.execute('ROLLBACK');rethrow;}
+  }
+
+  void startTemplate(String sessionId, String templateId, DateTime now,{Map<String,int>? overrides}) {
+    if(overrides!=null&&overrides.values.any((n)=>n<1||n>20))throw ArgumentError('Invalid set count');
     if (sessionId.trim().isEmpty) throw ArgumentError('Session ID required');
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
@@ -794,7 +819,7 @@ class ProgramRepository {
         );
         for (
           var setIndex = 0;
-          setIndex < (row['target_sets'] as int);
+          setIndex < (overrides?[row['id']] ?? (row['target_sets'] as int));
           setIndex++
         ) {
           final previous=database.preference('prefill_previous')=='false'?null:WorkoutRepository(database).previousComparable(row['exercise_id'] as String,ExerciseMeasurement.values.byName(row['measurement'] as String),setIndex);
