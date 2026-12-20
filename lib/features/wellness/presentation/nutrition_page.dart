@@ -341,6 +341,7 @@ class _NutritionPageState extends State<NutritionPage> {
           ])
         ])),
         const SizedBox(height:16),
+        if(kIsWeb)Padding(padding:const EdgeInsets.only(bottom:9),child:Text(t('Barcode scanning and label OCR are unavailable in the browser. Use manual entry or create a food instead.','瀏覽器目前不支援條碼掃描和標示辨識，請使用手動記錄或新增食品。'),style:theme.textTheme.bodySmall)),
         Container(decoration:box(12),child:ListTile(dense:true,leading:const Icon(Icons.search),title:Text(t('Search foods','搜尋食品')),onTap:busy?null:()=>add(0))),
         const SizedBox(height:9),
         Row(children:[

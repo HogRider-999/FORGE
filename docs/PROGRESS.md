@@ -1,5 +1,12 @@
 # Progress
 
+## Pages dependency investigation
+
+- GitHub Pages run 50643528213 failed because the committed pubspec and lockfile omit mobile_scanner, image_picker, and google_mlkit_text_recognition. The working tree contains all three dependencies; they must be included in the commit for CI.
+- Android run 50643528251 stopped at the formatting check, with 42 files reported. Subsequent analyzer and test failures remain unresolved; do not weaken the workflow to conceal them.
+- Browser nutrition now explains that camera barcode scanning and label OCR are unavailable and points to manual entry. Android's Chinese ML Kit model and R8 rules are present in uncommitted Android configuration and must accompany the dependency changes.
+- flutter pub get passed. flutter analyze fails on missing preset program page references in existing tests. flutter test reports 46 passed and 3 failures: two suites referencing that missing page, and an outdated sleep owl interaction test.
+
 ## Web and GitHub Pages work in progress
 
 - Added a Pages workflow for master and a /FORGE/ base path. It will publish when pushed to master.
