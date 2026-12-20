@@ -48,7 +48,7 @@ class BackupExporter {
   }
 }
 
-List<int> _snapshotData(Database db) {
+List<int> _snapshotData(CommonDatabase db) {
   final actualTables = db
       .select(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",

@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:isolate';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+import '../../../infrastructure/forge_database.dart';
 import 'FORGE_Barcode_Lookup.dart';
 import 'FORGE_Food_Search.dart';
 import 'FORGE_Taiwan_FDA_Import.dart';
@@ -11,14 +10,12 @@ class FoodCatalog implements BarcodeCache {
   static Future<FoodCatalog>? _instance;
   static Future<FoodCatalog> open()=>_instance??=_load();
   static Future<FoodCatalog> _load()async{
-    final dir=await getApplicationSupportDirectory();
-    await dir.create(recursive:true);
-    final db=sqlite3.open(path.join(dir.path,'forge_food_catalog.sqlite'));
+    final db=await ForgeDatabase.openCatalog();
     db.execute('CREATE TABLE IF NOT EXISTS catalog (key TEXT PRIMARY KEY, payload TEXT NOT NULL)');
     return FoodCatalog._(db);
   }
   FoodCatalog._(this.db);
-  final Database db;
+  final CommonDatabase db;
   void _put(String key,Map<String,Object?> data){
     db.execute('INSERT OR REPLACE INTO catalog(key,payload) VALUES (?,?)',[key,jsonEncode(data)]);
   }

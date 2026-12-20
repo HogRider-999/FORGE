@@ -163,7 +163,7 @@ class LocalAccount {
   }) {
     if (!confirmed) throw StateError('Confirmation required');
     final db = database._db;
-    final attach = File(catalogPath).existsSync();
+    final attach = platform_db.databaseExists(catalogPath);
     if (attach) db.execute('ATTACH DATABASE ? AS rhythm_food', [catalogPath]);
     try {
       db.execute('BEGIN IMMEDIATE');

@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/forge_components.dart';
 import '../core/today_art.dart';
@@ -611,11 +609,11 @@ class ResetAccountTile extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      final folder = await getApplicationSupportDirectory();
+      final catalogPath = await ForgeDatabase.catalogPath();
       if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
       LocalAccount(database).reset(
         confirmed: true,
-        catalogPath: path.join(folder.path, 'forge_food_catalog.sqlite'),
+        catalogPath: catalogPath,
         zh:
             WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
             'zh',

@@ -1,11 +1,18 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 import 'package:uuid/uuid.dart';
+
+import 'platform_database_stub.dart'
+    if (dart.library.io) 'platform_database_io.dart'
+    if (dart.library.js_interop) 'platform_database_web.dart'
+    as platform_db;
+import 'safety_backup_store.dart';
+
+export 'safety_backup_store.dart';
 
 part 'local_account.dart';
 part '../features/training/data/exercise_repository.dart';
@@ -25,11 +32,24 @@ class UnsupportedDatabaseVersion implements Exception {
 /// Owns the versioned local database. Callers must close it when finished.
 class ForgeDatabase {
   ForgeDatabase._(this._db);
-  final Database _db;
+  final CommonDatabase _db;
   static const schemaVersion = 5;
 
-  static ForgeDatabase open(String path) {
-    final db = sqlite3.open(path);
+  static Future<ForgeDatabase> openApp() async =>
+      _initialize(await platform_db.openPlatformDatabase('forge.sqlite'));
+
+  static const _catalogName = 'forge_food_catalog.sqlite';
+  static Future<CommonDatabase> openCatalog() =>
+      platform_db.openPlatformDatabase(_catalogName);
+  static Future<String> catalogPath() => platform_db.databasePath(_catalogName);
+
+  static Future<SafetyBackupStore> defaultSafetyStore() =>
+      platform_db.openPlatformSafetyStore();
+
+  static ForgeDatabase open(String path) =>
+      _initialize(platform_db.openSyncDatabase(path));
+
+  static ForgeDatabase _initialize(CommonDatabase db) {
     try {
       db.execute('PRAGMA foreign_keys = ON');
       final version =

@@ -5,8 +5,6 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
@@ -26,9 +24,7 @@ import 'features/connect/presentation/connect_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final directory = await getApplicationSupportDirectory();
-    await directory.create(recursive: true);
-    final db = ForgeDatabase.open(p.join(directory.path, 'forge.sqlite'));
+    final db = await ForgeDatabase.openApp();
     try {
       ExerciseRepository(db).ensureBuiltInExercises(
         traditionalChinese:

@@ -160,7 +160,7 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
       await widget.workouts.changeHistory(
         widget.session.id,
         confirmed: true,
-        safetyDirectory: await SystemBackupFileAccess().safetyDirectory(),
+        safetyStore: await SystemBackupFileAccess().safetyStore(),
         set: set,
         note: newNote,
         delete: delete,

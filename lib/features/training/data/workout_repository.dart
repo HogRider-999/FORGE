@@ -350,10 +350,11 @@ class WorkoutRepository {
 
   void updateSet(WorkoutSet set) => _writeSet(set, 'active');
 
-  Future<File> changeHistory(
+  Future<SafetyBackupHandle> changeHistory(
     String sessionId, {
     required bool confirmed,
-    required Directory safetyDirectory,
+    Object? safetyDirectory,
+    SafetyBackupStore? safetyStore,
     WorkoutSet? set,
     String? note,
     bool delete = false,
@@ -362,7 +363,9 @@ class WorkoutRepository {
         [set != null, note != null, delete].where((v) => v).length != 1) {
       throw ArgumentError('Confirm one history change');
     }
-    return _withSafetyCopy(database, safetyDirectory, DateTime.now(), (db) {
+    final store =
+        safetyStore ?? platform_db.safetyStoreFromDirectory(safetyDirectory);
+    return _withSafetyCopy(database, store, DateTime.now(), (db) {
       if (set != null) {
         _writeSet(set, 'finished', sessionId: sessionId);
       } else {

@@ -1,5 +1,5 @@
 import '../../../core/today_art.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:mobile_scanner/mobile_scanner.dart' show MobileScanner;
 import '../foods/catalog.dart';
 import '../foods/FORGE_Barcode_Lookup.dart';
@@ -142,7 +142,7 @@ class _NutritionPageState extends State<NutritionPage> {
           for(final f in <FoodSource?>[null,...FoodSource.values])Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
             label:Text(f==null?t('All','全部'):source(f)),selected:filter==f,onSelected:(_)=>update(()=>filter=f)))
         ])),
-        if(hits.isEmpty)Text(t('No matches. Create a food or import Taiwan FDA from the menu.','查無資料。可建立食品或從選單匯入食藥署資料。')),
+        if(hits.isEmpty)Text(kIsWeb ? t('No matches. You can create a food.','查無資料，可新增食品。') : t('No matches. Create a food or import Taiwan FDA from the menu.','查無資料。可建立食品或從選單匯入食藥署資料。')),
         TextButton.icon(onPressed:()async{final f=await review(db);if(c.mounted&&f!=null)Navigator.pop(c,f);},icon:const Icon(Icons.add),label:Text(t('Create food per 100 g','新增每 100 克食品'))),
         for(final f in hits)ListTile(contentPadding:EdgeInsets.zero,title:Text(f.name),subtitle:Text('${source(f.source)} · ${f.kcal100g==null?"—":_n(f.kcal100g!)} kcal / 100 g'),
           trailing:const Icon(Icons.add),onTap:()async{
@@ -197,8 +197,10 @@ class _NutritionPageState extends State<NutritionPage> {
     });
     if(mounted&&entry!=null)_save(()=>repo.saveFood(entry));
   }
+  bool get canScan => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS);
   Future<ForgeFood?> scanLabel(FoodCatalog db)async{
-    if(!Platform.isAndroid&&!Platform.isIOS)return review(db);
+    if(!canScan)return review(db);
     final action=await menu('Label OCR',[t('Take photo','拍攝營養標示'),t('Choose photo','從相簿選取'),t('Enter manually','手動輸入')]);
     if(action==null||!mounted)return null;
     if(action==2)return review(db);
@@ -213,7 +215,7 @@ class _NutritionPageState extends State<NutritionPage> {
     final code=await panel<String>(t('Barcode','商品條碼'),(c,update)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       field(t('Barcode number','條碼數字'),raw,(v)=>update(()=>raw=v),number:false),
       FilledButton(onPressed:RegExp(r'^\d{8,14}$').hasMatch(raw.trim())?()=>Navigator.pop(c,raw.trim()):null,child:Text(t('Look up','查詢'))),
-      if(Platform.isAndroid||Platform.isIOS)TextButton.icon(icon:const Icon(Icons.camera_alt_outlined),label:Text(t('Scan barcode','掃描條碼')),onPressed:()=>Navigator.pop(c,'camera')),
+      if(canScan)TextButton.icon(icon:const Icon(Icons.camera_alt_outlined),label:Text(t('Scan barcode','掃描條碼')),onPressed:()=>Navigator.pop(c,'camera')),
       Text(t('If not cached, the barcode is sent to Open Food Facts.','若無快取，會送出條碼至 Open Food Facts 查詢。'))
     ]));
     if(!mounted||code==null)return null;
@@ -279,19 +281,20 @@ class _NutritionPageState extends State<NutritionPage> {
   });
   Future<void> options()async{
     final i=await menu(t('Nutrition tools','營養工具'),[
-      t('Manual entry','手動記錄'),t('Recent foods','最近食品'),t('Import / update Taiwan FDA online','連線匯入／更新食藥署資料'),
-      t('Targets','目標'),'TDEE Wizard',t('Copy meals','複製餐點')]);
+      t('Manual entry','手動記錄'),t('Recent foods','最近食品'),
+      t('Targets','目標'),'TDEE Wizard',t('Copy meals','複製餐點'),
+      if(!kIsWeb)t('Import / update Taiwan FDA online','連線匯入／更新食藥署資料')]);
     if(!mounted)return;
     switch(i){
       case 0:await _edit();
       case 1:await _recent();
-      case 2:await guard(()async{
+      case 5:await guard(()async{
         final count=await (await FoodCatalog.open()).refresh();
         if(mounted)message('${t("Imported","已匯入")} $count');
       });
-      case 3:await _targets();
-      case 4:await _targets(wizard:true);
-      case 5:await _copyDay();
+      case 2:await _targets();
+      case 3:await _targets(wizard:true);
+      case 4:await _copyDay();
       default:return;
     }
   }
@@ -341,8 +344,12 @@ class _NutritionPageState extends State<NutritionPage> {
         Container(decoration:box(12),child:ListTile(dense:true,leading:const Icon(Icons.search),title:Text(t('Search foods','搜尋食品')),onTap:busy?null:()=>add(0))),
         const SizedBox(height:9),
         Row(children:[
-          for(final a in [(Icons.qr_code_scanner,t('Barcode','條碼'),1),(Icons.document_scanner_outlined,t('Label OCR','標示辨識'),2),(Icons.rice_bowl_outlined,t('Recipe','食譜'),3)])...[
-            if(a.$3>1)const SizedBox(width:8),
+          for(final a in [
+            if(!kIsWeb)(Icons.qr_code_scanner,t('Barcode','條碼'),1),
+            if(canScan)(Icons.document_scanner_outlined,t('Label OCR','標示辨識'),2),
+            (Icons.rice_bowl_outlined,t('Recipe','食譜'),3),
+          ])...[
+            if(!kIsWeb && a.$3>1)const SizedBox(width:8),
             Expanded(child:Container(decoration:box(11),child:InkWell(onTap:busy?null:()=>add(a.$3),child:Padding(padding:const EdgeInsets.symmetric(vertical:11),child:Column(children:[
               Icon(a.$1,color:c.primary,size:20),const SizedBox(height:6),Text(a.$2,style:theme.textTheme.bodySmall,textAlign:TextAlign.center)
             ])))))
