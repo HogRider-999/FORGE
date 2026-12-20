@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/common.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'safety_backup_store.dart';
@@ -11,14 +12,16 @@ CommonDatabase openSyncDatabase(String path) => sqlite3.open(path);
 
 Future<String> databasePath(String name) async {
   final directory = await getApplicationSupportDirectory();
-  await directory.create(recursive: true);
   return p.join(directory.path, name);
 }
 
 bool databaseExists(String path) => File(path).existsSync();
 
-Future<CommonDatabase> openPlatformDatabase(String name) async =>
-    sqlite3.open(await databasePath(name));
+Future<CommonDatabase> openPlatformDatabase(String name) async {
+  final path = await databasePath(name);
+  await Directory(p.dirname(path)).create(recursive: true);
+  return sqlite3.open(path);
+}
 
 Future<SafetyBackupStore> openPlatformSafetyStore() async {
   final root = await getApplicationSupportDirectory();
