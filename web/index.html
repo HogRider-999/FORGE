@@ -20,7 +20,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="FORGE — Local-first fitness management.">
 
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -34,7 +34,23 @@
   <title>FORGE</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="background:#0B0F0C;margin:0">
+  <div id="forge-loading" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0B0F0C;color:#E8F5E9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;z-index:9999">
+    <div style="font-size:32px;font-weight:800;letter-spacing:4px;color:#C8F169">FORGE</div>
+    <div id="forge-loading-text" style="font-size:14px;opacity:.75">載入中…</div>
+  </div>
+  <script>
+    // Remove the splash once Flutter paints its first frame.
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('forge-loading');
+      if (el) el.remove();
+    });
+    // If Flutter has not painted after 25s, say so instead of a blank page.
+    setTimeout(function () {
+      var t = document.getElementById('forge-loading-text');
+      if (t) t.textContent = '載入較久，請確認網路後重新整理頁面。';
+    }, 25000);
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
