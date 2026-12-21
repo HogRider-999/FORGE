@@ -1,3 +1,11 @@
+import 'dart:async';
+
+import 'phase_graph.dart';
+
+import 'dart:convert';
+
+import '../application/phase_plan.dart';
+import '../data/weekly_plan.dart';
 import '../../../core/today_art.dart';
 
 import 'package:flutter/foundation.dart'
@@ -5,10 +13,10 @@ import 'package:flutter/foundation.dart'
 import 'package:mobile_scanner/mobile_scanner.dart' show MobileScanner;
 
 import '../foods/catalog.dart';
-import '../foods/FORGE_Barcode_Lookup.dart';
-import '../foods/FORGE_Food_Search.dart';
-import '../foods/FORGE_Label_OCR_Scanner.dart';
-import '../foods/FORGE_Recipe.dart';
+import '../foods/barcode_lookup.dart';
+import '../foods/food_search.dart';
+import '../foods/label_ocr_scanner.dart';
+import '../foods/recipe.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -16,8 +24,21 @@ import 'package:uuid/uuid.dart';
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 
+part 'plan_editor.dart';
+
 String _n(num v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+String _mealLabel(BuildContext context, String meal) =>
+    tr(context, meal, switch (meal) {
+      'Breakfast' => '早餐',
+      'Lunch' => '午餐',
+      'Dinner' => '晚餐',
+      'Snack' => '點心',
+      'Pre-workout' => '訓練前',
+      'Post-workout' => '訓練後',
+      _ => meal,
+    });
 
 class NutritionCard extends StatelessWidget {
   const NutritionCard({
@@ -52,7 +73,7 @@ class NutritionCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onWizard,
                 icon: const Icon(Icons.auto_awesome, size: 17),
-                label: const Text('TDEE Wizard'),
+                label: Text(tr(context, 'TDEE estimate', '估算每日消耗')),
               ),
             ],
           ),
@@ -215,19 +236,52 @@ class NutritionPage extends StatefulWidget {
   State<NutritionPage> createState() => _NutritionPageState();
 }
 
-class _NutritionPageState extends State<NutritionPage> {
+class _NutritionPageState extends State<NutritionPage>
+    with WidgetsBindingObserver {
+  Timer? midnight;
+  String lastToday = dayKey(DateTime.now());
+  void refreshDay() {
+    midnight?.cancel();
+    final now = DateTime.now();
+    if (day == lastToday && lastToday != dayKey(now)) {
+      setState(() => date = now);
+    }
+    lastToday = dayKey(now);
+    midnight = Timer(
+      DateTime(now.year, now.month, now.day + 1).difference(now),
+      refreshDay,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      refreshDay();
+    }
+  }
+
+  @override
+  void dispose() {
+    midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   late final WellnessRepository repo = WellnessRepository(widget.database);
   DateTime date = DateTime.now();
   @override
   void initState() {
     super.initState();
-    if (widget.initialAction != null)
+    WidgetsBinding.instance.addObserver(this);
+    refreshDay();
+    if (widget.initialAction != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (widget.initialAction == 'wizard') _targets(wizard: true);
         if (widget.initialAction == 'manual') _edit();
         if (widget.initialAction == 'recent') _recent();
       });
+    }
   }
 
   String get day => WellnessRepository.dateKey(date);
@@ -264,6 +318,123 @@ class _NutritionPageState extends State<NutritionPage> {
     if (mounted && result != null) _save(() => repo.saveFood(result));
   }
 
+  Future<void> _mealTemplates() async {
+    final action = await menu(t('Meal templates', '餐點範本'), [
+      t('Save a meal from this day', '儲存這一天的餐點'),
+      t('Add a saved template', '加入已儲存範本'),
+      t('Delete a template', '刪除範本'),
+    ]);
+    if (!mounted || action == null) return;
+    if (action == 0) {
+      final foods = repo.foods(day);
+      if (foods.isEmpty) {
+        message(t('Log a meal before saving a template.', '請先記錄餐點再儲存範本。'));
+        return;
+      }
+      final meal = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(tr(ctx, 'Choose a meal', '選擇餐點')),
+          children: [
+            for (final m in WellnessRepository.meals)
+              if (foods.any((f) => f.meal == m))
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, m),
+                  child: Text(_mealLabel(ctx, m)),
+                ),
+          ],
+        ),
+      );
+      if (!mounted || meal == null) return;
+      var name = '';
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr(ctx, 'Name this template', '為範本命名')),
+          content: TextField(onChanged: (v) => name = v, autofocus: true),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr(ctx, 'Cancel', '取消')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr(ctx, 'Save', '儲存')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || accepted != true || name.trim().isEmpty) return;
+      _save(
+        () => repo.saveMealTemplate(
+          MealTemplate(
+            id: const Uuid().v4(),
+            name: name.trim(),
+            foods: foods.where((f) => f.meal == meal).toList(),
+          ),
+        ),
+      );
+    } else {
+      final templates = repo.mealTemplates;
+      if (templates.isEmpty) {
+        message(t('No meal templates yet.', '尚無餐點範本。'));
+        return;
+      }
+      final template = await showDialog<MealTemplate>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(tr(ctx, 'Choose a template', '選擇範本')),
+          children: [
+            for (final item in templates)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, item),
+                child: Text(item.name),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || template == null) return;
+      if (action == 2) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr(ctx, 'Delete template?', '刪除範本？')),
+            content: Text(template.name),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr(ctx, 'Cancel', '取消')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr(ctx, 'Delete', '刪除')),
+              ),
+            ],
+          ),
+        );
+        if (mounted && confirmed == true) {
+          _save(() => repo.deleteMealTemplate(template.id));
+        }
+        return;
+      }
+      final meal = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(tr(ctx, 'Add to meal', '加入餐點')),
+          children: [
+            for (final m in WellnessRepository.meals)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, m),
+                child: Text(_mealLabel(ctx, m)),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || meal == null) return;
+      _save(() => repo.applyMealTemplate(template, day, meal));
+    }
+  }
+
   Future<void> _copyDay() async {
     final from = await showDatePicker(
       context: context,
@@ -298,7 +469,9 @@ class _NutritionPageState extends State<NutritionPage> {
             if (entries.any((f) => f.meal == m))
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, m),
-                child: Text('$m · ${entries.where((f) => f.meal == m).length}'),
+                child: Text(
+                  '${_mealLabel(ctx, m)} · ${entries.where((f) => f.meal == m).length}',
+                ),
               ),
         ],
       ),
@@ -324,8 +497,9 @@ class _NutritionPageState extends State<NutritionPage> {
         ],
       ),
     );
-    if (mounted && confirm == true)
+    if (mounted && confirm == true) {
       _save(() => repo.copyDay(source, day, meal: meal == 'all' ? null : meal));
+    }
   }
 
   void _save(VoidCallback action) {
@@ -344,20 +518,15 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _targets({bool wizard = false}) async {
-    NutritionTargets? initial = repo.targets;
-    if (wizard) {
-      initial = await showDialog<NutritionTargets>(
-        context: context,
-        builder: (_) => const _TdeeWizard(),
-      );
-      if (!mounted || initial == null) return;
-    }
-    final target = await showDialog<NutritionTargets>(
-      context: context,
-      builder: (_) => _TargetsDialog(initial: initial),
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PlanEditor(repo: repo, day: date, estimate: wizard),
+      ),
     );
-    if (!mounted || target == null) return;
-    _save(() => repo.saveTargets(target));
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _delete(FoodEntry food) async {
@@ -385,8 +554,9 @@ class _NutritionPageState extends State<NutritionPage> {
   bool busy = false;
   String t(String en, String zh) => tr(context, en, zh);
   void message(String text) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   Future<void> guard(Future<void> Function() job) async {
@@ -395,13 +565,14 @@ class _NutritionPageState extends State<NutritionPage> {
     try {
       await job();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         message(
           t(
             'Could not finish. Check connection, permissions or input.',
             '操作未完成，請檢查連線、權限或輸入資料。',
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -473,10 +644,25 @@ class _NutritionPageState extends State<NutritionPage> {
     return x != null && x.isFinite && x >= 0 && x <= 100000 ? x : null;
   }
 
+  String nutrient(String k) => t(
+    k,
+    const {
+          'kcal': '熱量',
+          'protein': '蛋白質',
+          'carbs': '碳水',
+          'fat': '脂肪',
+          'fiber': '膳食纖維',
+          'sugar': '糖',
+          'saturatedFat': '飽和脂肪',
+          'transFat': '反式脂肪',
+          'sodiumMg': '鈉',
+        }[k] ??
+        k,
+  );
   String source(FoodSource s) => switch (s) {
-    FoodSource.taiwanFda => 'Taiwan FDA',
-    FoodSource.barcode => 'Barcode',
-    FoodSource.labelOcr => 'OCR',
+    FoodSource.taiwanFda => t('Taiwan FDA', '食藥署'),
+    FoodSource.barcode => t('Barcode', '條碼'),
+    FoodSource.labelOcr => t('OCR', '標示辨識'),
     FoodSource.custom => t('Custom', '自訂'),
   };
   Future<ForgeFood?> pick(FoodCatalog db) async {
@@ -583,7 +769,7 @@ class _NutritionPageState extends State<NutritionPage> {
           field(t('Food name', '食品名稱'), name, (v) => name = v, number: false),
           for (final (i, k) in keys.indexed)
             field(
-              '$k (${i == 0
+              '${nutrient(k)} (${i == 0
                   ? "kcal"
                   : k == "sodiumMg"
                   ? "mg"
@@ -660,7 +846,7 @@ class _NutritionPageState extends State<NutritionPage> {
             initialValue: meal,
             items: [
               for (final m in WellnessRepository.meals)
-                DropdownMenuItem(value: m, child: Text(m)),
+                DropdownMenuItem(value: m, child: Text(_mealLabel(c, m))),
             ],
             onChanged: (v) => meal = v ?? meal,
           ),
@@ -671,7 +857,7 @@ class _NutritionPageState extends State<NutritionPage> {
               'protein',
               'carbs',
               'fat',
-            ].map((k) => '$k ${_n(n[k]!)}').join('  ·  '),
+            ].map((k) => '${nutrient(k)} ${_n(n[k]!)}').join('  ·  '),
           ),
           const SizedBox(height: 14),
           FilledButton(
@@ -704,7 +890,7 @@ class _NutritionPageState extends State<NutritionPage> {
           defaultTargetPlatform == TargetPlatform.iOS);
   Future<ForgeFood?> scanLabel(FoodCatalog db) async {
     if (!canScan) return review(db);
-    final action = await menu('Label OCR', [
+    final action = await menu(t('Label OCR', '標示辨識'), [
       t('Take photo', '拍攝營養標示'),
       t('Choose photo', '從相簿選取'),
       t('Enter manually', '手動輸入'),
@@ -777,7 +963,7 @@ class _NutritionPageState extends State<NutritionPage> {
       if (f.hasCore && f.name.trim().isNotEmpty) return f;
       final a = await menu(t('Incomplete product', '商品資料不完整'), [
         t('Complete values', '補齊數值'),
-        'Label OCR',
+        t('Label OCR', '標示辨識'),
       ]);
       if (a == null || !mounted) return null;
       return a == 0 ? review(db, initial: f) : scanLabel(db);
@@ -850,8 +1036,9 @@ class _NutritionPageState extends State<NutritionPage> {
           OutlinedButton.icon(
             onPressed: () async {
               final f = await pick(db);
-              if (c.mounted && f != null)
+              if (c.mounted && f != null) {
                 update(() => items.add((const Uuid().v4(), f, '100')));
+              }
             },
             icon: const Icon(Icons.add),
             label: Text(t('Add ingredient', '加入食材')),
@@ -927,9 +1114,10 @@ class _NutritionPageState extends State<NutritionPage> {
       t('Manual entry', '手動記錄'),
       t('Recent foods', '最近食品'),
       t('Targets', '目標'),
-      'TDEE Wizard',
+      t('TDEE estimate', '估算每日消耗'),
       t('Copy meals', '複製餐點'),
       if (!kIsWeb) t('Import / update Taiwan FDA online', '連線匯入／更新食藥署資料'),
+      t('Meal templates', '餐點範本'),
     ]);
     if (!mounted) return;
     switch (i) {
@@ -938,6 +1126,10 @@ class _NutritionPageState extends State<NutritionPage> {
       case 1:
         await _recent();
       case 5:
+        if (kIsWeb) {
+          await guard(_mealTemplates);
+          return;
+        }
         await guard(() async {
           final count = await (await FoodCatalog.open()).refresh();
           if (mounted) message('${t("Imported", "已匯入")} $count');
@@ -948,6 +1140,8 @@ class _NutritionPageState extends State<NutritionPage> {
         await _targets(wizard: true);
       case 4:
         await _copyDay();
+      case 6:
+        await guard(_mealTemplates);
       default:
         return;
     }
@@ -959,14 +1153,14 @@ class _NutritionPageState extends State<NutritionPage> {
     final dark = theme.brightness == Brightness.dark;
     final total = repo.totals(day),
         foods = repo.foods(day),
-        goal = repo.targets;
+        goal = repo.targetsForDay(date);
     final surface = dark ? const Color(0xff151815) : c.surface;
     BoxDecoration box(double radius) => BoxDecoration(
       color: surface,
       border: Border.all(color: c.outlineVariant),
       borderRadius: BorderRadius.circular(radius),
     );
-    return ColoredBox(
+    return Material(
       color: dark ? const Color(0xff0c0e0d) : c.surface,
       child: SafeArea(
         bottom: false,
@@ -1171,6 +1365,12 @@ class _NutritionPageState extends State<NutritionPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                PlanSummary(repo: repo, date: date, open: () => _targets()),
+                TextButton.icon(
+                  onPressed: busy ? null : () => guard(_mealTemplates),
+                  icon: const Icon(Icons.bookmarks_outlined),
+                  label: Text(t('Meal templates', '餐點範本')),
+                ),
                 if (kIsWeb)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
@@ -1182,8 +1382,9 @@ class _NutritionPageState extends State<NutritionPage> {
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
-                Container(
-                  decoration: box(12),
+                Material(
+                  color: box(12).color,
+                  borderRadius: BorderRadius.circular(12),
                   child: ListTile(
                     dense: true,
                     leading: const Icon(Icons.search),
@@ -1256,9 +1457,9 @@ class _NutritionPageState extends State<NutritionPage> {
                       final list = foods.where((x) => x.meal == m).toList();
                       final key = '$day/$m';
                       final open = expandedMeals.contains(key);
-                      return Container(
+                      return Card(
                         margin: const EdgeInsets.only(bottom: 9),
-                        decoration: box(14),
+                        color: box(14).color,
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
@@ -1293,7 +1494,7 @@ class _NutritionPageState extends State<NutritionPage> {
                                             children: [
                                               Flexible(
                                                 child: Text(
-                                                  m,
+                                                  _mealLabel(context, m),
                                                   style: const TextStyle(
                                                     fontWeight: FontWeight.w700,
                                                     fontSize: 14,
@@ -1354,6 +1555,7 @@ class _NutritionPageState extends State<NutritionPage> {
                     },
                   ),
                 ExpansionTile(
+                  key: const PageStorageKey('nutrition-calorie-trend'),
                   title: Text(t('Calorie trend', '熱量趨勢')),
                   children: [
                     ForgeTrendCard(
@@ -1388,8 +1590,9 @@ class _ScanCodeState extends State<_ScanCode> {
     appBar: AppBar(title: Text(tr(context, 'Scan barcode', '掃描商品條碼'))),
     body: MobileScanner(
       onDetect: (capture) {
-        if (done || !mounted || ModalRoute.of(context)?.isCurrent != true)
+        if (done || !mounted || ModalRoute.of(context)?.isCurrent != true) {
           return;
+        }
         for (final item in capture.barcodes) {
           final value = item.rawValue ?? '';
           if (RegExp(r'^\d{8,14}$').hasMatch(value)) {
@@ -1496,7 +1699,9 @@ class _FoodDialogState extends State<_FoodDialog> {
   @override
   void dispose() {
     name.dispose();
-    for (final c in values) c.dispose();
+    for (final c in values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -1529,7 +1734,12 @@ class _FoodDialogState extends State<_FoodDialog> {
               initialValue: meal,
               decoration: InputDecoration(labelText: tr(context, 'Meal', '餐別')),
               items: WellnessRepository.meals
-                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                  .map(
+                    (m) => DropdownMenuItem(
+                      value: m,
+                      child: Text(_mealLabel(context, m)),
+                    ),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => meal = v);
@@ -1552,19 +1762,20 @@ class _FoodDialogState extends State<_FoodDialog> {
                             original.carbs,
                             original.fat,
                           ];
-                          for (var i = 0; i < values.length; i++)
+                          for (var i = 0; i < values.length; i++) {
                             values[i].text = (amounts[i] * multiplier)
                                 .toStringAsFixed(2);
+                          }
                         },
                       ),
                   ],
                 ),
               ),
             for (final item in [
-              'Calories (kcal)',
-              'Protein (g)',
-              'Carbs (g)',
-              'Fat (g)',
+              tr(context, 'Calories (kcal)', '熱量 (kcal)'),
+              tr(context, 'Protein (g)', '蛋白質 (g)'),
+              tr(context, 'Carbs (g)', '碳水 (g)'),
+              tr(context, 'Fat (g)', '脂肪 (g)'),
             ].indexed)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -1635,7 +1846,9 @@ class _TargetsDialogState extends State<_TargetsDialog> {
   ].map((v) => TextEditingController(text: v == null ? '' : _n(v))).toList();
   @override
   void dispose() {
-    for (final f in fields) f.dispose();
+    for (final f in fields) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -1656,10 +1869,10 @@ class _TargetsDialogState extends State<_TargetsDialog> {
               ),
             ),
             for (final x in [
-              'Energy (kcal)',
-              'Protein (g)',
-              'Carbs (g)',
-              'Fat (g)',
+              tr(context, 'Energy (kcal)', '熱量 (kcal)'),
+              tr(context, 'Protein (g)', '蛋白質 (g)'),
+              tr(context, 'Carbs (g)', '碳水 (g)'),
+              tr(context, 'Fat (g)', '脂肪 (g)'),
             ].indexed)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -1696,196 +1909,6 @@ class _TargetsDialogState extends State<_TargetsDialog> {
           Navigator.pop(context, NutritionTargets(v[0], v[1], v[2], v[3]));
         },
         child: Text(tr(context, 'Apply', '套用')),
-      ),
-    ],
-  );
-}
-
-class _TdeeWizard extends StatefulWidget {
-  const _TdeeWizard();
-  @override
-  State<_TdeeWizard> createState() => _TdeeWizardState();
-}
-
-class _TdeeWizardState extends State<_TdeeWizard> {
-  final kg = TextEditingController(),
-      cm = TextEditingController(),
-      age = TextEditingController();
-  int step = 0;
-  bool male = true;
-  double activity = 1.2, adjustment = 0;
-  String? error;
-  @override
-  void dispose() {
-    kg.dispose();
-    cm.dispose();
-    age.dispose();
-    super.dispose();
-  }
-
-  void next() {
-    setState(() => error = null);
-    if (step == 0) {
-      final w = double.tryParse(kg.text),
-          h = double.tryParse(cm.text),
-          a = int.tryParse(age.text);
-      if (w == null ||
-          h == null ||
-          a == null ||
-          !w.isFinite ||
-          !h.isFinite ||
-          w < 25 ||
-          w > 350 ||
-          h < 100 ||
-          h > 250 ||
-          a < 18 ||
-          a > 100) {
-        setState(
-          () => error = tr(
-            context,
-            'Enter valid adult measurements (age 18–100).',
-            '請輸入有效的成人資料（18–100 歲）。',
-          ),
-        );
-        return;
-      }
-    }
-    if (step < 2) {
-      setState(() => step++);
-      return;
-    }
-    try {
-      Navigator.pop(
-        context,
-        NutritionTargets.estimate(
-          kg: double.parse(kg.text),
-          cm: double.parse(cm.text),
-          age: int.parse(age.text),
-          male: male,
-          activity: activity,
-          adjustment: adjustment,
-        ),
-      );
-    } catch (_) {
-      setState(
-        () => error = tr(
-          context,
-          'This estimate is unsuitable. Use a manual target instead.',
-          '此估算不適用，請改用手動目標。',
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('TDEE · ${step + 1}/3'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (step == 0) ...[
-            Text(tr(context, 'Body information', '身體資料')),
-            for (final f in [
-              (kg, 'Weight (kg)'),
-              (cm, 'Height (cm)'),
-              (age, 'Age'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: TextField(
-                  controller: f.$1,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(labelText: f.$2),
-                ),
-              ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<bool>(
-              initialValue: male,
-              decoration: InputDecoration(
-                labelText: tr(context, 'Equation sex parameter', '公式性別參數'),
-              ),
-              items: const [
-                DropdownMenuItem(value: true, child: Text('Male')),
-                DropdownMenuItem(value: false, child: Text('Female')),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => male = v);
-              },
-            ),
-          ],
-          if (step == 1) ...[
-            Text(tr(context, 'Typical overall activity', '日常總活動量')),
-            for (final x in [
-              (1.2, 'Sedentary'),
-              (1.375, 'Light'),
-              (1.55, 'Moderate'),
-              (1.725, 'Very active'),
-              (1.9, 'Extra active'),
-            ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(x.$2),
-                trailing: Icon(
-                  activity == x.$1 ? Icons.check_circle : Icons.circle_outlined,
-                ),
-                onTap: () => setState(() => activity = x.$1),
-              ),
-          ],
-          if (step == 2) ...[
-            Text(tr(context, 'Goal', '目標')),
-            for (final x in [
-              (-250.0, 'Cut · −250 kcal'),
-              (0.0, 'Maintenance'),
-              (250.0, 'Bulk · +250 kcal'),
-            ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(x.$2),
-                trailing: Icon(
-                  adjustment == x.$1
-                      ? Icons.check_circle
-                      : Icons.circle_outlined,
-                ),
-                onTap: () => setState(() => adjustment = x.$1),
-              ),
-            Text(
-              tr(
-                context,
-                'Mifflin–St Jeor estimate × activity. Macro defaults: 1.6 g protein/kg, 25% energy from fat, remaining energy from carbohydrate. Estimates are not measured needs. Review and adjust before applying.',
-                'Mifflin–St Jeor 估算乘以活動係數；蛋白質 1.6 g/kg、脂肪 25% 熱量，其餘為碳水。僅為估算，請確認並調整後再套用。',
-              ),
-            ),
-          ],
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () =>
-            step == 0 ? Navigator.pop(context) : setState(() => step--),
-        child: Text(
-          step == 0 ? tr(context, 'Cancel', '取消') : tr(context, 'Back', '返回'),
-        ),
-      ),
-      FilledButton(
-        onPressed: next,
-        child: Text(
-          step == 2
-              ? tr(context, 'Review estimate', '檢視估算')
-              : tr(context, 'Next', '下一步'),
-        ),
       ),
     ],
   );

@@ -148,7 +148,7 @@ class _ForgeAppState extends State<ForgeApp> {
     ],
     home: Builder(
       builder: (context) {
-        if (!account.ready)
+        if (!account.ready) {
           return AccountFlow(
             database: widget.database,
             onLanguage: language,
@@ -156,6 +156,7 @@ class _ForgeAppState extends State<ForgeApp> {
               setState(() {});
             },
           );
+        }
         Future<void> editAccount() async {
           await Navigator.push<void>(
             context,
@@ -339,6 +340,26 @@ class _ForgeAppState extends State<ForgeApp> {
                     ),
                     const Divider(),
                     const SizedBox(height: 24),
+                    ListTile(
+                      leading: const Icon(Icons.restaurant_menu),
+                      title: Text(
+                        tr(settingsContext, 'Nutrition plan', '營養計畫'),
+                      ),
+                      onTap: () async {
+                        await Navigator.push(
+                          settingsContext,
+                          MaterialPageRoute<void>(
+                            builder: (_) => PlanEditor(
+                              repo: WellnessRepository(widget.database),
+                              day: DateTime.now(),
+                            ),
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() {});
+                        }
+                      },
+                    ),
                     ForgeSection(title: tr(settingsContext, 'Training', '訓練')),
                     StatefulBuilder(
                       builder: (ctx, refresh) => Column(

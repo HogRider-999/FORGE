@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Added a seven-day Training preview, day assignment, pinned searchable exercise library, multi-select prescriptions, recovery of removed rows, restored preset library and local Muse imagery.
+- Added weekly nutrition planning, saved drafts, versioned targets, weight charts, meal templates, bilingual labels and backup validation.
+- Isolated scroll and expansion state and corrected Material ancestry, input focus and compact layouts. Android checks now retain the release APK.
+- Fixed Android release builds with ML Kit label recognition by bundling the Chinese model and suppressing missing-class warnings for unused optional scripts.
 - Integrated `FORGE_Sleep_Insight_3D_UI_Patch` under Recovery with interactive 3D owl `SleepLogCard` (open/closed eyes, breathing animation while sleeping, reduced-motion guard, persistent bedtime-date timer), 7-day strip, 7-day bar chart with 8h dashed goal line, 2×2 `Dashboard` with shared `Weight` editor syncing to Physique, and `Recent sessions` + `See all` history/editor; plus app-wide responsive layout hardening (`320`–`430` px, `1.6x` text scale, landscape, keyboard insets, `SafeArea`, and single-line `AppShell` capsule nav labels).
 - Integrated offline preset training library (`assets/presets/forge_preset_catalog.json`, 5 programs, 10 day groups, 30 A/B/C variants) under Training → Programs → Presets with 7-day read-only preview, Focus on labels, independent per-day A/B/C selection, cyclic `Apply A/B/C across plan`, starting-weekday remapping, expandable RIR/rest/technique notes, missing/archived exercise substitution, atomic local program creation without auto-activation, and EN / Traditional Chinese localization.
 - Merged Night Ring sleep tracking card (`SleepLogCard` + `SleepLogRepository`) in Recovery with 8-hour ring, 4s breathing animation (respecting reduced motion), restart-safe UTC timestamps, wake-up date assignment, and manual-sleep preservation.

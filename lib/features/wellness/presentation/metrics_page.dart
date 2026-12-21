@@ -69,8 +69,9 @@ class _MetricsPageState extends State<MetricsPage> {
           final yesterday = DateTime(now.year, now.month, now.day - 1);
           if (last.day == WellnessRepository.dateKey(yesterday) &&
               WellnessRepository.dateKey(last.endedAt.toLocal()) ==
-                  WellnessRepository.dateKey(now))
+                  WellnessRepository.dateKey(now)) {
             date = DateTime.parse(last.day);
+          }
         }
       } catch (_) {}
     }
@@ -169,8 +170,9 @@ class _MetricsPageState extends State<MetricsPage> {
                           widget.database,
                           date,
                         );
-                        if (mounted && result != null)
+                        if (mounted && result != null) {
                           setState(() => date = DateTime.parse(result));
+                        }
                       },
                       icon: const Icon(Icons.add),
                     ),
@@ -382,7 +384,9 @@ class _MetricDialogState extends State<_MetricDialog> {
   );
   @override
   void dispose() {
-    for (final c in controllers.values) c.dispose();
+    for (final c in controllers.values) {
+      c.dispose();
+    }
     note.dispose();
     super.dispose();
   }

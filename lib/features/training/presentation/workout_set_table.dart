@@ -166,8 +166,9 @@ class _WorkoutSetTable extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, bounds) {
         if (bounds.maxWidth < 285 ||
-            MediaQuery.textScalerOf(context).scale(14) > 19)
+            MediaQuery.textScalerOf(context).scale(14) > 19) {
           return compact();
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -322,8 +323,9 @@ class _QuickSetInputState extends State<_QuickSetInput> {
   }
 
   void _sync() {
-    if (!focus.hasFocus && text.text != format(widget.value))
+    if (!focus.hasFocus && text.text != format(widget.value)) {
       text.text = format(widget.value);
+    }
   }
 
   @override
@@ -346,6 +348,7 @@ class _QuickSetInputState extends State<_QuickSetInput> {
     child: TextField(
       controller: text,
       focusNode: focus,
+      onTapOutside: (_) => focus.unfocus(),
       textAlign: TextAlign.center,
       keyboardType: TextInputType.numberWithOptions(decimal: !widget.integer),
       textInputAction: TextInputAction.done,
@@ -392,8 +395,9 @@ class _QuickSetInputState extends State<_QuickSetInput> {
           return;
         }
         final n = widget.integer ? int.tryParse(v) : double.tryParse(v);
-        if (n != null && n.isFinite && n >= 0 && n <= 1000000)
+        if (n != null && n.isFinite && n >= 0 && n <= 1000000) {
           widget.onChanged(n);
+        }
       },
       onSubmitted: (_) => focus.unfocus(),
     ),

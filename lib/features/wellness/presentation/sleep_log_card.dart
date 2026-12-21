@@ -23,7 +23,28 @@ class SleepLogCard extends StatefulWidget {
   State<SleepLogCard> createState() => _SleepLogCardState();
 }
 
-class _SleepLogCardState extends State<SleepLogCard> {
+class _SleepLogCardState extends State<SleepLogCard>
+    with SingleTickerProviderStateMixin {
+  late final breath = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncBreath();
+  }
+
+  void syncBreath() {
+    if (_active && !MediaQuery.disableAnimationsOf(context)) {
+      if (!breath.isAnimating) {
+        breath.repeat(reverse: true);
+      }
+    } else {
+      breath.reset();
+    }
+  }
+
   Timer? _ticker;
   int _minute = minuteNow();
   static int minuteNow() {
@@ -43,10 +64,11 @@ class _SleepLogCardState extends State<SleepLogCard> {
       final minute = minuteNow();
       if (mounted &&
           (_active || minute != _minute) &&
-          TickerMode.valuesOf(context).enabled)
+          TickerMode.valuesOf(context).enabled) {
         setState(() {
           _minute = minute;
         });
+      }
     });
   }
 
@@ -66,6 +88,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
 
   @override
   void dispose() {
+    breath.dispose();
     _ticker?.cancel();
 
     super.dispose();
@@ -95,6 +118,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
         _repo.start(now);
       }
       setState(_load);
+      syncBreath();
 
       final day = stopping
           ? _data?.sessions.firstOrNull?.day
@@ -131,7 +155,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    if (data == null)
+    if (data == null) {
       return ForgePanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,6 +176,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
           ],
         ),
       );
+    }
     final day =
         widget.selectedDay ??
         data.sessions.firstOrNull?.day ??
@@ -190,7 +215,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    _active ? tr(context, 'Sleep timer', '睡眠計時') : _date(day),
+                    _active ? tr(context, 'Sleeping', '睡眠計時') : _date(day),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xffe1d4fa),
@@ -224,9 +249,13 @@ class _SleepLogCardState extends State<SleepLogCard> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
+                    key: const ValueKey('sleep-owl'),
                     onPressed: _toggle,
-                    icon: Icon(
-                      _active ? Icons.stop_rounded : Icons.bedtime_outlined,
+                    icon: ScaleTransition(
+                      scale: Tween<double>(begin: 1, end: 1.08).animate(breath),
+                      child: Icon(
+                        _active ? Icons.stop_rounded : Icons.bedtime_outlined,
+                      ),
                     ),
                     label: Text(action),
                   ),

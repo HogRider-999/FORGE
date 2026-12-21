@@ -192,12 +192,13 @@ void main() {
     await tester.pumpWidget(ForgeApp(database: db));
     await tester.pumpAndSettle();
     Future<void> tap(Finder f) async {
-      if (f.evaluate().isEmpty)
+      if (f.evaluate().isEmpty) {
         await tester.scrollUntilVisible(
           f,
           180,
           scrollable: find.byType(Scrollable).first,
         );
+      }
       await tester.ensureVisible(f);
       await tester.pumpAndSettle();
       await tester.tap(f);
@@ -229,6 +230,19 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'RESET');
     await tester.pumpAndSettle();
     await tap(find.text('Erase and restart'));
+    for (int i = 0; i < 100 && LocalAccount(db).ready; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(
+      dir
+          .listSync(recursive: true)
+          .whereType<File>()
+          .any((f) => f.path.endsWith('backup.zip')),
+      isTrue,
+    );
     expect(find.byKey(const ValueKey('login-local')), findsOneWidget);
     expect(LocalAccount(db).ready, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());

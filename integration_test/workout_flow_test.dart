@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/training/presentation/workout_page.dart';
 import 'package:forge/infrastructure/forge_database.dart';
-import 'package:forge/main.dart';
+import 'package:forge/features/training/presentation/training_workspace.dart';
+import 'package:forge/features/training/presentation/exercise_page.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -19,24 +20,34 @@ void main() {
     final path = p.join(dir.path, 'training.sqlite');
     try {
       var db = ForgeDatabase.open(path);
-      await tester.pumpWidget(ForgeApp(database: db));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Training'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Exercises'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ExercisePage(database: db)),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Test squat');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      db.setPreference('workout_view', 'table');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TrainingWorkspace(database: db)),
+        ),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Training'));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start empty workout'));
       await tester.tap(find.text('Start empty workout'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Workout notes'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Test note');
+      Navigator.pop(tester.element(find.byType(TextField).first));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Add exercise'));
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();
@@ -45,51 +56,65 @@ void main() {
       await tester.ensureVisible(find.text('Add set'));
       await tester.tap(find.text('Add set'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).at(0), '40');
-      await tester.enterText(find.byType(TextFormField).at(1), '8');
-      await tester.tap(find.byType(SwitchListTile));
-      await tester.tap(find.text('Save'));
+      await tester.enterText(find.byType(TextField).first, '40');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(1), '8');
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Not completed').first);
       await tester.pumpAndSettle();
       final repo = WorkoutRepository(db);
+      expect(
+        repo.sets(repo.exercises(repo.active()!.id).single.id).single.completed,
+        isTrue,
+      );
       final id = repo.active()!.id;
       final exerciseId = repo.exercises(id).single.id;
       for (final mode in ['Focus', 'Mixed', 'Table']) {
-        await tester.ensureVisible(
-          find.byType(DropdownButtonFormField<WorkoutView>),
-        );
-        await tester.tap(find.byType(DropdownButtonFormField<WorkoutView>));
+        await tester.ensureVisible(find.byType(PopupMenuButton<WorkoutView>));
+        await tester.tap(find.byType(PopupMenuButton<WorkoutView>));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(mode).last);
+        await tester.tap(
+          find.widgetWithText(CheckedPopupMenuItem<WorkoutView>, mode),
+        );
         await tester.pumpAndSettle();
         expect(repo.active()!.id, id);
+        expect(db.preference('workout_view'), mode.toLowerCase());
       }
       await tester.pumpWidget(const SizedBox.shrink());
+      db.close();
       db = ForgeDatabase.open(path);
-      await tester.pumpWidget(ForgeApp(database: db));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Training'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TrainingWorkspace(database: db)),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Resume workout'));
       await tester.pumpAndSettle();
       expect(WorkoutRepository(db).active()!.note, 'Test note');
       expect(WorkoutRepository(db).sets(exerciseId).single.repetitions, 8);
-      await tester.ensureVisible(find.text('Finish workout'));
+      await tester.ensureVisible(find.text('Finish'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Finish workout'));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('Finish workout'),
+          matching: find.text('Save & finish'),
         ),
       );
       await tester.pumpAndSettle();
       expect(WorkoutRepository(db).history().single.id, id);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.show_chart));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Test note'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WorkoutRecordPage(
+            workouts: WorkoutRepository(db),
+            session: WorkoutRepository(db).history().single,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Workout notes'));
       await tester.pumpAndSettle();
@@ -111,6 +136,7 @@ void main() {
       expect(WorkoutRepository(clean).sets(exerciseId).single.repetitions, 8);
       clean.close();
       await tester.pumpWidget(const SizedBox.shrink());
+      db.close();
     } finally {
       if (await dir.exists()) await dir.delete(recursive: true);
     }

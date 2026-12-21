@@ -22,7 +22,7 @@ class ForgePanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -73,7 +73,7 @@ class ForgeSection extends StatelessWidget {
         Expanded(
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     ),
   );
@@ -97,12 +97,13 @@ class ForgeTrendCard extends StatelessWidget {
         local = MaterialLocalizations.of(context);
     final data = points.where((p) => p.$2.isFinite).toList()
       ..sort((a, b) => a.$1.compareTo(b.$1));
-    if (data.isEmpty)
+    if (data.isEmpty) {
       return ForgePanel(
         child: Text(
           tr(context, 'No recorded data for this period.', '這段期間尚無紀錄。'),
         ),
       );
+    }
     final low = data.map((p) => p.$2).reduce((a, b) => a < b ? a : b),
         high = data.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
     final avg = data.fold<double>(0, (a, b) => a + b.$2) / data.length;
@@ -214,7 +215,9 @@ class _TrendPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final p in points.skip(1)) path.lineTo(p.dx, p.dy);
+    for (final p in points.skip(1)) {
+      path.lineTo(p.dx, p.dy);
+    }
     canvas.drawPath(path, paint);
     canvas.drawCircle(points.last, 3.5, Paint()..color = accent);
   }

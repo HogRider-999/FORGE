@@ -30,8 +30,9 @@ class ExerciseRepository {
   static const catalogSize = 583;
 
   void ensureBuiltInExercises({required bool traditionalChinese}) {
-    if (database.preference('exercise_catalog_version') == catalogVersion)
+    if (database.preference('exercise_catalog_version') == catalogVersion) {
       return;
+    }
     addCommonExercises(traditionalChinese: traditionalChinese);
   }
 
@@ -4745,8 +4746,9 @@ class ExerciseRepository {
     for (final (id, english, chinese, mode, muscle, equipment) in movements) {
       if (ids.contains(id) ||
           names.contains(normalize(english)) ||
-          names.contains(normalize(chinese)))
+          names.contains(normalize(chinese))) {
         continue;
+      }
       db.execute(
         'INSERT OR IGNORE INTO exercises(id,name,measurement,equipment,archived,muscle) VALUES(?,?,?,?,0,?)',
         [

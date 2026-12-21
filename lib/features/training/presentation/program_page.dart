@@ -1,11 +1,13 @@
+import 'preset_programs_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
-import 'workout_page.dart';
 import 'exercise_picker.dart';
+import 'equipment_icon.dart';
 
 enum _ProgramAction { rename, duplicate, archive }
 
@@ -60,7 +62,10 @@ class _ProgramPageState extends State<ProgramPage> {
       builder: (_) => const _ProgramDialog(),
     );
     if (mounted && result != null) {
-      _run(() => repository.createProgram(uuid.v4(), result.$1, result.$2));
+      final id = uuid.v4();
+      _run(() => repository.createProgram(id, result.$1, result.$2));
+      final created = programs?.where((p) => p.id == id).firstOrNull;
+      if (created != null) await _open(created, createDay: true);
     }
   }
 
@@ -98,10 +103,11 @@ class _ProgramPageState extends State<ProgramPage> {
     }
   }
 
-  Future<void> _open(TrainingProgram program) async {
+  Future<void> _open(TrainingProgram program, {bool createDay = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _ProgramDetailPage(
+        builder: (_) => ProgramDetailPage(
+          createDay: createDay,
           database: widget.database,
           programId: program.id,
         ),
@@ -113,6 +119,8 @@ class _ProgramPageState extends State<ProgramPage> {
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
+    final labels = SeedLabels(context, widget.database);
+    final selected = LocalAccount(widget.database).selected;
     final items = programs;
     if (items == null) return Center(child: Text(s.startupError));
     final active = items.where((p) => !p.archived).toList();
@@ -121,6 +129,7 @@ class _ProgramPageState extends State<ProgramPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
+          key: const PageStorageKey('programs-list'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
             SizedBox(
@@ -132,13 +141,43 @@ class _ProgramPageState extends State<ProgramPage> {
               ),
             ),
             const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.auto_awesome_motion_outlined),
+              label: Text(tr(context, 'Presets', '預設課表')),
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        PresetProgramsPage(database: widget.database),
+                  ),
+                );
+                if (mounted) {
+                  setState(_reload);
+                }
+              },
+            ),
             if (active.isEmpty) ForgePanel(child: Text(s.noPrograms)),
             for (final program in active) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(program.name),
+                leading: IconButton(
+                  tooltip: tr(context, 'Select program', '使用此課表'),
+                  icon: Icon(
+                    selected == program.id
+                        ? Icons.check_circle
+                        : Icons.radio_button_off,
+                  ),
+                  onPressed: () => _run(
+                    () => widget.database.setPreference(
+                      'selected_training_program',
+                      program.id,
+                    ),
+                  ),
+                ),
+                title: Text(labels.program(program)),
                 subtitle: Text(
-                  '${_scheduleLabel(s, program.schedule)} · ${repository.templates(program.id).length} ${tr(context, 'days', '天')}',
+                  '${_scheduleLabel(s, program.schedule)} · ${repository.templates(program.id).length} ${tr(context, repository.templates(program.id).length == 1 ? 'day' : 'days', '個訓練日')}',
                 ),
                 onTap: () => _open(program),
                 trailing: PopupMenuButton<_ProgramAction>(
@@ -170,13 +209,14 @@ class _ProgramPageState extends State<ProgramPage> {
             if (deleted.isNotEmpty) ...[
               const SizedBox(height: 24),
               ExpansionTile(
+                key: PageStorageKey('program-archive'),
                 title: Text(
                   '${tr(context, 'Recently deleted', '最近刪除')} (${deleted.length})',
                 ),
                 children: [
                   for (final program in deleted)
                     ListTile(
-                      title: Text(program.name),
+                      title: Text(labels.program(program)),
                       trailing: TextButton(
                         onPressed: () =>
                             _run(() => repository.restoreProgram(program.id)),
@@ -315,21 +355,35 @@ class _SlotChoice {
   final bool clear;
 }
 
-class _ProgramDetailPage extends StatefulWidget {
-  const _ProgramDetailPage({required this.database, required this.programId});
+class ProgramDetailPage extends StatefulWidget {
+  final bool createDay;
+  const ProgramDetailPage({
+    super.key,
+    this.createDay = false,
+    required this.database,
+    required this.programId,
+  });
   final ForgeDatabase database;
   final String programId;
   @override
-  State<_ProgramDetailPage> createState() => _ProgramDetailPageState();
+  State<ProgramDetailPage> createState() => ProgramDetailPageState();
 }
 
-class _ProgramDetailPageState extends State<_ProgramDetailPage> {
+class ProgramDetailPageState extends State<ProgramDetailPage> {
+  late final labels = SeedLabels(context, widget.database);
   late final ProgramRepository repository;
   final uuid = const Uuid();
   @override
   void initState() {
     super.initState();
     repository = ProgramRepository(widget.database);
+    if (widget.createDay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _addTemplate();
+        }
+      });
+    }
   }
 
   void _run(VoidCallback action) {
@@ -349,21 +403,32 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
       builder: (_) => const _TemplateDialog(),
     );
     if (mounted && result != null) {
+      final id = uuid.v4();
       _run(
         () => repository.createTemplate(
-          uuid.v4(),
+          id,
           widget.programId,
           result.$1,
           note: result.$2,
         ),
       );
+
+      final created = repository
+          .templates(widget.programId)
+          .where((t) => t.id == id)
+          .firstOrNull;
+      if (created != null) await _openTemplate(created, pick: true);
     }
   }
 
-  Future<void> _openTemplate(WorkoutTemplate template) async {
+  Future<void> _openTemplate(
+    WorkoutTemplate template, {
+    bool pick = false,
+  }) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _TemplateDetailPage(
+        builder: (_) => ForgeDayEditor(
+          pick: pick,
           database: widget.database,
           templateId: template.id,
           programId: widget.programId,
@@ -389,54 +454,11 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
     final next = current + (action == _OrderAction.up ? -1 : 1);
     if (current < 0 || next < 0 || next >= visible.length) return;
     final destination = all.indexWhere((t) => t.id == visible[next].id);
-    if (destination >= 0)
+    if (destination >= 0) {
       _run(
         () =>
             repository.moveTemplate(widget.programId, template.id, destination),
       );
-  }
-
-  Future<void> _start(WorkoutTemplate template) async {
-    final s = ForgeStrings.of(context);
-    if (WorkoutRepository(widget.database).active() != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(s.activeWorkoutExists)));
-      return;
-    }
-    final exercises = repository.templateExercises(template.id);
-    if (exercises.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              context,
-              'Add exercises before starting this day.',
-              '請先新增動作再開始訓練。',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
-    if (exercises.any((item) => item.archived)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(s.archivedExerciseInTemplate)));
-      return;
-    }
-    try {
-      repository.startTemplate(uuid.v4(), template.id, DateTime.now());
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              Scaffold(body: WorkoutPage(database: widget.database)),
-        ),
-      );
-      if (mounted) setState(() {});
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(s.saveError)));
-      }
     }
   }
 
@@ -464,7 +486,7 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
             SimpleDialogOption(
               onPressed: () =>
                   Navigator.pop(context, _SlotChoice(templateId: template.id)),
-              child: Text(template.name),
+              child: Text(labels.day(template)),
             ),
         ],
       ),
@@ -537,7 +559,7 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
     final matching = templates
         .where((t) => t.id == slot.templateId)
         .firstOrNull;
-    return matching?.name ?? s.templateUnavailable;
+    return matching != null ? labels.day(matching) : s.templateUnavailable;
   }
 
   Widget _templateCard(
@@ -549,154 +571,23 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
   ) {
     final items = repository.templateExercises(template.id);
     final workingSets = items.fold<int>(0, (n, e) => n + e.targetSets);
-    final theme = Theme.of(context);
-    Widget editButton() => OutlinedButton(
-      onPressed: () => _openTemplate(template),
-      child: Text(tr(context, 'Edit day', '編輯訓練日')),
-    );
-    Widget startButton() => FilledButton(
-      onPressed: items.isEmpty ? null : () => _start(template),
-      child: Text(s.startWorkout),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: ForgePanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(template.name, style: theme.textTheme.titleLarge),
-                ),
-                _orderMenu(
-                  s,
-                  canUp: index > 0,
-                  canDown: index < visible.length - 1,
-                  removeLabel: tr(context, 'Delete day', '刪除訓練日'),
-                  onSelected: (action) =>
-                      _templateAction(action, template, visible, all),
-                ),
-              ],
-            ),
-            if (template.note.isNotEmpty)
-              Text(template.note, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
-            Text(
-              '${items.length} ${tr(context, 'exercises', '個動作')} · ${s.targetSetsValue(workingSets)}',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            if (items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(s.noExercises, style: theme.textTheme.bodySmall),
-              )
-            else ...[
-              const Divider(),
-              const SizedBox(height: 8),
-              LayoutBuilder(
-                builder: (context, bounds) {
-                  final compact =
-                      bounds.maxWidth < 240 ||
-                      MediaQuery.textScalerOf(context).scale(14) > 21;
-                  if (compact)
-                    return Column(
-                      children: [
-                        for (final e in items) ...[
-                          Row(children: [Expanded(child: Text(e.name))]),
-                          const SizedBox(height: 4),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '${e.targetSets} ${tr(context, 'sets', '組')} · ${e.repsLabel} ${tr(context, 'reps', '次')}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                          const Divider(),
-                        ],
-                      ],
-                    );
-                  return Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              tr(context, 'Exercise', '動作'),
-                              style: theme.textTheme.labelLarge,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 42,
-                            child: Text(
-                              tr(context, 'Sets', '組數'),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.labelLarge,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 64,
-                            child: Text(
-                              tr(context, 'Reps', '次數'),
-                              textAlign: TextAlign.end,
-                              style: theme.textTheme.labelLarge,
-                            ),
-                          ),
-                        ],
-                      ),
-                      for (final e in items) ...[
-                        const SizedBox(height: 8),
-                        const Divider(),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(child: Text(e.name)),
-                            SizedBox(
-                              width: 42,
-                              child: Text(
-                                '${e.targetSets}',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            SizedBox(
-                              width: 64,
-                              child: Text(
-                                e.repsLabel,
-                                textAlign: TextAlign.end,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  );
-                },
-              ),
-            ],
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, bounds) {
-                if (bounds.maxWidth < 300 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 19)
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      editButton(),
-                      const SizedBox(height: 8),
-                      startButton(),
-                    ],
-                  );
-                return Row(
-                  children: [
-                    Expanded(child: editButton()),
-                    const SizedBox(width: 8),
-                    Expanded(child: startButton()),
-                  ],
-                );
-              },
-            ),
-          ],
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const Icon(Icons.edit_outlined),
+        title: Text(labels.day(template)),
+        subtitle: Text(
+          '${items.length} ${tr(context, "exercises", "個動作")} · ${s.targetSetsValue(workingSets)}',
+        ),
+        onTap: () => _openTemplate(template),
+        trailing: _orderMenu(
+          s,
+          canUp: index > 0,
+          canDown: index < visible.length - 1,
+          removeLabel: tr(context, 'Delete day', '刪除訓練日'),
+          onSelected: (action) =>
+              _templateAction(action, template, visible, all),
         ),
       ),
     );
@@ -721,15 +612,9 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
       includeArchived: true,
     );
     final slots = repository.slots(program.id);
-    final scheduled = repository.scheduledSlot(program, DateTime.now());
-    final scheduledTemplate = scheduled?.templateId == null
-        ? null
-        : templates
-              .where((template) => template.id == scheduled!.templateId)
-              .firstOrNull;
     return Scaffold(
       appBar: AppBar(
-        title: Text(program.name),
+        title: Text(labels.program(program)),
         actions: [
           IconButton(
             tooltip: tr(context, 'Delete program', '刪除課表'),
@@ -744,15 +629,19 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
                     ),
                     tr(context, 'Delete program', '刪除課表'),
                   ) ||
-                  !mounted)
+                  !mounted) {
                 return;
+              }
               try {
                 repository.archiveProgram(program.id);
-                Navigator.pop(context);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                }
               } catch (_) {
-                if (mounted)
+                if (context.mounted) {
                   ScaffoldMessenger.of(context)
                       .showSnackBar(SnackBar(content: Text(s.saveError)));
+                }
               }
             },
           ),
@@ -762,92 +651,104 @@ class _ProgramDetailPageState extends State<_ProgramDetailPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
           child: ListView(
+            key: PageStorageKey('program-days-${program.id}'),
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                _scheduleLabel(s, program.schedule),
-                style: Theme.of(context).textTheme.titleMedium,
+                tr(context, 'Training days', '訓練日'),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (program.schedule != ProgramSchedule.flexible) ...[
-                const SizedBox(height: 12),
-                Text(s.today, style: Theme.of(context).textTheme.titleMedium),
-                Text(_slotName(s, scheduled, templates)),
-                if (scheduledTemplate != null)
-                  OutlinedButton(
-                    onPressed: () => _start(scheduledTemplate),
-                    child: Text(s.startScheduled),
-                  ),
-              ],
-              const SizedBox(height: 12),
-              Text(s.schedule, style: Theme.of(context).textTheme.titleLarge),
-              if (program.schedule == ProgramSchedule.weekly)
-                for (var day = 1; day <= 7; day++)
-                  ListTile(
-                    title: Text(s.weekdayName(day)),
-                    subtitle: Text(
-                      _slotName(
-                        s,
-                        slots.where((slot) => slot.weekday == day).firstOrNull,
-                        templates,
-                      ),
-                    ),
-                    trailing: const Icon(Icons.edit_outlined),
-                    onTap: () => _setWeekday(day, templates),
-                  ),
-              if (program.schedule == ProgramSchedule.rotating) ...[
-                if (slots.isEmpty) Text(s.notScheduled),
-                for (final (index, slot) in slots.indexed)
-                  ListTile(
-                    title: Text(_slotName(s, slot, templates)),
-                    subtitle: index == program.cyclePosition
-                        ? Text(s.currentRotationDay)
-                        : null,
-                    trailing: _orderMenu(
-                      s,
-                      canUp: index > 0,
-                      canDown: index < slots.length - 1,
-                      onSelected: (action) =>
-                          _rotationAction(action, slot, index),
-                    ),
-                  ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => _addRotation(templates),
-                      child: Text(s.addRotationDay),
-                    ),
-                    if (slots.isNotEmpty)
-                      TextButton(
-                        onPressed: () =>
-                            _run(() => repository.advanceRotation(program.id)),
-                        child: Text(s.advanceRotation),
-                      ),
-                  ],
+              Text(
+                tr(
+                  context,
+                  'Tap a day to edit exercises, sets and reps.',
+                  '點選訓練日，調整動作、組數和次數。',
                 ),
-              ],
-              if (program.schedule == ProgramSchedule.flexible)
-                Text(s.flexibleHelp),
-              const SizedBox(height: 24),
-              Text(s.templates, style: Theme.of(context).textTheme.titleLarge),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
               if (templates.isEmpty) Text(s.noTemplates),
               for (final (index, template) in templates.indexed)
                 _templateCard(s, template, index, templates, allTemplates),
               OutlinedButton.icon(
                 onPressed: _addTemplate,
                 icon: const Icon(Icons.add),
-                label: Text(s.addTemplate),
+                label: Text(tr(context, 'Add training day', '新增訓練日')),
               ),
+
+              const SizedBox(height: 16),
+              if (program.schedule != ProgramSchedule.flexible)
+                ExpansionTile(
+                  key: PageStorageKey('schedule-${program.id}'),
+                  tilePadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: Text(s.schedule),
+                  subtitle: Text(_scheduleLabel(s, program.schedule)),
+                  children: [
+                    if (program.schedule == ProgramSchedule.weekly)
+                      for (var day = 1; day <= 7; day++)
+                        ListTile(
+                          title: Text(s.weekdayName(day)),
+                          subtitle: Text(
+                            _slotName(
+                              s,
+                              slots
+                                  .where((slot) => slot.weekday == day)
+                                  .firstOrNull,
+                              templates,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: () => _setWeekday(day, templates),
+                        ),
+                    if (program.schedule == ProgramSchedule.rotating) ...[
+                      if (slots.isEmpty) Text(s.notScheduled),
+                      for (final (index, slot) in slots.indexed)
+                        ListTile(
+                          title: Text(_slotName(s, slot, templates)),
+                          subtitle: index == program.cyclePosition
+                              ? Text(s.currentRotationDay)
+                              : null,
+                          trailing: _orderMenu(
+                            s,
+                            canUp: index > 0,
+                            canDown: index < slots.length - 1,
+                            onSelected: (action) =>
+                                _rotationAction(action, slot, index),
+                          ),
+                        ),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => _addRotation(templates),
+                            child: Text(s.addRotationDay),
+                          ),
+                          if (slots.isNotEmpty)
+                            TextButton(
+                              onPressed: () => _run(
+                                () => repository.advanceRotation(program.id),
+                              ),
+                              child: Text(s.advanceRotation),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              if (program.schedule == ProgramSchedule.flexible)
+                Text(s.flexibleHelp),
               if (allTemplates.any((t) => t.archived)) ...[
                 const SizedBox(height: 16),
                 ExpansionTile(
+                  key: PageStorageKey('days-archive-${program.id}'),
                   title: Text(tr(context, 'Recently deleted days', '最近刪除的訓練日')),
                   children: [
                     for (final template in allTemplates.where(
                       (t) => t.archived,
                     ))
                       ListTile(
-                        title: Text(template.name),
+                        title: Text(labels.day(template)),
                         subtitle: Text(
                           tr(
                             context,
@@ -982,8 +883,11 @@ class _TemplateDialogState extends State<_TemplateDialog> {
   }
 }
 
-class _TemplateDetailPage extends StatefulWidget {
-  const _TemplateDetailPage({
+class ForgeDayEditor extends StatefulWidget {
+  final bool pick;
+  const ForgeDayEditor({
+    this.pick = false,
+    super.key,
     required this.database,
     required this.programId,
     required this.templateId,
@@ -992,16 +896,24 @@ class _TemplateDetailPage extends StatefulWidget {
   final String programId;
   final String templateId;
   @override
-  State<_TemplateDetailPage> createState() => _TemplateDetailPageState();
+  State<ForgeDayEditor> createState() => _ForgeDayEditorState();
 }
 
-class _TemplateDetailPageState extends State<_TemplateDetailPage> {
+class _ForgeDayEditorState extends State<ForgeDayEditor> {
+  late final labels = SeedLabels(context, widget.database);
   late final ProgramRepository repository;
   final uuid = const Uuid();
   @override
   void initState() {
     super.initState();
     repository = ProgramRepository(widget.database);
+    if (widget.pick) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _add();
+        }
+      });
+    }
   }
 
   void _run(VoidCallback action) {
@@ -1031,15 +943,21 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
       final result = await pickExercises(
         context,
         exercises: exercises,
+        destination: labels.day(
+          repository
+              .templates(widget.programId)
+              .firstWhere((d) => d.id == widget.templateId),
+        ),
         recent: WorkoutRepository(widget.database).recentExerciseIds(),
       );
       if (!mounted || result == null || result.isEmpty) return;
       _run(() => repository.addExercisesBatch(widget.templateId, result));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(ForgeStrings.of(context).saveError)),
         );
+      }
     }
   }
 
@@ -1051,7 +969,7 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
     if (action == _OrderAction.edit) {
       final result = await showDialog<(String, int, int?, int?)>(
         context: context,
-        builder: (_) => _TargetDialog(existing: item),
+        builder: (_) => TrainingTargetsDialog(existing: item),
       );
       if (mounted && result != null) {
         _run(
@@ -1073,7 +991,34 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
           !mounted) {
         return;
       }
-      _run(() => repository.removeTemplateExercise(widget.templateId, item.id));
+      try {
+        repository.removeTemplateExercise(widget.templateId, item.id);
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr(context, 'Exercise removed', '已移除動作')),
+            action: SnackBarAction(
+              label: tr(context, 'Undo', '復原'),
+              onPressed: () {
+                if (!mounted) {
+                  return;
+                }
+                _run(
+                  () => repository.restoreExercise(
+                    widget.templateId,
+                    item,
+                    index,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      } catch (_) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ForgeStrings.of(context).saveError)),
+        );
+      }
     } else {
       _run(
         () => repository.moveTemplateExercise(
@@ -1099,9 +1044,14 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
       );
     }
     final items = repository.templateExercises(template.id);
+
+    final gear = {
+      for (final e in ExerciseRepository(widget.database).list())
+        e.id: e.equipment,
+    };
     return Scaffold(
       appBar: AppBar(
-        title: Text(template.name),
+        title: Text(labels.day(template)),
         actions: [
           IconButton(
             tooltip: s.editTemplate,
@@ -1112,15 +1062,20 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
             tooltip: tr(context, 'Delete day', '刪除訓練日'),
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
-              if (!await _confirmDeleteDay(context, template.name) || !mounted)
+              if (!await _confirmDeleteDay(context, template.name) ||
+                  !mounted) {
                 return;
+              }
               try {
                 repository.archiveTemplate(widget.programId, template.id);
-                Navigator.pop(context);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                }
               } catch (_) {
-                if (mounted)
+                if (context.mounted) {
                   ScaffoldMessenger.of(context)
                       .showSnackBar(SnackBar(content: Text(s.saveError)));
+                }
               }
             },
           ),
@@ -1147,6 +1102,15 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
             header: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (items.isNotEmpty)
+                  Text(
+                    tr(
+                      context,
+                      'Drag to reorder · Tap a name to edit targets',
+                      '拖曳調整順序，點動作名稱修改目標',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 if (template.note.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -1198,12 +1162,32 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
                               child: Icon(Icons.drag_handle),
                             ),
                           ),
+
+                          EquipmentIcon(
+                            gear[item.exerciseId] ?? 'Other',
+                            exerciseId: item.exerciseId,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
                           Expanded(
-                            child: Text(
-                              item.archived
-                                  ? '${item.name} · ${s.archivedExercise}'
-                                  : item.name,
-                              style: Theme.of(ctx).textTheme.titleMedium,
+                            child: InkWell(
+                              onTap: () =>
+                                  _action(_OrderAction.edit, item, index),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Text(
+                                  item.archived
+                                      ? '${movementLabel(context, item.exerciseId, item.name)} · ${s.archivedExercise}'
+                                      : movementLabel(
+                                          context,
+                                          item.exerciseId,
+                                          item.name,
+                                        ),
+                                  style: Theme.of(ctx).textTheme.titleMedium,
+                                ),
+                              ),
                             ),
                           ),
                           _orderMenu(
@@ -1271,9 +1255,8 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
                 ),
               );
             },
-            onReorder: (oldIndex, newIndex) {
-              if (newIndex > oldIndex) newIndex--;
-              if (newIndex != oldIndex)
+            onReorderItem: (oldIndex, newIndex) {
+              if (newIndex != oldIndex) {
                 _run(
                   () => repository.moveTemplateExercise(
                     template.id,
@@ -1281,6 +1264,7 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
                     newIndex,
                   ),
                 );
+              }
             },
           ),
         ),
@@ -1289,14 +1273,14 @@ class _TemplateDetailPageState extends State<_TemplateDetailPage> {
   }
 }
 
-class _TargetDialog extends StatefulWidget {
-  const _TargetDialog({required this.existing});
+class TrainingTargetsDialog extends StatefulWidget {
+  const TrainingTargetsDialog({super.key, required this.existing});
   final TemplateExercise existing;
   @override
-  State<_TargetDialog> createState() => _TargetDialogState();
+  State<TrainingTargetsDialog> createState() => TrainingTargetsDialogState();
 }
 
-class _TargetDialogState extends State<_TargetDialog> {
+class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
   final form = GlobalKey<FormState>();
   late final TextEditingController count, repsMin, repsMax;
   String? exerciseId;

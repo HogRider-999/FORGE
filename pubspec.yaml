@@ -35,3 +35,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/presets/forge_preset_catalog.json
+    - assets/exercise_icons/

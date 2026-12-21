@@ -350,11 +350,12 @@ class _AccountFlowState extends State<AccountFlow> {
       context: context,
       initialTime: TimeOfDay(hour: h % 24, minute: m % 60),
     );
-    if (mounted && time != null)
+    if (mounted && time != null) {
       setState(
         () => draft[key] =
             '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
       );
+    }
   }
 
   Future<void> pickDate() async {
@@ -365,8 +366,9 @@ class _AccountFlowState extends State<AccountFlow> {
       lastDate: DateTime(2200, 12, 31),
       initialDate: day.year < 1900 || day.year > 2200 ? DateTime.now() : day,
     );
-    if (mounted && d != null)
+    if (mounted && d != null) {
       setState(() => draft['start'] = WellnessRepository.dateKey(d));
+    }
   }
 
   List<Widget> question() {
@@ -611,7 +613,8 @@ class ResetAccountTile extends StatelessWidget {
     try {
       final catalogPath = await ForgeDatabase.catalogPath();
       if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      LocalAccount(database).reset(
+      await LocalAccount(database).verifiedReset(
+        store: await ForgeDatabase.defaultSafetyStore(),
         confirmed: true,
         catalogPath: catalogPath,
         zh:
@@ -620,7 +623,7 @@ class ResetAccountTile extends StatelessWidget {
       );
       onReset();
     } catch (_) {
-      if (context.mounted)
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -628,6 +631,7 @@ class ResetAccountTile extends StatelessWidget {
             ),
           ),
         );
+      }
     }
   }
 

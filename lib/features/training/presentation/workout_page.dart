@@ -14,9 +14,21 @@ import '../application/workout_controller.dart';
 import 'exercise_page.dart';
 import 'exercise_picker.dart';
 import 'warmup_sheet.dart';
+import 'equipment_icon.dart';
 
 part 'workout_history_page.dart';
 part 'workout_set_table.dart';
+
+String setTypeLabel(BuildContext c, TrainingSetType type) =>
+    tr(c, type.name, switch (type) {
+      TrainingSetType.working => '正式組',
+      TrainingSetType.warmup => '暖身組',
+      TrainingSetType.top => '頂組',
+      TrainingSetType.backoff => '回退組',
+      TrainingSetType.drop => '遞減組',
+      TrainingSetType.restPause => '休息暫停組',
+      TrainingSetType.cluster => '叢集組',
+    });
 
 enum WorkoutView { table, focus, mixed }
 
@@ -39,8 +51,34 @@ class _WorkoutPageState extends State<WorkoutPage> {
   int focusIndex = 0;
   int focusSetIndex = 0;
   Timer? refreshTimer;
-  int? lastRestRemaining;
-  bool restNotified = false;
+  Timer? expiry;
+  DateTime? tracked;
+  void watchRest() {
+    final id = noteSession;
+    final end = id == null ? null : controller.restDeadline(id);
+    if (end == tracked && (end == null || end.isAfter(DateTime.now()))) return;
+    expiry?.cancel();
+    tracked = end;
+    if (end == null || id == null) return;
+    final wait = end.difference(DateTime.now().toUtc());
+    expiry = Timer(wait, () {
+      if (!mounted || noteSession != id) return;
+      tracked = null;
+      if (controller.restDeadline(id) != end) {
+        watchRest();
+        return;
+      }
+      if ((controller.restRemaining(id)?.inMilliseconds ?? 1) > 0) {
+        watchRest();
+        return;
+      }
+      _run(controller.dismissRest);
+      if (wait > Duration.zero &&
+          widget.database.preference('haptic_enabled') != 'false') {
+        HapticFeedback.mediumImpact();
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -56,25 +94,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
         WorkoutView.mixed;
     _syncNote();
     controller.addListener(_changed);
+    watchRest();
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && noteSession != null) {
-        final remaining = controller
-            .restRemaining(noteSession!)
-            ?.inMilliseconds;
-        if (remaining == null || remaining > 0) {
-          restNotified = false;
+        watchRest();
+        if ((controller.restRemaining(noteSession!)?.inMilliseconds ?? 1) <=
+                0 &&
+            controller.restPaused(noteSession!)) {
+          _run(controller.dismissRest);
         }
-        if (remaining != null &&
-            remaining <= 0 &&
-            !restNotified &&
-            lastRestRemaining != null &&
-            lastRestRemaining! > 0 &&
-            !controller.restPaused(noteSession!)) {
-          restNotified = true;
-          if (widget.database.preference('haptic_enabled') != 'false')
-            HapticFeedback.mediumImpact();
-        }
-        lastRestRemaining = remaining;
         setState(() {});
       }
     });
@@ -84,8 +112,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final session = controller.active;
     if (session?.id != noteSession) {
       previousSets.clear();
-      lastRestRemaining = null;
-      restNotified = false;
       noteSession = session?.id;
       note.text = session?.note ?? '';
       focusIndex = 0;
@@ -95,12 +121,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   void _changed() {
     _syncNote();
+    watchRest();
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     refreshTimer?.cancel();
+    expiry?.cancel();
     controller.removeListener(_changed);
     controller.dispose();
     note.dispose();
@@ -161,8 +189,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
   Future<void> _warmup(WorkoutExercise exercise) async {
     final sets = controller.sets(exercise.id);
     if (sets.isEmpty ||
-        sets.any((s) => s.completed || s.type == TrainingSetType.warmup))
+        sets.any((s) => s.completed || s.type == TrainingSetType.warmup)) {
       return;
+    }
     final working = sets
         .where((s) => s.type != TrainingSetType.warmup)
         .firstOrNull;
@@ -253,8 +282,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
       } else {
         controller.updateSet(result);
       }
-      if (result.completed && existing?.completed != true)
+      if (result.completed && existing?.completed != true) {
         _afterComplete(exercise);
+      }
     });
   }
 
@@ -269,14 +299,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _afterComplete(WorkoutExercise exercise) {
     final session = controller.active;
     if (session == null) return;
-    if (widget.database.preference('haptic_enabled') != 'false')
+    if (widget.database.preference('haptic_enabled') != 'false') {
       HapticFeedback.selectionClick();
-    if (widget.database.preference('auto_rest') != 'false')
+    }
+    if (widget.database.preference('auto_rest') != 'false') {
       controller.startRest(
         session.id,
         exercise.exerciseId,
         controller.defaultRestSeconds(exercise.exerciseId),
       );
+    }
   }
 
   void _quickValue(
@@ -330,8 +362,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
         ),
       ),
     );
-    if (view == WorkoutView.focus && mounted)
+    if (view == WorkoutView.focus && mounted) {
       setState(() => focusSetIndex = controller.sets(exercise.id).length - 1);
+    }
   }
 
   void _toggleComplete(WorkoutExercise exercise, WorkoutSet set) {
@@ -410,7 +443,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ...controller.workouts.sets(e.id).where((v) => v.completed),
           ];
     final priorRecords = <String, (double, int)>{};
-    for (final h in controller.workouts.history())
+    for (final h in controller.workouts.history()) {
       for (final e in controller.workouts.exercises(h.id)) {
         if (e.measurement != ExerciseMeasurement.loadReps) continue;
         for (final v
@@ -426,23 +459,27 @@ class _WorkoutPageState extends State<WorkoutPage> {
           final old = priorRecords[e.exerciseId];
           if (old == null ||
               v.loadKg! > old.$1 ||
-              v.loadKg == old.$1 && v.repetitions! > old.$2)
+              v.loadKg == old.$1 && v.repetitions! > old.$2) {
             priorRecords[e.exerciseId] = (v.loadKg!, v.repetitions!);
+          }
         }
       }
+    }
     final best = <String, (WorkoutExercise, WorkoutSet)>{};
     for (final r in rows) {
       final e = r.$1, v = r.$3;
       if (e.measurement != ExerciseMeasurement.loadReps ||
           v.type == TrainingSetType.warmup ||
           v.loadKg == null ||
-          v.repetitions == null)
+          v.repetitions == null) {
         continue;
+      }
       final prior = best[e.exerciseId]?.$2;
       if (prior == null ||
           v.loadKg! > prior.loadKg! ||
-          v.loadKg == prior.loadKg && v.repetitions! > prior.repetitions!)
+          v.loadKg == prior.loadKg && v.repetitions! > prior.repetitions!) {
         best[e.exerciseId] = (e, v);
+      }
     }
     final prs = best.values.where((r) {
       final prior = priorRecords[r.$1.exerciseId];
@@ -511,7 +548,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     style: Theme.of(ctx).textTheme.titleMedium,
                   ),
                   for (final r in prs)
-                    Text('${r.$1.name}: ${_setSummary(s, r.$2)}'),
+                    Text(
+                      '${movementLabel(ctx, r.$1.exerciseId, r.$1.name)}: ${_setSummary(s, r.$2)}',
+                    ),
                 ],
                 const SizedBox(height: 12),
                 Text(
@@ -525,7 +564,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${r.$1.name} · ${s.setLabel(r.$2 + 1)}'),
+                        Text(
+                          '${movementLabel(ctx, r.$1.exerciseId, r.$1.name)} · ${s.setLabel(r.$2 + 1)}',
+                        ),
                         Text(_setSummary(s, r.$3)),
                         if (_comparable(r.$1, controller.sets(r.$1.id), r.$2)
                             case final WorkoutSet prev)
@@ -601,6 +642,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
   }
 
   Future<void> _startRest(String sessionId, WorkoutExercise exercise) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) {
+      return;
+    }
     final selected = await showDialog<int>(
       context: context,
       builder: (_) => _RestDialog(
@@ -608,6 +654,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       ),
     );
     if (mounted && selected != null) {
+      FocusScope.of(context).focusedChild?.unfocus();
       _run(
         () => controller.startRest(sessionId, exercise.exerciseId, selected),
       );
@@ -823,15 +870,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         ),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
-                        (exerciseIndex + 1).toString().padLeft(2, '0'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: open
-                              ? colors.primary
-                              : colors.onSurfaceVariant,
-                          fontSize: 13,
-                        ),
+                      child: EquipmentIcon(
+                        exercise.equipment,
+                        exerciseId: exercise.exerciseId,
+                        size: 22,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -840,7 +882,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            exercise.name,
+                            movementLabel(
+                              context,
+                              exercise.exerciseId,
+                              exercise.name,
+                            ),
                             style: const TextStyle(
                               fontSize: 17,
                               letterSpacing: -.5,
@@ -849,7 +895,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           ),
                           Text(
                             [
-                              exercise.equipment,
+                              gearLabel(context, exercise.equipment),
                               exercise.targetLabel,
                             ].where((t) => t.isNotEmpty).join(' · '),
                             style: Theme.of(context).textTheme.bodySmall,
@@ -1142,7 +1188,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     if (!mounted) return;
     if (choice == 2) await _history();
     if (choice == 3) await _discard(session);
-    if (choice == 1 && mounted)
+    if (choice == 1 && mounted) {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -1166,73 +1212,103 @@ class _WorkoutPageState extends State<WorkoutPage> {
           ),
         ),
       );
+    }
   }
 
-  void _restPanel(String id, ForgeStrings s) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          child: StreamBuilder<int>(
-            stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
-            builder: (c, _) {
-              final ms = controller.restRemaining(id)?.inMilliseconds ?? 0;
-              final sec = (ms.abs() + 999) ~/ 1000;
-              final time =
-                  '${(sec ~/ 60).toString().padLeft(2, "0")}:${(sec % 60).toString().padLeft(2, "0")}';
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    ms < 0 ? s.restOvertime(time) : s.restRemaining(time),
-                    style: Theme.of(c).textTheme.titleLarge,
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final n in [-30, -15, 15, 30])
-                        TextButton(
-                          onPressed: () =>
-                              _run(() => controller.adjustRest(id, n)),
-                          child: Text(n > 0 ? '+$n' : '$n'),
+  Widget _restBar(String id, String clock, int ms, int target) {
+    final paused = controller.restPaused(id);
+    final colors = Theme.of(context).colorScheme;
+    void act(VoidCallback change) {
+      if (noteSession == id &&
+          (controller.restRemaining(id)?.inMilliseconds ?? 0) > 0) {
+        _run(change);
+      }
+    }
+
+    return Material(
+      color: colors.primary.withValues(alpha: .09),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  key: const ValueKey('rest_extend'),
+                  onTap: () => act(() => controller.adjustRest(id, 10)),
+                  onLongPress: () => act(() => controller.adjustRest(id, 60)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.timer_outlined,
+                                color: colors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                clock,
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '+10s',
+                                style: TextStyle(color: colors.primary),
+                              ),
+                            ],
+                          ),
                         ),
-                    ],
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      TextButton(
-                        onPressed: () => _run(() => controller.resetRest(id)),
-                        child: Text(s.resetTimer),
-                      ),
-                      FilledButton(
-                        onPressed: () => _run(
-                          () => controller.restPaused(id)
-                              ? controller.resumeRest(id)
-                              : controller.pauseRest(id),
+                        Text(
+                          tr(context, 'Hold +1 min', '長按 +1 分鐘'),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                        child: Text(
-                          controller.restPaused(id)
-                              ? s.resumeTimer
-                              : s.pauseTimer,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(c);
-                          _run(controller.dismissRest);
-                        },
-                        child: Text(s.cancelRest),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                ],
-              );
-            },
+                ),
+              ),
+              IconButton(
+                tooltip: paused
+                    ? tr(context, 'Resume', '繼續')
+                    : tr(context, 'Pause', '暫停'),
+                onPressed: () => act(
+                  () => paused
+                      ? controller.resumeRest(id)
+                      : controller.pauseRest(id),
+                ),
+                icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause),
+              ),
+              IconButton(
+                tooltip: tr(context, 'Reset', '重設'),
+                onPressed: () => act(() => controller.resetRest(id)),
+                icon: const Icon(Icons.replay),
+              ),
+              IconButton(
+                tooltip: ForgeStrings.of(context).cancelRest,
+                onPressed: () => act(controller.dismissRest),
+                icon: const Icon(Icons.close),
+              ),
+            ],
           ),
-        ),
+          if (target > 0)
+            LinearProgressIndicator(
+              value: (ms / target).clamp(0.0, 1.0).toDouble(),
+              minHeight: 3,
+            ),
+        ],
       ),
     );
   }
@@ -1261,11 +1337,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
       );
     }
     final exercises = controller.exercises(session.id);
-    final remainingMs = controller.restRemaining(session.id)?.inMilliseconds;
+    final rawMs = controller.restRemaining(session.id)?.inMilliseconds;
+    final remainingMs = rawMs != null && rawMs > 0 ? rawMs : null;
     final restTargetMs = (controller.restTarget(session.id) ?? 0) * 1000;
     final remainingSeconds = remainingMs == null
         ? 0
-        : (remainingMs.abs() + 999) ~/ 1000;
+        : (remainingMs + 999) ~/ 1000;
     final clock =
         '${(remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(remainingSeconds % 60).toString().padLeft(2, '0')}';
     final elapsedSeconds = DateTime.now()
@@ -1290,9 +1367,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
         : exercises[focusIndex.clamp(0, exercises.length - 1)];
     final small = Theme.of(context).textTheme.bodySmall;
     if (focusIndex >= exercises.length ||
-        (view == WorkoutView.focus && focusIndex < 0))
+        (view == WorkoutView.focus && focusIndex < 0)) {
       focusIndex = 0;
-    return ColoredBox(
+    }
+    return Material(
       color: dark ? const Color(0xff0c0e0d) : c.surface,
       child: SafeArea(
         child: Center(
@@ -1331,6 +1409,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           ],
                         ),
                       ),
+                      if (remainingMs == null && current != null)
+                        IconButton(
+                          tooltip: s.startRest,
+                          onPressed: () => _startRest(session.id, current),
+                          icon: const Icon(Icons.timer_outlined),
+                        ),
                       FilledButton(
                         style: FilledButton.styleFrom(
                           shape: RoundedRectangleBorder(
@@ -1373,6 +1457,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     ],
                   ),
                 ),
+                if (remainingMs != null)
+                  _restBar(session.id, clock, remainingMs, restTargetMs),
                 const Divider(height: 1),
                 Expanded(
                   child: ListView(
@@ -1450,53 +1536,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           label: Text(tr(context, 'Add exercise', '新增動作')),
                         ),
                       ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        flex: 3,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 6,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: remainingMs != null
-                              ? () => _restPanel(session.id, s)
-                              : current == null
-                              ? null
-                              : () => _startRest(session.id, current),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.timer_outlined, size: 17),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      remainingMs == null
-                                          ? tr(context, 'Rest timer', '休息計時')
-                                          : '${remainingMs < 0 ? "+" : ""}$clock',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (remainingMs != null && restTargetMs > 0) ...[
-                                const SizedBox(height: 5),
-                                LinearProgressIndicator(
-                                  value: (remainingMs / restTargetMs)
-                                      .clamp(0.0, 1.0)
-                                      .toDouble(),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -1557,6 +1596,7 @@ class _RestDialogState extends State<_RestDialog> {
         FilledButton(
           onPressed: () {
             if (form.currentState!.validate()) {
+              FocusScope.of(context).unfocus();
               Navigator.pop(context, int.parse(seconds.text.trim()));
             }
           },
@@ -1739,6 +1779,7 @@ class _SetDialogState extends State<_SetDialog> {
               if (mode == ExerciseMeasurement.distance)
                 field(distance, s.meters),
               ExpansionTile(
+                key: PageStorageKey('set-details-${widget.id}'),
                 title: Text(tr(context, 'Set details', '組別細節')),
                 children: [
                   DropdownButtonFormField<TrainingSetType>(
@@ -1748,8 +1789,10 @@ class _SetDialogState extends State<_SetDialog> {
                     ),
                     items: TrainingSetType.values
                         .map(
-                          (t) =>
-                              DropdownMenuItem(value: t, child: Text(t.name)),
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(setTypeLabel(context, t)),
+                          ),
                         )
                         .toList(),
                     onChanged: (v) {

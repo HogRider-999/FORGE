@@ -11,9 +11,11 @@ import 'platform_database_stub.dart'
     if (dart.library.js_interop) 'platform_database_web.dart'
     as platform_db;
 import 'safety_backup_store.dart';
+import '../features/wellness/data/weekly_plan.dart';
 
 export 'safety_backup_store.dart';
 
+part '../features/training/data/preset_program_repository.dart';
 part 'local_account.dart';
 part '../features/training/data/exercise_repository.dart';
 part '../features/training/data/workout_repository.dart';

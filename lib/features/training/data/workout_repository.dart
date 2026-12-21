@@ -343,8 +343,9 @@ class WorkoutRepository {
   void insertWarmups(String exerciseId, List<WorkoutSet> warmups) {
     if (warmups.isEmpty ||
         warmups.length > 8 ||
-        warmups.map((s) => s.id).toSet().length != warmups.length)
+        warmups.map((s) => s.id).toSet().length != warmups.length) {
       throw ArgumentError('Invalid warm-up batch');
+    }
     for (final s in warmups) {
       _validateSet(s);
       if (s.type != TrainingSetType.warmup ||
@@ -352,8 +353,9 @@ class WorkoutRepository {
           s.failure ||
           s.loadKg == null ||
           s.repetitions == null ||
-          s.repetitions! < 1)
+          s.repetitions! < 1) {
         throw ArgumentError('Invalid warm-up');
+      }
     }
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
@@ -362,15 +364,17 @@ class WorkoutRepository {
       if (db.select(
         "SELECT 1 FROM session_exercises WHERE id=? AND measurement_snapshot='loadReps'",
         [exerciseId],
-      ).isEmpty)
+      ).isEmpty) {
         throw StateError('Load and reps exercise required');
+      }
       final old = db.select(
         'SELECT id,position,completed,set_type FROM training_sets WHERE session_exercise_id=? ORDER BY position',
         [exerciseId],
       );
       if (old.isEmpty ||
-          old.any((r) => r['completed'] == 1 || r['set_type'] == 'warmup'))
+          old.any((r) => r['completed'] == 1 || r['set_type'] == 'warmup')) {
         throw StateError('Warm-up already present or exercise started');
+      }
       if (old.isNotEmpty) {
         final offset = (old.last['position'] as int) + warmups.length + 1;
         if (offset > 1000000000) throw StateError('Invalid position');
@@ -378,17 +382,19 @@ class WorkoutRepository {
           'UPDATE training_sets SET position=position+? WHERE session_exercise_id=?',
           [offset, exerciseId],
         );
-        for (final (i, r) in old.indexed)
+        for (final (i, r) in old.indexed) {
           db.execute('UPDATE training_sets SET position=? WHERE id=?', [
             i + warmups.length,
             r['id'],
           ]);
+        }
       }
-      for (final (i, s) in warmups.indexed)
+      for (final (i, s) in warmups.indexed) {
         db.execute(
           "INSERT INTO training_sets(id,session_exercise_id,position,load_kg,repetitions,completed,set_type,set_note) VALUES(?,?,?,?,?,0,'warmup',?)",
           [s.id, exerciseId, i, s.loadKg, s.repetitions, s.note],
         );
+      }
       db.execute('COMMIT');
     } catch (_) {
       db.execute('ROLLBACK');

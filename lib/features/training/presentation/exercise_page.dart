@@ -5,6 +5,7 @@ import '../../../core/empty_state.dart';
 import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
+import 'equipment_icon.dart';
 
 class ExercisePage extends StatefulWidget {
   const ExercisePage({super.key, required this.database});
@@ -201,7 +202,7 @@ class _ExercisePageState extends State<ExercisePage> {
                     const SizedBox(width: 8),
                     for (final m in muscles) ...[
                       ChoiceChip(
-                        label: Text(m),
+                        label: Text(gearLabel(context, m)),
                         selected: m == muscleFilter,
                         onSelected: (_) => setState(() => muscleFilter = m),
                       ),
@@ -215,12 +216,29 @@ class _ExercisePageState extends State<ExercisePage> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: equipmentFilter,
                   decoration: InputDecoration(
                     labelText: tr(context, 'Equipment', '器材'),
                   ),
                   items: equipmentOptions
-                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e,
+                          child: Row(
+                            children: [
+                              EquipmentIcon(e, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  gearLabel(context, e),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setState(() => equipmentFilter = v);
@@ -245,12 +263,19 @@ class _ExercisePageState extends State<ExercisePage> {
                       itemBuilder: (context, index) {
                         final exercise = filtered[index];
                         return ListTile(
-                          title: Text(exercise.name),
+                          leading: EquipmentIcon(
+                            exercise.equipment,
+                            exerciseId: exercise.id,
+                          ),
+                          title: Text(
+                            movementLabel(context, exercise.id, exercise.name),
+                          ),
                           subtitle: Text(
                             [
-                              if (exercise.muscle.isNotEmpty) exercise.muscle,
+                              if (exercise.muscle.isNotEmpty)
+                                gearLabel(context, exercise.muscle),
                               if (exercise.equipment.isNotEmpty)
-                                exercise.equipment,
+                                gearLabel(context, exercise.equipment),
                               _measurementLabel(strings, exercise.measurement),
                             ].join(' · '),
                           ),

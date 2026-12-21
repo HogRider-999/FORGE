@@ -44,15 +44,17 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
         firstDate: DateTime(1900),
         lastDate: DateTime(2200, 12, 31),
       );
-      if (d != null)
+      if (d != null) {
         value = DateTime(d.year, d.month, d.day, old.hour, old.minute);
+      }
     } else {
       final t = await showTimePicker(
         context: context,
         initialTime: TimeOfDay.fromDateTime(old),
       );
-      if (t != null)
+      if (t != null) {
         value = DateTime(old.year, old.month, old.day, t.hour, t.minute);
+      }
     }
     if (!mounted || value == null) return;
     final chosen = value;

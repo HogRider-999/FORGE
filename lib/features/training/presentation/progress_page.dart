@@ -1,3 +1,6 @@
+import 'equipment_icon.dart';
+import '../../wellness/presentation/phase_graph.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
@@ -43,29 +46,36 @@ class _ProgressPageState extends State<ProgressPage> {
       minutes +=
           session.finishedAt?.difference(session.startedAt).inMinutes ?? 0;
       for (final e in repo.exercises(session.id)) {
-        names[e.exerciseId] = e.name;
+        names[e.exerciseId] = movementLabel(context, e.exerciseId, e.name);
         for (final set in repo.sets(e.id).where((x) => x.completed)) {
           sets++;
-          if (set.type != TrainingSetType.warmup)
+          if (set.type != TrainingSetType.warmup) {
             counts.update(e.exerciseId, (n) => n + 1, ifAbsent: () => 1);
+          }
           if (set.type != TrainingSetType.warmup) {
             workingSets++;
             final muscle = muscles[e.exerciseId];
             final group = muscle == null || muscle.isEmpty
                 ? tr(context, 'Unclassified', '未分類')
-                : muscle;
+                : gearLabel(context, muscle);
             muscleCounts.update(group, (v) => v + 1, ifAbsent: () => 1);
             if (set.failure) failureSets++;
           }
           if (e.measurement != ExerciseMeasurement.loadReps ||
-              set.type == TrainingSetType.warmup)
+              set.type == TrainingSetType.warmup) {
             continue;
+          }
           final kg = set.loadKg, reps = set.repetitions;
           if (kg == null || reps == null || reps <= 0) continue;
           volume += kg * reps;
           final old = records[e.exerciseId];
-          if (old == null || kg > old.kg || (kg == old.kg && reps > old.reps))
-            records[e.exerciseId] = (name: e.name, kg: kg, reps: reps);
+          if (old == null || kg > old.kg || (kg == old.kg && reps > old.reps)) {
+            records[e.exerciseId] = (
+              name: names[e.exerciseId]!,
+              kg: kg,
+              reps: reps,
+            );
+          }
         }
       }
     }
@@ -104,11 +114,12 @@ class _ProgressPageState extends State<ProgressPage> {
           if (current == null || value > current) maxes[e.exerciseId] = value;
         }
       }
-      for (final entry in maxes.entries)
+      for (final entry in maxes.entries) {
         trends.putIfAbsent(entry.key, () => []).add((
           session.startedAt,
           entry.value,
         ));
+      }
     }
     final chosen = trends.containsKey(selectedExercise)
         ? selectedExercise
@@ -190,6 +201,7 @@ class _ProgressPageState extends State<ProgressPage> {
                 '訓練歷史與表現',
               ),
             ),
+            PlanProgress(repo: WellnessRepository(widget.database)),
             const SizedBox(height: 16),
             Row(
               children: [

@@ -15,6 +15,17 @@ class FoodEntry {
   final double kcal, protein, carbs, fat;
 }
 
+class MealTemplate {
+  const MealTemplate({
+    required this.id,
+    required this.name,
+    required this.foods,
+  });
+  final String id;
+  final String name;
+  final List<FoodEntry> foods;
+}
+
 class NutritionTargets {
   const NutritionTargets(this.kcal, this.protein, this.carbs, this.fat);
   final double kcal, protein, carbs, fat;
@@ -47,8 +58,9 @@ class NutritionTargets {
     final protein = (kg * 1.6).roundToDouble();
     final fat = (kcal * 0.25 / 9).roundToDouble();
     final carbs = ((kcal - protein * 4 - fat * 9) / 4).roundToDouble();
-    if (kcal < 1200 || carbs < 0)
+    if (kcal < 1200 || carbs < 0) {
       throw ArgumentError('Estimate is unsuitable; set a manual target');
+    }
     return NutritionTargets(kcal, protein, carbs, fat);
   }
 }
@@ -69,6 +81,145 @@ class WellnessRepository {
   static bool validDay(String day) {
     final value = DateTime.tryParse(day);
     return value != null && dateKey(value) == day;
+  }
+
+  static const _mealTemplatesKey = 'meal_templates_v1';
+
+  List<MealTemplate> get mealTemplates {
+    final raw = database.preference(_mealTemplatesKey);
+    if (raw == null) return [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) throw const FormatException('Invalid meal templates');
+    return decoded
+        .map((item) {
+          final map = item as Map<String, dynamic>;
+          final foods = (map['foods'] as List)
+              .map((value) {
+                final f = value as Map<String, dynamic>;
+                return FoodEntry(
+                  id: f['id'] as String,
+                  day: f['day'] as String,
+                  meal: f['meal'] as String,
+                  name: f['name'] as String,
+                  kcal: (f['kcal'] as num).toDouble(),
+                  protein: (f['protein'] as num).toDouble(),
+                  carbs: (f['carbs'] as num).toDouble(),
+                  fat: (f['fat'] as num).toDouble(),
+                );
+              })
+              .toList(growable: false);
+          return MealTemplate(
+            id: map['id'] as String,
+            name: map['name'] as String,
+            foods: foods,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  void validateTemplate(MealTemplate template) {
+    if (template.id.trim().isEmpty ||
+        template.name.trim().isEmpty ||
+        template.foods.isEmpty) {
+      throw ArgumentError('Template requires an id, name and foods');
+    }
+    for (final f in template.foods) {
+      if (!validDay(f.day) ||
+          !meals.contains(f.meal) ||
+          f.name.trim().isEmpty ||
+          [
+            f.kcal,
+            f.protein,
+            f.carbs,
+            f.fat,
+          ].any((v) => !v.isFinite || v < 0) ||
+          f.kcal > 100000 ||
+          [f.protein, f.carbs, f.fat].any((v) => v > 10000)) {
+        throw ArgumentError('Invalid template food');
+      }
+    }
+  }
+
+  void saveMealTemplate(MealTemplate template) {
+    validateTemplate(template);
+    final next = [...mealTemplates.where((t) => t.id != template.id), template];
+    database.setPreference(
+      _mealTemplatesKey,
+      jsonEncode([
+        for (final t in next)
+          {
+            'id': t.id,
+            'name': t.name.trim(),
+            'foods': [
+              for (final f in t.foods)
+                {
+                  'id': f.id,
+                  'day': f.day,
+                  'meal': f.meal,
+                  'name': f.name,
+                  'kcal': f.kcal,
+                  'protein': f.protein,
+                  'carbs': f.carbs,
+                  'fat': f.fat,
+                },
+            ],
+          },
+      ]),
+    );
+  }
+
+  void deleteMealTemplate(String id) {
+    final next = mealTemplates.where((t) => t.id != id).toList();
+    database.setPreference(
+      _mealTemplatesKey,
+      jsonEncode([
+        for (final t in next)
+          {
+            'id': t.id,
+            'name': t.name,
+            'foods': [
+              for (final f in t.foods)
+                {
+                  'id': f.id,
+                  'day': f.day,
+                  'meal': f.meal,
+                  'name': f.name,
+                  'kcal': f.kcal,
+                  'protein': f.protein,
+                  'carbs': f.carbs,
+                  'fat': f.fat,
+                },
+            ],
+          },
+      ]),
+    );
+  }
+
+  void applyMealTemplate(MealTemplate template, String day, String meal) {
+    if (!validDay(day) || !meals.contains(meal)) {
+      throw ArgumentError('Invalid destination');
+    }
+    database._db.execute('BEGIN IMMEDIATE');
+    try {
+      for (final f in template.foods) {
+        saveFood(
+          FoodEntry(
+            id: const Uuid().v4(),
+            day: day,
+            meal: meal,
+            name: f.name,
+            kcal: f.kcal,
+            protein: f.protein,
+            carbs: f.carbs,
+            fat: f.fat,
+          ),
+        );
+      }
+      database._db.execute('COMMIT');
+    } catch (_) {
+      database._db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   List<FoodEntry> foods(String day) => database._db
@@ -114,8 +265,9 @@ class WellnessRepository {
     if (!validDay(from) ||
         !validDay(to) ||
         from == to ||
-        (meal != null && !meals.contains(meal)))
+        (meal != null && !meals.contains(meal))) {
       throw ArgumentError('Invalid meal copy');
+    }
     final entries = foods(from)
         .where((f) => meal == null || f.meal == meal)
         .toList();
@@ -145,8 +297,9 @@ class WellnessRepository {
   }
 
   List<(DateTime, double)> calorieHistory(String through, {int days = 30}) {
-    if (!validDay(through) || days < 1 || days > 366)
+    if (!validDay(through) || days < 1 || days > 366) {
       throw ArgumentError('Invalid date range');
+    }
     final end = DateTime.parse(through);
     final start = dateKey(DateTime(end.year, end.month, end.day - days + 1));
     return database._db
@@ -183,8 +336,9 @@ class WellnessRepository {
       );
       if (value is! List ||
           value.length != 4 ||
-          value.any((v) => v is! num || !v.isFinite || v < 0))
+          value.any((v) => v is! num || !v.isFinite || v < 0)) {
         return null;
+      }
       final t = NutritionTargets(
         (value[0] as num).toDouble(),
         (value[1] as num).toDouble(),
@@ -193,8 +347,9 @@ class WellnessRepository {
       );
       if (t.kcal <= 0 ||
           t.kcal > 20000 ||
-          [t.protein, t.carbs, t.fat].any((v) => v > 2000))
+          [t.protein, t.carbs, t.fat].any((v) => v > 2000)) {
         return null;
+      }
       return t;
     } catch (_) {
       return null;
@@ -205,8 +360,9 @@ class WellnessRepository {
     if ([t.kcal, t.protein, t.carbs, t.fat].any((v) => !v.isFinite || v < 0) ||
         t.kcal <= 0 ||
         t.kcal > 20000 ||
-        [t.protein, t.carbs, t.fat].any((v) => v > 2000))
+        [t.protein, t.carbs, t.fat].any((v) => v > 2000)) {
       throw ArgumentError('Invalid targets');
+    }
     database.setPreference(
       'nutrition_targets_v1',
       jsonEncode([t.kcal, t.protein, t.carbs, t.fat]),
@@ -225,8 +381,9 @@ class WellnessRepository {
           food.fat,
         ].any((v) => !v.isFinite || v < 0) ||
         food.kcal > 100000 ||
-        [food.protein, food.carbs, food.fat].any((v) => v > 10000))
+        [food.protein, food.carbs, food.fat].any((v) => v > 10000)) {
       throw ArgumentError('Invalid food entry');
+    }
     database._db.execute(
       '''INSERT INTO food_entries(id,day,meal,name,kcal,protein,carbs,fat) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET day=excluded.day,meal=excluded.meal,name=excluded.name,kcal=excluded.kcal,
@@ -277,15 +434,17 @@ class WellnessRepository {
       .map((r) => Map<String, Object?>.from(r))
       .toList();
   void saveMetrics(String day, Map<String, Object?> updates) {
-    if (!validDay(day) || updates.keys.any((k) => !metricKeys.contains(k)))
+    if (!validDay(day) || updates.keys.any((k) => !metricKeys.contains(k))) {
       throw ArgumentError('Invalid metric');
+    }
     if (updates.isEmpty) return;
     for (final e in updates.entries) {
       final v = e.value;
       if (e.key == 'note'
           ? v is! String
-          : v != null && (v is! num || !v.isFinite))
+          : v != null && (v is! num || !v.isFinite)) {
         throw ArgumentError('Invalid metric value');
+      }
     }
     final keys = updates.keys.toList();
     database._db.execute(
@@ -389,8 +548,9 @@ class SleepLogRepository {
     ];
     final affected = <String>{};
     for (var i = 0; i < old.length; i++) {
-      if (old[i].day != migrated[i].day)
+      if (old[i].day != migrated[i].day) {
         affected.addAll([old[i].day, migrated[i].day]);
+      }
     }
     double total(List<SleepSession> sessions, String day) => sessions
         .where((s) => s.day == day)
@@ -419,8 +579,9 @@ class SleepLogRepository {
             current is num &&
             (current - previous).abs() < 0.000001;
         if (next <= 24 && (current == null || auto)) {
-          if (next > 0 || auto)
+          if (next > 0 || auto) {
             wellness.saveMetrics(day, {'sleep': next > 0 ? next : null});
+          }
         }
       }
       _save(active, activeDay, migrated);
@@ -506,8 +667,9 @@ class SleepLogRepository {
             before > 0 &&
             existing is num &&
             (existing - before).abs() < 0.000001;
-        if ((existing == null || auto) && (after > 0 || auto))
+        if ((existing == null || auto) && (after > 0 || auto)) {
           wellness.saveMetrics(day, {'sleep': after > 0 ? after : null});
+        }
       }
       _save(state.startedAt, state.activeDay, next);
       db.execute('COMMIT');
@@ -536,8 +698,9 @@ class SleepLogRepository {
     final state = read();
     final start = state.startedAt;
     final end = now.toUtc();
-    if (start == null || !end.isAfter(start))
+    if (start == null || !end.isAfter(start)) {
       throw StateError('No positive sleep interval');
+    }
     final day = state.activeDay ?? WellnessRepository.dateKey(start.toLocal());
     final entry = SleepSession(start, end, day);
     final db = database._db;

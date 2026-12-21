@@ -21,9 +21,10 @@ class _ConnectPageState extends State<ConnectPage> {
   String? source;
   ForgePlan? plan;
   void message(String value) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
+    }
   }
 
   Future<void> export() async {
@@ -45,7 +46,7 @@ class _ConnectPageState extends State<ConnectPage> {
           utf8.encode(const JsonEncoder.withIndent('  ').convert(data)),
         ),
       );
-      if (saved != null && mounted)
+      if (saved != null && mounted) {
         message(
           tr(
             context,
@@ -53,6 +54,7 @@ class _ConnectPageState extends State<ConnectPage> {
             '已匯出快照，請僅分享給信任的助理。',
           ),
         );
+      }
     } catch (e) {
       message('Export: $e');
     } finally {
@@ -73,21 +75,24 @@ class _ConnectPageState extends State<ConnectPage> {
       );
       if (file == null) return;
       final length = file.lengthSync();
-      if (length != null && length > ForgeConnectRepository.maxPlanBytes)
+      if (length != null && length > ForgeConnectRepository.maxPlanBytes) {
         throw const FormatException('Plan too large');
+      }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in file.readAsByteStream()) {
-        if (bytes.length + chunk.length > ForgeConnectRepository.maxPlanBytes)
+        if (bytes.length + chunk.length > ForgeConnectRepository.maxPlanBytes) {
           throw const FormatException('Plan too large');
+        }
         bytes.add(chunk);
       }
       final draft = utf8.decode(bytes.takeBytes());
       final checked = repo.validatePlan(draft);
-      if (mounted)
+      if (mounted) {
         setState(() {
           source = draft;
           plan = checked;
         });
+      }
     } catch (e) {
       message('Import: $e');
     } finally {
@@ -175,6 +180,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
+                    isExpanded: true,
                     initialValue: days,
                     decoration: InputDecoration(
                       labelText: tr(context, 'History range', '紀錄範圍'),

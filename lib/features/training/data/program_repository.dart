@@ -443,12 +443,16 @@ class ProgramRepository {
     String templateId,
     List<Exercise> exercises, {
     int targetSets = 3,
+    int? minReps,
+    int? maxReps,
   }) {
+    _checkRange(minReps, maxReps);
     if (exercises.isEmpty ||
         targetSets < 1 ||
         targetSets > 20 ||
-        exercises.map((e) => e.id).toSet().length != exercises.length)
+        exercises.map((e) => e.id).toSet().length != exercises.length) {
       throw ArgumentError('Invalid exercise selection');
+    }
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
@@ -462,11 +466,20 @@ class ProgramRepository {
       for (final e in exercises) {
         if (db.select('SELECT id FROM exercises WHERE id=? AND archived=0', [
           e.id,
-        ]).isEmpty)
+        ]).isEmpty) {
           throw StateError('Exercise unavailable');
+        }
         db.execute(
-          'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets) VALUES(?,?,?,?,?)',
-          [const Uuid().v4(), templateId, e.id, position++, targetSets],
+          'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
+          [
+            const Uuid().v4(),
+            templateId,
+            e.id,
+            position++,
+            targetSets,
+            minReps,
+            maxReps,
+          ],
         );
       }
       db.execute('COMMIT');
@@ -478,8 +491,9 @@ class ProgramRepository {
 
   void _checkRange(int? min, int? max) {
     if ((min == null) != (max == null) ||
-        (min != null && max != null && (min < 1 || max < min || max > 999)))
+        (min != null && max != null && (min < 1 || max < min || max > 999))) {
       throw ArgumentError('Invalid rep range');
+    }
   }
 
   void updateTargets(
@@ -490,8 +504,9 @@ class ProgramRepository {
     int? maxReps,
   ) {
     _checkRange(minReps, maxReps);
-    if (targetSets < 1 || targetSets > 20)
+    if (targetSets < 1 || targetSets > 20) {
       throw ArgumentError('Invalid target sets');
+    }
     final db = database._db;
     db.execute(
       '''UPDATE template_exercises SET target_sets=?,target_reps_min=?,target_reps_max=? WHERE id=? AND template_id=?
@@ -513,6 +528,38 @@ class ProgramRepository {
       [targetSets, itemId, templateId],
     );
     if (db.updatedRows != 1) throw StateError('Template exercise unavailable');
+  }
+
+  void restoreExercise(String templateId, TemplateExercise item, int index) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireEditableTemplate(templateId);
+      final count = templateExercises(templateId).length;
+      db.execute(
+        'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
+        [
+          item.id,
+          templateId,
+          item.exerciseId,
+          count,
+          item.targetSets,
+          item.targetRepsMin,
+          item.targetRepsMax,
+        ],
+      );
+      WorkoutRepository(database)._reorder(
+        'template_exercises',
+        'template_id',
+        templateId,
+        movingId: item.id,
+        destination: index.clamp(0, count),
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   void removeTemplateExercise(String templateId, String itemId) {
@@ -826,8 +873,9 @@ class ProgramRepository {
 
   /// Creates the workout, snapshots and target sets in a single transaction.
   void startFree(String sessionId, List<(String, int)> choices, DateTime now) {
-    if (choices.isEmpty || choices.any((x) => x.$2 < 1 || x.$2 > 20))
+    if (choices.isEmpty || choices.any((x) => x.$2 < 1 || x.$2 > 20)) {
       throw ArgumentError('Invalid selection');
+    }
     final db = database._db;
     final workouts = WorkoutRepository(database);
     const uuid = Uuid();
@@ -890,8 +938,9 @@ class ProgramRepository {
     DateTime now, {
     Map<String, int>? overrides,
   }) {
-    if (overrides != null && overrides.values.any((n) => n < 1 || n > 20))
+    if (overrides != null && overrides.values.any((n) => n < 1 || n > 20)) {
       throw ArgumentError('Invalid set count');
+    }
     if (sessionId.trim().isEmpty) throw ArgumentError('Session ID required');
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');

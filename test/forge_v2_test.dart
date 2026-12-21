@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forge/features/wellness/foods/FORGE_Food_Search.dart';
-import 'package:forge/features/wellness/foods/FORGE_Barcode_Lookup.dart';
-import 'package:forge/features/wellness/foods/FORGE_Recipe.dart';
-import 'package:forge/features/wellness/foods/FORGE_Label_OCR_Parser.dart';
-import 'package:forge/features/wellness/foods/FORGE_Taiwan_FDA_Import.dart';
+import 'package:forge/features/wellness/foods/food_search.dart';
+import 'package:forge/features/wellness/foods/barcode_lookup.dart';
+import 'package:forge/features/wellness/foods/recipe.dart';
+import 'package:forge/features/wellness/foods/label_ocr_parser.dart';
+import 'package:forge/features/wellness/foods/taiwan_fda_import.dart';
 
 void main() {
   test('Search • alias, English and duplicate IDs', () {

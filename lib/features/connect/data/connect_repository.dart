@@ -155,39 +155,47 @@ class ForgeConnectRepository {
   }
 
   ForgePlan validatePlan(String source) {
-    if (utf8.encode(source).length > maxPlanBytes)
+    if (utf8.encode(source).length > maxPlanBytes) {
       throw const FormatException('Plan is too large');
+    }
     final raw = jsonDecode(source);
-    if (raw is! Map<String, dynamic> || raw['schema'] != planSchema)
+    if (raw is! Map<String, dynamic> || raw['schema'] != planSchema) {
       throw const FormatException('Expected forge.plan.v1');
+    }
     if (raw.keys.any(
       (k) => !['schema', 'program', 'nutrition_targets'].contains(k),
-    ))
+    )) {
       throw const FormatException('Unknown plan field');
+    }
     final catalog = {
       for (final e in ExerciseRepository(database).list()) e.id: e,
     };
     String text(Object? v, int max) {
-      if (v is! String || v.trim().isEmpty || v.length > max)
+      if (v is! String || v.trim().isEmpty || v.length > max) {
         throw const FormatException('Invalid name');
+      }
       return v.trim();
     }
 
     Map<String, dynamic> object(Object? v, Set<String> allowed) {
-      if (v is! Map<String, dynamic> || v.keys.any((k) => !allowed.contains(k)))
+      if (v is! Map<String, dynamic> ||
+          v.keys.any((k) => !allowed.contains(k))) {
         throw const FormatException('Invalid object or unknown field');
+      }
       return v;
     }
 
     int integer(Object? v, int lo, int hi) {
-      if (v is! int || v < lo || v > hi)
+      if (v is! int || v < lo || v > hi) {
         throw const FormatException('Invalid integer');
+      }
       return v;
     }
 
     double number(Object? v, double lo, double hi) {
-      if (v is! num || !v.isFinite || v < lo || v > hi)
+      if (v is! num || !v.isFinite || v < lo || v > hi) {
         throw const FormatException('Invalid number');
+      }
       return v.toDouble();
     }
 
@@ -197,19 +205,22 @@ class ForgeConnectRepository {
       final program = object(raw['program'], {'name', 'days'});
       name = text(program['name'], 100);
       final rawDays = program['days'];
-      if (rawDays is! List || rawDays.isEmpty || rawDays.length > 7)
+      if (rawDays is! List || rawDays.isEmpty || rawDays.length > 7) {
         throw const FormatException('Program must contain 1–7 training days');
+      }
       final seen = <int>{};
       for (final value in rawDays) {
         final d = object(value, {'weekday', 'name', 'exercises'});
         final weekday = integer(d['weekday'], 1, 7);
-        if (!seen.add(weekday))
+        if (!seen.add(weekday)) {
           throw const FormatException('Duplicate weekday');
+        }
         final rawExercises = d['exercises'];
         if (rawExercises is! List ||
             rawExercises.isEmpty ||
-            rawExercises.length > 30)
+            rawExercises.length > 30) {
           throw const FormatException('Day requires 1–30 exercises');
+        }
         final exercises = <ForgePlanExercise>[];
         for (final value in rawExercises) {
           final e = object(value, {
@@ -220,8 +231,9 @@ class ForgeConnectRepository {
           });
           final id = text(e['exercise_id'], 128);
           final existing = catalog[id];
-          if (existing == null)
+          if (existing == null) {
             throw FormatException('Unknown or archived exercise: $id');
+          }
           final sets = integer(e['sets'], 1, 20);
           final min = e['reps_min'] == null
               ? null
@@ -230,14 +242,16 @@ class ForgeConnectRepository {
               ? null
               : integer(e['reps_max'], 1, 999);
           if ((min == null) != (max == null) ||
-              (min != null && max != null && max < min))
+              (min != null && max != null && max < min)) {
             throw const FormatException('Invalid repetition range');
+          }
           if ((existing.measurement == ExerciseMeasurement.time ||
                   existing.measurement == ExerciseMeasurement.distance) &&
-              min != null)
+              min != null) {
             throw const FormatException(
               'Time/distance exercise cannot have rep targets',
             );
+          }
           exercises.add(ForgePlanExercise(id, existing.name, sets, min, max));
         }
         days.add(
@@ -265,13 +279,15 @@ class ForgeConnectRepository {
       );
       final calculated =
           targets.protein * 4 + targets.carbs * 4 + targets.fat * 9;
-      if ((calculated - targets.kcal).abs() > targets.kcal * 0.10)
+      if ((calculated - targets.kcal).abs() > targets.kcal * 0.10) {
         throw const FormatException(
           'Macro calories differ from target by over 10%',
         );
+      }
     }
-    if (name == null && targets == null)
+    if (name == null && targets == null) {
       throw const FormatException('Plan contains no changes');
+    }
     days.sort((a, b) => a.weekday.compareTo(b.weekday));
     return ForgePlan(
       name,
@@ -290,8 +306,9 @@ class ForgeConnectRepository {
     const uuid = Uuid();
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (database.preference(receipt) != null)
+      if (database.preference(receipt) != null) {
         throw StateError('This plan has already been applied');
+      }
       if (plan.name != null) {
         final pid = uuid.v4();
         db.execute(
@@ -317,8 +334,9 @@ class ForgeConnectRepository {
           }
         }
       }
-      if (plan.targets != null)
+      if (plan.targets != null) {
         WellnessRepository(database).saveTargets(plan.targets!);
+      }
       database.setPreference(receipt, DateTime.now().toUtc().toIso8601String());
       db.execute('COMMIT');
     } catch (_) {

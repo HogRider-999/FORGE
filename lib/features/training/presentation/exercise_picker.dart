@@ -2,18 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
+import 'equipment_icon.dart';
 
 Future<List<Exercise>?> pickExercises(
   BuildContext context, {
   required List<Exercise> exercises,
   Set<String> recent = const {},
   bool multiple = true,
+  String? destination,
 }) => Navigator.of(context).push<List<Exercise>>(
   MaterialPageRoute<List<Exercise>>(
     builder: (_) => ExercisePicker(
       exercises: exercises,
       recent: recent,
       multiple: multiple,
+      destination: destination,
     ),
   ),
 );
@@ -24,10 +27,12 @@ class ExercisePicker extends StatefulWidget {
     required this.exercises,
     this.recent = const {},
     this.multiple = true,
+    this.destination,
   });
   final List<Exercise> exercises;
   final Set<String> recent;
   final bool multiple;
+  final String? destination;
 
   @override
   State<ExercisePicker> createState() => _ExercisePickerState();
@@ -78,13 +83,17 @@ class _ExercisePickerState extends State<ExercisePicker> {
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 child: Row(
                   children: [
+                    if (!muscles) ...[
+                      EquipmentIcon(value),
+                      const SizedBox(width: 16),
+                    ],
                     Expanded(
                       child: Text(
                         value.isEmpty
                             ? (muscles
                                   ? tr(ctx, 'All muscles', '所有肌群')
                                   : tr(ctx, 'All equipment', '所有器材'))
-                            : value,
+                            : gearLabel(context, value),
                       ),
                     ),
                     if ((current ?? '') == value)
@@ -155,8 +164,9 @@ class _ExercisePickerState extends State<ExercisePicker> {
       if (query.isNotEmpty &&
           (e.name.toLowerCase().startsWith(query) ||
               (names?.$1.toLowerCase().startsWith(query) ?? false) ||
-              (names?.$2.startsWith(query) ?? false)))
+              (names?.$2.startsWith(query) ?? false))) {
         return 0;
+      }
       return e.favorite
           ? 1
           : widget.recent.contains(e.id)
@@ -186,7 +196,11 @@ class _ExercisePickerState extends State<ExercisePicker> {
       backgroundColor: theme.scaffoldBackgroundColor,
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(tr(context, 'Add exercises', '新增動作')),
+        title: Text(
+          widget.destination ?? tr(context, 'Add exercises', '新增動作'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (selected.isNotEmpty)
             IconButton(
@@ -207,7 +221,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               itemCount: 1 + (matches.isEmpty ? 1 : matches.length),
               itemBuilder: (ctx, index) {
-                if (index == 0)
+                if (index == 0) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -236,14 +250,18 @@ class _ExercisePickerState extends State<ExercisePicker> {
                           ActionChip(
                             avatar: const Icon(Icons.filter_list, size: 18),
                             label: Text(
-                              muscle ?? tr(context, 'All muscles', '所有肌群'),
+                              muscle != null
+                                  ? gearLabel(context, muscle!)
+                                  : tr(context, 'All muscles', '所有肌群'),
                             ),
                             onPressed: () => filter(true),
                           ),
                           ActionChip(
-                            avatar: const Icon(Icons.tune, size: 18),
+                            avatar: EquipmentIcon(equipment ?? '', size: 18),
                             label: Text(
-                              equipment ?? tr(context, 'All equipment', '所有器材'),
+                              equipment != null
+                                  ? gearLabel(context, equipment!)
+                                  : tr(context, 'All equipment', '所有器材'),
                             ),
                             onPressed: () => filter(false),
                           ),
@@ -286,7 +304,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                               ActionChip(
                                 avatar: const Icon(Icons.close, size: 16),
                                 label: Text(
-                                  e.name,
+                                  movementLabel(context, e.id, e.name),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -311,7 +329,13 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                             child: Row(
                                               children: [
                                                 Expanded(
-                                                  child: Text(item.name),
+                                                  child: Text(
+                                                    movementLabel(
+                                                      context,
+                                                      item.id,
+                                                      item.name,
+                                                    ),
+                                                  ),
                                                 ),
                                                 const Icon(Icons.close),
                                               ],
@@ -333,7 +357,8 @@ class _ExercisePickerState extends State<ExercisePicker> {
                       const SizedBox(height: 10),
                     ],
                   );
-                if (matches.isEmpty)
+                }
+                if (matches.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Column(
@@ -368,11 +393,12 @@ class _ExercisePickerState extends State<ExercisePicker> {
                       ],
                     ),
                   );
+                }
                 final e = matches[index - 1];
                 final checked = selected.containsKey(e.id);
                 final meta = [
-                  e.muscle,
-                  e.equipment,
+                  gearLabel(context, e.muscle),
+                  gearLabel(context, e.equipment),
                 ].where((s) => s.isNotEmpty).join(' · ');
                 return Column(
                   children: [
@@ -380,13 +406,12 @@ class _ExercisePickerState extends State<ExercisePicker> {
                       key: ValueKey(e.id),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       selected: checked,
-                      leading: Icon(
-                        e.favorite ? Icons.star : Icons.fitness_center,
-                        color: e.favorite
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
+                      leading: EquipmentIcon(
+                        e.equipment,
+                        exerciseId: e.id,
+                        favorite: e.favorite,
                       ),
-                      title: Text(e.name),
+                      title: Text(movementLabel(context, e.id, e.name)),
                       subtitle: meta.isEmpty ? null : Text(meta),
                       trailing: Icon(
                         checked ? Icons.check_circle : Icons.add_circle_outline,

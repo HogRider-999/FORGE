@@ -452,8 +452,9 @@ class BackupValidator {
           }
           if (table == 'food_entries' || table == 'daily_metrics') {
             final day = row['day'] as String;
-            if (!WellnessRepository.validDay(day))
+            if (!WellnessRepository.validDay(day)) {
               throw const FormatException('Invalid log date');
+            }
           }
           if (table == 'workout_sessions') {
             final start = DateTime.tryParse(row['started_at_utc'] as String);
@@ -507,6 +508,32 @@ class BackupValidator {
             WHERE s.program_id IS NULL OR s.program_id != t.program_id LIMIT 1''',
           ).isNotEmpty) {
         throw const FormatException('Invalid program relationships');
+      }
+      try {
+        final wellness = WellnessRepository(temporary);
+        final ids = <String>{};
+        for (final t in wellness.mealTemplates) {
+          wellness.validateTemplate(t);
+          if (!ids.add(t.id)) {
+            throw const FormatException('Duplicate meal template');
+          }
+        }
+        final plans = wellness.plans;
+        for (int i = 1; i < plans.length; i++) {
+          if (!plans[i].phase.start.isAfter(plans[i - 1].end)) {
+            throw const FormatException('Overlapping phases');
+          }
+        }
+        final draft = temporary.preference('nutrition_draft_v1') ?? '';
+        if (draft.isNotEmpty) {
+          final data = Map<String, String>.from(jsonDecode(draft) as Map);
+          if (!['bulk', 'cut', 'maintain'].contains(data['goal']) ||
+              !WellnessRepository.validDay(data['date'] ?? '')) {
+            throw const FormatException('Invalid draft');
+          }
+        }
+      } catch (_) {
+        throw const FormatException('Invalid nutrition plan or template');
       }
       db.execute('ROLLBACK');
       return _ValidatedBackup(BackupPreview(Map.unmodifiable(counts)), payload);

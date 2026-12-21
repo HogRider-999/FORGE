@@ -1,3 +1,5 @@
+import 'package:forge/features/training/presentation/training_workspace.dart';
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,30 +39,25 @@ void main() {
       await tester.enterText(find.byType(TextFormField).first, 'Test program');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Test program'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Add template'),
-        300,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('Add template'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Test day');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Test day'),
-        220,
-        scrollable: find.byType(Scrollable).last,
+      await tester.tap(find.text('Test squat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 1 exercises'));
+      await tester.pumpAndSettle();
+      expect(
+        ProgramRepository(db).templateExercises(
+          ProgramRepository(db)
+              .templates(ProgramRepository(db).programs().single.id)
+              .single
+              .id,
+        ),
+        hasLength(1),
       );
-      await tester.tap(find.text('Test day'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add exercise'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
       await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Schedule'));
       await tester.pumpAndSettle();
       const days = [
         'Monday',
@@ -86,12 +83,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Start scheduled workout'),
-        -300,
-        scrollable: find.byType(Scrollable).last,
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TrainingWorkspace(database: db)),
+        ),
       );
-      await tester.tap(find.text('Start scheduled workout'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start workout'));
+      await tester.tap(find.text('Start workout'));
       await tester.pumpAndSettle();
       final session = WorkoutRepository(db).active()!;
       expect(session.programName, 'Test program');

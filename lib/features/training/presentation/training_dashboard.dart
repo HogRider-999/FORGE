@@ -1,3 +1,5 @@
+import 'equipment_icon.dart';
+import '../../wellness/data/weekly_plan.dart';
 import '../../../core/today_art.dart';
 import 'exercise_picker.dart';
 
@@ -168,9 +170,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     String title = t('Free workout', '自由訓練');
     final items = <(String, String, int)>[];
     if (choice == 1) {
+      final labels = SeedLabels(context, db);
       final options = [
         for (final p in programs.programs())
-          for (final d in programs.templates(p.id)) (p.name, d),
+          for (final d in programs.templates(p.id)) (labels.program(p), d),
       ];
       final chosen = await showModalBottomSheet<int>(
         context: context,
@@ -181,7 +184,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
             children: [
               for (final (i, x) in options.indexed)
                 ListTile(
-                  title: Text(x.$2.name),
+                  title: Text(labels.day(x.$2)),
                   subtitle: Text(x.$1),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.pop(c, i),
@@ -203,9 +206,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       }
       final d = options[chosen].$2;
       template = d.id;
-      title = d.name;
+      title = labels.day(d);
       for (final x in programs.templateExercises(d.id)) {
-        items.add((x.id, x.name, x.targetSets));
+        items.add((
+          x.id,
+          movementLabel(context, x.exerciseId, x.name),
+          x.targetSets,
+        ));
       }
     } else {
       final selected = await pickExercises(
@@ -215,7 +222,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       );
       if (!mounted || selected == null) return;
       for (final x in selected) {
-        items.add((x.id, x.name, 1));
+        items.add((x.id, movementLabel(context, x.id, x.name), 1));
       }
     }
     if (items.isEmpty) {
@@ -353,7 +360,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         programs = ProgramRepository(db);
     final day = WellnessRepository.dateKey(now), active = workouts.active();
     final kg = repo.metrics(day)['weight'] as num?;
-    final total = repo.totals(day), target = repo.targets;
+    final total = repo.totals(day), target = repo.targetsForDay(now);
     final all = programs.programs();
     final account = LocalAccount(db).read();
     final current = all.where((p) => p.id == account['plan']).firstOrNull;
@@ -372,11 +379,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       'maintain' => t('Maintain', '維持'),
       _ => '',
     };
-    final programName =
-        current?.name ??
-        (account['plan'] == LocalAccount.free
-            ? t('Free training', '自由訓練')
-            : '');
+    final labels = SeedLabels(context, db);
+    final programName = current != null
+        ? labels.program(current)
+        : (account['plan'] == LocalAccount.free
+              ? t('Free training', '自由訓練')
+              : '');
     final slot = current == null ? null : programs.scheduledSlot(current, now);
     final scheduled = current == null
         ? null
@@ -591,10 +599,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 Text(
                   active != null
                       ? active.templateName ?? t('Free workout', '自由訓練')
-                      : scheduled?.name ??
-                            (slot?.isRest == true
-                                ? s.restDay
-                                : t('Choose a workout', '選擇訓練')),
+                      : scheduled != null
+                      ? labels.day(scheduled)
+                      : (slot?.isRest == true
+                            ? s.restDay
+                            : t('Choose a workout', '選擇訓練')),
                   style: const TextStyle(
                     fontSize: 27,
                     fontWeight: FontWeight.w700,
@@ -636,6 +645,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     icon: const Icon(Icons.add, size: 16),
                     label: Text(t('Log food', '記錄食品')),
                   ),
+                ),
+                PlanSummary(
+                  repo: repo,
+                  date: now,
+                  compact: true,
+                  open: () => nutrition('wizard'),
                 ),
                 Text.rich(
                   TextSpan(

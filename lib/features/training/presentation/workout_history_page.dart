@@ -245,7 +245,21 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
           ),
           for (final exercise in exercises) ...[
             const SizedBox(height: 16),
-            Text(exercise.name, style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                ExerciseIcon(
+                  exercise.equipment,
+                  exerciseId: exercise.exerciseId,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    movementLabel(context, exercise.exerciseId, exercise.name),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
             if (workouts.sets(exercise.id).isEmpty) Text(s.noSets),
             for (final (index, entry) in workouts.sets(exercise.id).indexed)
               ListTile(
@@ -267,10 +281,10 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                 subtitle: Text(
                   [
                     _setSummary(s, entry),
-                    entry.type.name,
+                    setTypeLabel(context, entry.type),
                     if (entry.rir != null) 'RIR ${entry.rir}',
                     if (entry.rpe != null) 'RPE ${entry.rpe}',
-                    if (entry.failure) 'Failure',
+                    if (entry.failure) tr(context, 'Failure', '力竭'),
                     if (entry.technique.isNotEmpty) entry.technique,
                     if (entry.note.isNotEmpty) entry.note,
                   ].join(' · '),

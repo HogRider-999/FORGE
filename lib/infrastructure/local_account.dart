@@ -39,8 +39,9 @@ class LocalAccount {
     if (n < 1 ||
         n > 104 ||
         start == null ||
-        !WellnessRepository.validDay(start))
+        !WellnessRepository.validDay(start)) {
       return null;
+    }
     final d = DateTime.parse(start);
     return DateTime(d.year, d.month, d.day + n * 7 - 1);
   }
@@ -82,8 +83,9 @@ class LocalAccount {
     if (old != null &&
         db.select('SELECT id FROM programs WHERE id=? AND archived=0', [
           old,
-        ]).isNotEmpty)
+        ]).isNotEmpty) {
       return old;
+    }
     final plan = plans[code]!;
     const uuid = Uuid();
     final pid = uuid.v4();
@@ -137,10 +139,12 @@ class LocalAccount {
       if (id.isEmpty) id = selected;
       if (id.isNotEmpty &&
           id != free &&
-          !ProgramRepository(database).programs().any((p) => p.id == id))
+          !ProgramRepository(database).programs().any((p) => p.id == id)) {
         throw StateError('Program unavailable');
-      if (id.isNotEmpty)
+      }
+      if (id.isNotEmpty) {
         database.setPreference('selected_training_program', id);
+      }
       for (final k in ['nickname', 'wake', 'bed', 'goal']) {
         database.setPreference('rhythm_$k', values[k]?.trim() ?? '');
       }
@@ -156,6 +160,34 @@ class LocalAccount {
     }
   }
 
+  Future<void> verifiedReset({
+    required bool confirmed,
+    required String catalogPath,
+    required bool zh,
+    required SafetyBackupStore store,
+  }) async {
+    if (!confirmed) {
+      throw StateError('Confirmation required');
+    }
+    final now = DateTime.now();
+    final bytes = BackupExporter(database).export(createdAt: now);
+    const validator = BackupValidator();
+    validator.validate(bytes);
+    final (saved, _) = await store.writeAndReadBack(bytes);
+    validator.validate(saved);
+    if (sha256.convert(saved) != sha256.convert(bytes) ||
+        sha256.convert(_snapshotData(database._db)) !=
+            sha256.convert(
+              ZipDecoder()
+                  .decodeBytes(saved)
+                  .findFile('data.json')!
+                  .readBytes()!,
+            )) {
+      throw StateError('Safety backup mismatch');
+    }
+    reset(confirmed: confirmed, catalogPath: catalogPath, zh: zh);
+  }
+
   void reset({
     required bool confirmed,
     required String catalogPath,
@@ -168,10 +200,11 @@ class LocalAccount {
     try {
       db.execute('BEGIN IMMEDIATE');
       try {
-        if (attach)
+        if (attach) {
           db.execute(
             "DELETE FROM rhythm_food.catalog WHERE key NOT LIKE 'tw:%'",
           );
+        }
         for (final table in BackupValidator._columns.keys.toList().reversed) {
           db.execute('DELETE FROM main.$table');
         }

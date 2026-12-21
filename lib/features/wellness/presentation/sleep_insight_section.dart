@@ -179,7 +179,7 @@ class SleepInsightSection extends StatelessWidget {
           height: math.min(380.0, MediaQuery.sizeOf(dialogContext).height * .5),
           child: ListView.separated(
             itemCount: recent.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (_, i) {
               final s = recent[i];
               return ListTile(

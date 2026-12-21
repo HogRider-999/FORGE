@@ -1,5 +1,37 @@
 # Progress
 
+## Codex session handoff checkpoint (2026-12-21 evening, written by Miku)
+
+- The Codex session "修復 Flutter release APK 建置失敗" hit its usage limit (reset 23:27) during final verification. Andrew asked Miku to take over; Miku verified file timestamps but cannot run commands on this PC, so test results below are Codex's own session report, not independently re-run.
+- Last source edits 20:26 (`workout_page.dart`, `workout_set_table.dart`): fixed keyboard-height blank space remaining after returning from background with the rest timer open; entered weight/reps retained.
+- Codex reported: emulator release build passed course creation, questionnaire, start training, restore, two foreground-recovery checks (expand, drag, tab switch, 5s background), lock screen and countdown; 90 on-device test items passed.
+- Artifacts after the last edit: `app-release.apk` rebuilt 20:27 (117.9 MB, debug signing), web release build completed 20:28 (`build/web/main.dart.js`), `app-debug.apk` rebuilt 20:30, consistent with an integration-test run starting.
+- Remaining, in order: (1) confirm/re-run the Android integration test result on the emulator (`flutter test integration_test -d emulator-5582` or the device Codex used); (2) physical-device check; (3) commit the working tree. Do not push without Andrew's explicit approval.
+
+## Training Studio checkpoint
+
+- Added user-created meal templates stored in the existing preferences backup. A meal can be saved from a date, added to another meal with new food IDs in a transaction, or deleted with confirmation. The repository test covers snapshot independence and backup restore; UI flows have not yet received dedicated widget tests.
+- Matched 12 built-in stable exercise IDs to supplied images in the exercise list, picker and Training summary. Other exercises use equipment fallbacks; broader mappings and coverage report remain outstanding.
+- `flutter test --no-pub test/equipment_icon_test.dart test/meal_template_test.dart test/training_lifecycle_test.dart -r expanded` passed 3 tests.
+- `flutter build apk --debug` passed. Installed and cold-started in read-only emulator-5582 successfully; foreground interaction was not verified. No physical Android device was connected.
+- `flutter analyze --no-pub lib/features/wellness/presentation/nutrition_page.dart lib/features/wellness/data/wellness_repository.dart` reports 23 informational lint issues. Full existing test suite still has the previously recorded failures.
+- Remaining work includes the full Studio redesign and weekly nutrition plan, complete localization and icon coverage, end-to-end and physical-device gray-screen testing, and full CI. Do not publish or present a final APK as complete.
+
+- Lifecycle follow-up: a widget test reproduced Material/ListTile assertions when expanding the Training card. Wrapped the expansion in a transparent Material and added `test/training_lifecycle_test.dart` for scrolling, expansion, tab switching and a simulated five-second pause/resume. This passes, but does not establish the cause of the reported Android gray screen.
+- Localized the six existing meal names in nutrition displays and selectors while preserving their stored identifiers. Full localization and nutrition templates remain incomplete.
+- `flutter test --no-pub test/forge_today_test.dart test/phase_plan_test.dart test/equipment_icon_test.dart test/training_lifecycle_test.dart -r expanded` passed 7 tests.
+
+- Follow-up: copied the supplied 64 PNGs to `assets/exercise_icons` and registered them in pubspec. Seven equipment categories now use generic images with existing vector fallback. Exact exercise-ID mappings, conflict/coverage reporting, and the remaining integration are not implemented.
+- `flutter test --no-pub test/equipment_icon_test.dart -r expanded` passed; `flutter test test/phase_plan_test.dart test/today_settings_test.dart -r expanded` passed. `flutter build web --release --base-href /FORGE/` and `flutter build apk --release` passed with these assets. APK is 111.4 MB and uses debug signing. No actual device or browser interaction was verified.
+
+- Read the supplied CODEX_TASK.md and phase calculation files. The user-provided 64-icon collection is present but not yet integrated. Existing user edits in the training pages and deletions in FORGE_REDESIGN were retained.
+- Added separate PageStorage keys for the Training list and program/template expansion. This addresses a plausible storage collision, but no gray-screen reproduction or lifecycle regression test has confirmed the cause.
+- Added the supplied phase reference calculations and their reference cases. They are not connected to nutrition, targets, persistence, or the UI.
+- `flutter test test/phase_plan_test.dart test/today_settings_test.dart -r expanded` passed 3 tests. `dart analyze lib/features/wellness/application/phase_plan.dart test/phase_plan_test.dart` passed. Full `flutter test -r expanded` baseline failed with 46 passed and 3 failures (missing preset page in two suites, obsolete sleep owl test).
+- `flutter build apk --release` passed, output `build/app/outputs/flutter-apk/app-release.apk`. Device behavior, lifecycle and icon mapping remain unverified. APK uses the existing debug signing configuration.
+- Remaining: complete gray-screen investigation and lifecycle tests, Studio training redesign, 64-icon mappings and coverage, full versioned nutrition phase flow and backup/migration, nutrition templates, localization, and requested end-to-end tests. Do not mark complete or push an incomplete release.
+- Restart by inspecting `git status`, `C:/Users/juda8/Downloads/FORGE_Codex_Studio/CODEX_TASK.md`, then continue with the gray-screen lifecycle regression. Preserve pre-existing training edits.
+
 ## Pages dependency investigation
 
 - GitHub Pages run 50643528213 failed because the committed pubspec and lockfile omit mobile_scanner, image_picker, and google_mlkit_text_recognition. The working tree contains all three dependencies; they must be included in the commit for CI.

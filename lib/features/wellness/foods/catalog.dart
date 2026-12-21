@@ -4,9 +4,9 @@ import 'dart:isolate';
 import 'package:sqlite3/common.dart';
 
 import '../../../infrastructure/forge_database.dart';
-import 'FORGE_Barcode_Lookup.dart';
-import 'FORGE_Food_Search.dart';
-import 'FORGE_Taiwan_FDA_Import.dart';
+import 'barcode_lookup.dart';
+import 'food_search.dart';
+import 'taiwan_fda_import.dart';
 
 class FoodCatalog implements BarcodeCache {
   static Future<FoodCatalog>? _instance;
@@ -78,8 +78,9 @@ class FoodCatalog implements BarcodeCache {
   Future<int> refresh() async {
     final foods = await Isolate.run<TaiwanFdaResult>(TaiwanFdaImport.fetch)
         .timeout(const Duration(seconds: 60));
-    if (!foods.foods.any((f) => f.hasCore))
+    if (!foods.foods.any((f) => f.hasCore)) {
       throw const FormatException('No usable records');
+    }
     db.execute('BEGIN IMMEDIATE');
     try {
       for (final f in foods.foods) {
