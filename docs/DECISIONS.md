@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-22 — Nutrition persistence and recognition
+
+Keep the reference catalog separate. Migrate personal products into the backed-up preferences table with stable identifiers and snapshot existing logs. Isolate ML Kit behind conditional imports and bundle on-demand Web models. Require user review for OCR and local text matches. See [verification and limitations](NUTRITION_060.md).
+
 ## 2026-12-22 — User-confirmed Android updates
 
 Compare the installed Android versionCode with the published android-N tag. Require the expected repository, tag, asset URL and uploaded APK. Query only public release metadata after Home appears and throttle resume checks to six hours per process. Reuse the system download manager on Android 10+ and the browser on older devices to avoid storage permissions. Android attributes the download to FORGE and requires REQUEST_INSTALL_PACKAGES to open the installer from its notification. Users choose whether to download and confirm the update in Android. No background service or fitness data transfer.

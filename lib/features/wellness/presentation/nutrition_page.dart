@@ -9,8 +9,8 @@ import '../data/weekly_plan.dart';
 import '../../../core/today_art.dart';
 
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
-import 'package:mobile_scanner/mobile_scanner.dart' show MobileScanner;
+    show kIsWeb, defaultTargetPlatform, TargetPlatform, compute;
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../foods/catalog.dart';
 import '../foods/barcode_lookup.dart';
@@ -24,6 +24,18 @@ import 'package:uuid/uuid.dart';
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
 
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
+import '../foods/barcodes.dart';
+import '../foods/smart_input.dart';
+import '../foods/library.dart';
+part 'quick_log.dart';
+part 'scan_code.dart';
+part 'label_review.dart';
 part 'plan_editor.dart';
 
 String _n(num v) =>
@@ -323,6 +335,8 @@ class _NutritionPageState extends State<NutritionPage>
       t('Save a meal from this day', '儲存這一天的餐點'),
       t('Add a saved template', '加入已儲存範本'),
       t('Delete a template', '刪除範本'),
+      t('Edit saved meal', '編輯範本'),
+      t('Duplicate meal', '複製範本'),
     ]);
     if (!mounted || action == null) return;
     if (action == 0) {
@@ -394,6 +408,7 @@ class _NutritionPageState extends State<NutritionPage>
         ),
       );
       if (!mounted || template == null) return;
+      if (action >= 3) return editSaved(template, action == 4);
       if (action == 2) {
         final confirmed = await showDialog<bool>(
           context: context,
@@ -665,13 +680,18 @@ class _NutritionPageState extends State<NutritionPage>
     FoodSource.labelOcr => t('OCR', '標示辨識'),
     FoodSource.custom => t('Custom', '自訂'),
   };
-  Future<ForgeFood?> pick(FoodCatalog db) async {
-    final foods = db.all();
+  Future<ForgeFood?> pick(FoodCatalog db, {bool favoritesOnly = false}) async {
+    var foods = db.all();
+    var library = db.library;
     String query = '';
     FoodSource? filter;
     return panel<ForgeFood>(t('Search foods', '搜尋食品'), (c, update) {
       final list = foods
-          .where((f) => filter == null || f.source == filter)
+          .where(
+            (f) =>
+                (!favoritesOnly || library.starred(f)) &&
+                (filter == null || f.source == filter),
+          )
           .toList();
       final hits = query.trim().isEmpty
           ? list.take(30)
@@ -717,16 +737,55 @@ class _NutritionPageState extends State<NutritionPage>
               if (c.mounted && f != null) Navigator.pop(c, f);
             },
             icon: const Icon(Icons.add),
-            label: Text(t('Create food per 100 g', '新增每 100 克食品')),
+            label: Text(t('Create food', '新增每 食品')),
           ),
           for (final f in hits)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(f.name),
               subtitle: Text(
-                '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 g',
+                '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 ${f.unit}',
               ),
-              trailing: const Icon(Icons.add),
+              leading: IconButton(
+                tooltip: t('Favorite', '收藏'),
+                icon: Icon(library.starred(f) ? Icons.star : Icons.star_border),
+                onPressed: () {
+                  db.save(f, favorite: !library.starred(f));
+                  update(() => library = db.library);
+                  if (mounted) setState(() {});
+                },
+              ),
+              trailing: PopupMenuButton<String>(
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text(t('Edit', '編輯'))),
+                  if (f.source != FoodSource.taiwanFda)
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(t('Delete', '刪除')),
+                    ),
+                ],
+                onSelected: (action) async {
+                  if (action == 'edit') {
+                    await review(db, initial: f);
+                  } else {
+                    final answer = await menu(
+                      t(
+                        'Remove from library? Logs stay unchanged.',
+                        '刪除食品？歷史紀錄不變。',
+                      ),
+                      [t('Cancel', '取消'), t('Delete', '刪除')],
+                    );
+                    if (answer == 1) db.remove(f);
+                  }
+                  if (c.mounted) {
+                    update(() {
+                      foods = db.all();
+                      library = db.library;
+                    });
+                  }
+                  if (mounted) setState(() {});
+                },
+              ),
               onTap: () async {
                 final chosen = f.hasCore ? f : await review(db, initial: f);
                 if (c.mounted && chosen != null) Navigator.pop(c, chosen);
@@ -741,32 +800,74 @@ class _NutritionPageState extends State<NutritionPage>
     FoodCatalog db, {
     ForgeFood? initial,
     LabelScanResult? scan,
+    String? code,
   }) async {
     String name = initial?.name ?? '', error = '';
     const keys = ForgeRecipe.nutrientKeys;
-    final values = initial?.nutrientsForGrams(100);
+    var barcode = code ?? initial?.barcode ?? '';
+    var unit = scan?.parsed.unit ?? initial?.unit ?? 'g';
+    var perServing = scan?.parsed.perServing ?? false;
+    var pack =
+        (scan?.parsed.servingsPerPack ?? initial?.packServings)?.toString() ??
+        '';
+    final values = scan?.parsed.values ?? initial?.nutrientsForGrams(100);
     final raw = [for (final k in keys) values?[k]?.toString() ?? ''];
-    var serving = initial?.servingGrams?.toString() ?? '';
+    var serving =
+        (scan?.parsed.servingGrams ?? initial?.servingGrams)?.toString() ?? '';
     final food = await panel<ForgeFood>(
-      t('Review • per 100 g', '核對每 100 克資料'),
+      t('Review nutrition', '核對營養標示'),
       (c, update) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (scan != null) ...[
+            SizedBox(
+              height: 210,
+              child: InteractiveViewer(child: Image.memory(scan.original)),
+            ),
             Text(
               t(
                 'Verify all values against the label before saving.',
                 '儲存前請逐項核對標示及每份換算。',
               ),
             ),
-            for (final w in scan.parsed.warnings)
-              Text(w, style: TextStyle(color: Theme.of(c).colorScheme.error)),
+            if (scan.parsed.uncertain || !scan.parsed.hasCore)
+              Text(
+                t('Check columns, units and missing fields.', '請核對欄位、單位與缺漏數值。'),
+                style: TextStyle(color: Theme.of(c).colorScheme.error),
+              ),
             ExpansionTile(
               title: Text(t('Detected text', '辨識原文')),
               children: [Text(scan.rawLines.join('\n'))],
             ),
           ],
           field(t('Food name', '食品名稱'), name, (v) => name = v, number: false),
+          field(
+            t('Barcode (optional)', '條碼（選填）'),
+            barcode,
+            (v) => barcode = v.trim(),
+            number: false,
+          ),
+          Wrap(
+            children: [
+              for (final u in ['g', 'ml'])
+                ChoiceChip(
+                  label: Text(u),
+                  selected: unit == u,
+                  onSelected: (_) => update(() => unit = u),
+                ),
+              ChoiceChip(
+                label: Text('100 $unit'),
+                selected: !perServing,
+                onSelected: (_) => update(() => perServing = false),
+              ),
+              ChoiceChip(
+                label: Text(t('Per serving', '每份')),
+                selected: perServing,
+                onSelected: (_) => update(() => perServing = true),
+              ),
+            ],
+          ),
+          field(t('Servings per pack', '每包份數'), pack, (v) => pack = v),
           for (final (i, k) in keys.indexed)
             field(
               '${nutrient(k)} (${i == 0
@@ -778,7 +879,7 @@ class _NutritionPageState extends State<NutritionPage>
               (v) => raw[i] = v,
             ),
           field(
-            t('Serving (g), optional', '每份克數，可留空'),
+            '${t('Serving size', '每份容量或重量')} ($unit)',
             serving,
             (v) => serving = v,
           ),
@@ -786,9 +887,33 @@ class _NutritionPageState extends State<NutritionPage>
             Text(error, style: TextStyle(color: Theme.of(c).colorScheme.error)),
           FilledButton(
             onPressed: () {
-              final n = raw.map(valid).toList();
+              final owner = db.library.byCode(barcode);
+              if (barcode.isNotEmpty &&
+                  (!validBarcode(barcode) ||
+                      owner != null && owner.dedupeKey != initial?.dedupeKey)) {
+                update(
+                  () =>
+                      error = t('Invalid or assigned barcode', '條碼無效或已綁定其他食品'),
+                );
+                return;
+              }
+              final size = valid(serving) ?? 0;
+              if (perServing && size <= 0 ||
+                  pack.isNotEmpty && (valid(pack) ?? 0) <= 0) {
+                update(
+                  () => error = t('Check serving size and count', '請檢查每份大小及份數'),
+                );
+                return;
+              }
+              final n = raw.map((s) {
+                final v = valid(s);
+                return perServing && v != null ? v * 100 / size : v;
+              }).toList();
               if (name.trim().isEmpty ||
                   n.take(4).contains(null) ||
+                  (n.first ?? 0) > 1000 ||
+                  n.skip(1).take(7).any((x) => (x ?? 0) > 100.01) ||
+                  (n.last ?? 0) > 100000 ||
                   raw.any((v) => v.isNotEmpty && valid(v) == null) ||
                   (serving.isNotEmpty && (valid(serving) ?? 0) <= 0)) {
                 update(
@@ -802,11 +927,16 @@ class _NutritionPageState extends State<NutritionPage>
               Navigator.pop(
                 c,
                 ForgeFood(
-                  id: const Uuid().v4(),
+                  id: initial?.id ?? const Uuid().v4(),
                   name: name.trim(),
-                  source: scan == null
-                      ? FoodSource.custom
-                      : FoodSource.labelOcr,
+                  unit: unit,
+                  barcode: barcode.isEmpty ? null : barcode,
+                  packServings: valid(pack),
+                  brand: initial?.brand,
+                  aliases: initial?.aliases ?? [],
+                  source:
+                      initial?.source ??
+                      (scan == null ? FoodSource.custom : FoodSource.labelOcr),
                   kcal100g: n[0],
                   protein100g: n[1],
                   carbs100g: n[2],
@@ -825,12 +955,17 @@ class _NutritionPageState extends State<NutritionPage>
         ],
       ),
     );
-    if (food != null) db.save(food);
+    if (food != null) {
+      db.save(food);
+      if (mounted) setState(() {});
+    }
     return food;
   }
 
   Future<void> logFood(ForgeFood f, String meal) async {
-    String weight = (f.servingGrams ?? 100).toString();
+    final catalog = await FoodCatalog.open(widget.database);
+    if (!mounted) return;
+    String weight = catalog.library.amount(f).toString();
     final entry = await panel<FoodEntry>(f.name, (c, update) {
       final grams = valid(weight) ?? 0.0;
       final n = f.nutrientsForGrams(grams);
@@ -838,7 +973,7 @@ class _NutritionPageState extends State<NutritionPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           field(
-            t('Amount (g)', '食用克數'),
+            '${t('Amount', '份量')} (${f.unit})',
             weight,
             (v) => update(() => weight = v),
           ),
@@ -869,7 +1004,7 @@ class _NutritionPageState extends State<NutritionPage>
                       id: const Uuid().v4(),
                       day: day,
                       meal: meal,
-                      name: '${f.name} · ${_n(grams)} g',
+                      name: '${f.name} · ${_n(grams)} ${f.unit}',
                       kcal: n['kcal']!,
                       protein: n['protein']!,
                       carbs: n['carbs']!,
@@ -881,99 +1016,158 @@ class _NutritionPageState extends State<NutritionPage>
         ],
       );
     });
-    if (mounted && entry != null) _save(() => repo.saveFood(entry));
+    if (mounted && entry != null) {
+      _save(() {
+        repo.saveFood(entry);
+        catalog.save(f, portion: valid(weight));
+        undoEntry(entry);
+      });
+    }
   }
 
-  bool get canScan =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
-  Future<ForgeFood?> scanLabel(FoodCatalog db) async {
-    if (!canScan) return review(db);
-    final action = await menu(t('Label OCR', '標示辨識'), [
-      t('Take photo', '拍攝營養標示'),
-      t('Choose photo', '從相簿選取'),
+  bool get canScan => kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+  Future<ForgeFood?> scanLabel(
+    FoodCatalog db, {
+    String? code,
+    ForgeFood? initial,
+  }) async {
+    if (!canScan) {
+      message(t('Use manual label entry on this device.', '此裝置請手動輸入標示。'));
+      return review(db, code: code, initial: initial);
+    }
+    final action = await menu(t('Label OCR', '營養標示辨識'), [
+      t('Take photo', '拍照'),
+      t('Choose photo', '相簿'),
       t('Enter manually', '手動輸入'),
     ]);
-    if (action == null || !mounted) return null;
-    if (action == 2) return review(db);
-    final scanner = LabelOcrScanner(debug: false);
-    final result = await (action == 0
-        ? scanner.scanFromCamera()
-        : scanner.scanFromGallery());
-    if (!mounted || result == null) return null;
-    final f = ForgeFood.fromOcrMap(
-      id: 'draft',
-      name: '',
-      per100g: result.parsed.per100g,
-      servingGrams: result.parsed.servingGrams,
-    );
-    return review(db, initial: f, scan: result);
+    if (!mounted || action == null) return null;
+    if (action == 2) return review(db, code: code, initial: initial);
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: action == 0 ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 2400,
+        maxHeight: 2400,
+        imageQuality: 96,
+      );
+      if (photo == null) return null;
+      final bytes = await photo.readAsBytes();
+      if (!mounted) return null;
+      final result = await Navigator.push<LabelScanResult>(
+        context,
+        MaterialPageRoute(builder: (_) => _LabelCrop(bytes)),
+      );
+      if (!mounted || result == null) return null;
+      return await review(db, initial: initial, scan: result, code: code);
+    } catch (_) {
+      if (!mounted) return null;
+      message(t('Photo unavailable. Enter manually.', '無法取得照片，請手動輸入。'));
+      return review(db, initial: initial, code: code);
+    }
   }
 
   Future<ForgeFood?> barcode(FoodCatalog db) async {
     String raw = '';
-    final code = await panel<String>(
-      t('Barcode', '商品條碼'),
-      (c, update) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          field(
-            t('Barcode number', '條碼數字'),
-            raw,
-            (v) => update(() => raw = v),
-            number: false,
-          ),
-          FilledButton(
-            onPressed: RegExp(r'^\d{8,14}$').hasMatch(raw.trim())
-                ? () => Navigator.pop(c, raw.trim())
-                : null,
-            child: Text(t('Look up', '查詢')),
-          ),
-          if (canScan)
-            TextButton.icon(
-              icon: const Icon(Icons.camera_alt_outlined),
-              label: Text(t('Scan barcode', '掃描條碼')),
-              onPressed: () => Navigator.pop(c, 'camera'),
+    String? value;
+    while (mounted) {
+      final action = await panel<String>(
+        t('Barcode', '商品條碼'),
+        (c, update) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canScan)
+              Wrap(
+                children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(t('Scan barcode', '掃描條碼')),
+                    onPressed: () => Navigator.pop(c, 'camera'),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.photo_outlined),
+                    label: Text(t('Gallery', '相簿')),
+                    onPressed: () => Navigator.pop(c, 'photo'),
+                  ),
+                ],
+              ),
+            field(
+              t('Barcode number', '條碼數字'),
+              raw,
+              (v) => update(() => raw = v.trim()),
+              number: false,
             ),
-          Text(
-            t(
-              'If not cached, the barcode is sent to Open Food Facts.',
-              '若無快取，會送出條碼至 Open Food Facts 查詢。',
+            if (raw.isNotEmpty && !validBarcode(raw))
+              Text(
+                t(
+                  'Check EAN or UPC digits and checksum',
+                  '請檢查 EAN 或 UPC 位數及檢查碼',
+                ),
+              ),
+            FilledButton(
+              onPressed: validBarcode(raw) ? () => Navigator.pop(c, raw) : null,
+              child: Text(t('Look up', '查詢')),
             ),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || code == null) return null;
-    final value = code == 'camera'
-        ? await Navigator.push<String>(
-            context,
-            MaterialPageRoute(builder: (_) => const _ScanCode()),
-          )
-        : code;
-    if (value == null || !mounted) return null;
-    final result = await BarcodeLookup(cache: db)
-        .lookup(value)
-        .timeout(const Duration(seconds: 25));
-    if (!mounted) return null;
-    final item = result.food;
-    if (item != null) {
-      final f = ForgeFood.fromBarcodeMap(item.toMap());
-      if (f.hasCore && f.name.trim().isNotEmpty) return f;
-      final a = await menu(t('Incomplete product', '商品資料不完整'), [
-        t('Complete values', '補齊數值'),
-        t('Label OCR', '標示辨識'),
-      ]);
-      if (a == null || !mounted) return null;
-      return a == 0 ? review(db, initial: f) : scanLabel(db);
+            Text(
+              t(
+                'Only uncached codes go to Open Food Facts.',
+                '僅在本機找不到商品時將條碼送至 Open Food Facts。',
+              ),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || action == null) return null;
+      value = action == 'camera'
+          ? await Navigator.push<String>(
+              context,
+              MaterialPageRoute(builder: (_) => const _ScanCode()),
+            )
+          : action;
+      if (!mounted || value == null) return null;
+      if (value == 'manual') continue;
+      if (value == 'photo') {
+        try {
+          final photo = await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+          );
+          if (photo == null) continue;
+          value = await decodePhoto(await photo.readAsBytes())
+              .timeout(const Duration(seconds: 15));
+        } catch (_) {
+          value = null;
+        }
+        if (!mounted) return null;
+        if (value == null || !validBarcode(value)) {
+          message(t('No valid barcode. Try typing it.', '未偵測到有效條碼，請手動輸入。'));
+          continue;
+        }
+      }
+      break;
     }
-    message(
-      result.status == BarcodeStatus.offline
-          ? t('Offline • no cached product', '離線且無快取')
-          : t('Product not found', '找不到商品'),
+    if (!mounted || value == null) return null;
+    var food = db.library.byCode(value);
+    BarcodeStatus status = BarcodeStatus.incomplete;
+    if (food == null) {
+      message(t('Checking product…', '正在查詢商品…'));
+      final result = await BarcodeLookup(cache: db).lookup(value);
+      if (!mounted) return null;
+      status = result.status;
+      food = db.library.byCode(value);
+    }
+    if (food != null && food.hasCore && food.name.trim().isNotEmpty) {
+      return food;
+    }
+    final choice = await menu(
+      food != null
+          ? t('Incomplete product', '商品資料不完整')
+          : status == BarcodeStatus.offline
+          ? t('Network unavailable', '網路連線失敗')
+          : t('Product not found', '查無商品'),
+      [t('Manual entry', '手動輸入'), if (canScan) t('Label OCR', '標示辨識')],
     );
-    return scanLabel(db);
+    if (!mounted || choice == null) return null;
+    return choice == 0
+        ? review(db, code: value, initial: food)
+        : scanLabel(db, code: value, initial: food);
   }
 
   Future<ForgeFood?> recipe(FoodCatalog db) async {
@@ -1037,6 +1231,12 @@ class _NutritionPageState extends State<NutritionPage>
             onPressed: () async {
               final f = await pick(db);
               if (c.mounted && f != null) {
+                if (f.unit != 'g') {
+                  message(
+                    t('Recipes require a weight in grams.', '食譜需使用以克為單位的食品。'),
+                  );
+                  return;
+                }
                 update(() => items.add((const Uuid().v4(), f, '100')));
               }
             },
@@ -1098,7 +1298,7 @@ class _NutritionPageState extends State<NutritionPage>
   }
 
   Future<void> add(int mode, [String meal = 'Breakfast']) => guard(() async {
-    final db = await FoodCatalog.open();
+    final db = await FoodCatalog.open(widget.database);
     if (!mounted) return;
     final Future<ForgeFood?> task = switch (mode) {
       1 => barcode(db),
@@ -1131,7 +1331,8 @@ class _NutritionPageState extends State<NutritionPage>
           return;
         }
         await guard(() async {
-          final count = await (await FoodCatalog.open()).refresh();
+          final count = await (await FoodCatalog.open(widget.database))
+              .refresh();
           if (mounted) message('${t("Imported", "已匯入")} $count');
         });
       case 2:
@@ -1170,7 +1371,8 @@ class _NutritionPageState extends State<NutritionPage>
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
               children: [
-                if (busy) const LinearProgressIndicator(),
+                if (busy) Text(t('In progress…', '處理中…')),
+
                 Row(
                   children: [
                     Expanded(
@@ -1200,6 +1402,61 @@ class _NutritionPageState extends State<NutritionPage>
                     ),
                   ],
                 ),
+                TextButton.icon(
+                  onPressed: busy ? null : () => guard(_mealTemplates),
+                  icon: const Icon(Icons.bookmarks_outlined),
+                  label: Text(t('Meal templates', '餐點範本')),
+                ),
+                Material(
+                  color: box(12).color,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.search),
+                    title: Text(t('Search foods', '搜尋食品')),
+                    onTap: busy ? null : () => add(0),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    for (final a in [
+                      (Icons.qr_code_scanner, t('Barcode', '條碼'), 1),
+                      if (canScan)
+                        (
+                          Icons.document_scanner_outlined,
+                          t('Label OCR', '標示辨識'),
+                          2,
+                        ),
+                      (Icons.rice_bowl_outlined, t('Recipe', '食譜'), 3),
+                    ]) ...[
+                      if (a.$3 > 1) const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          decoration: box(11),
+                          child: InkWell(
+                            onTap: busy ? null : () => add(a.$3),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              child: Column(
+                                children: [
+                                  Icon(a.$1, color: c.primary, size: 20),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    a.$2,
+                                    style: theme.textTheme.bodySmall,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                quick(),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -1366,72 +1623,6 @@ class _NutritionPageState extends State<NutritionPage>
                 ),
                 const SizedBox(height: 16),
                 PlanSummary(repo: repo, date: date, open: () => _targets()),
-                TextButton.icon(
-                  onPressed: busy ? null : () => guard(_mealTemplates),
-                  icon: const Icon(Icons.bookmarks_outlined),
-                  label: Text(t('Meal templates', '餐點範本')),
-                ),
-                if (kIsWeb)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: Text(
-                      t(
-                        'Barcode scanning and label OCR are unavailable in the browser. Use manual entry or create a food instead.',
-                        '瀏覽器目前不支援條碼掃描和標示辨識，請使用手動記錄或新增食品。',
-                      ),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                Material(
-                  color: box(12).color,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.search),
-                    title: Text(t('Search foods', '搜尋食品')),
-                    onTap: busy ? null : () => add(0),
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    for (final a in [
-                      if (!kIsWeb)
-                        (Icons.qr_code_scanner, t('Barcode', '條碼'), 1),
-                      if (canScan)
-                        (
-                          Icons.document_scanner_outlined,
-                          t('Label OCR', '標示辨識'),
-                          2,
-                        ),
-                      (Icons.rice_bowl_outlined, t('Recipe', '食譜'), 3),
-                    ]) ...[
-                      if (!kIsWeb && a.$3 > 1) const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          decoration: box(11),
-                          child: InkWell(
-                            onTap: busy ? null : () => add(a.$3),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                              child: Column(
-                                children: [
-                                  Icon(a.$1, color: c.primary, size: 20),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    a.$2,
-                                    style: theme.textTheme.bodySmall,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -1575,35 +1766,6 @@ class _NutritionPageState extends State<NutritionPage>
       ),
     );
   }
-}
-
-class _ScanCode extends StatefulWidget {
-  const _ScanCode();
-  @override
-  State<_ScanCode> createState() => _ScanCodeState();
-}
-
-class _ScanCodeState extends State<_ScanCode> {
-  bool done = false;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'Scan barcode', '掃描商品條碼'))),
-    body: MobileScanner(
-      onDetect: (capture) {
-        if (done || !mounted || ModalRoute.of(context)?.isCurrent != true) {
-          return;
-        }
-        for (final item in capture.barcodes) {
-          final value = item.rawValue ?? '';
-          if (RegExp(r'^\d{8,14}$').hasMatch(value)) {
-            done = true;
-            Navigator.pop(context, value);
-            return;
-          }
-        }
-      },
-    ),
-  );
 }
 
 class _RecentFoodDialog extends StatefulWidget {

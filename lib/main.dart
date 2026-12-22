@@ -1,4 +1,5 @@
 import 'app/account_flow.dart';
+import 'features/wellness/foods/catalog.dart';
 import 'features/updates/app_updates.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,11 @@ Future<void> main() async {
     // Malformed historical logs are preserved and remain visible as unavailable.
     try {
       SleepLogRepository(db).read();
+    } catch (_) {}
+    // Copy old sidecar products before the first portable backup. Leave the
+    // original catalog intact and allow a later retry if storage is unavailable.
+    try {
+      await FoodCatalog.open(db);
     } catch (_) {}
     runApp(ForgeApp(database: db));
   } on UnsupportedDatabaseVersion {

@@ -26,7 +26,11 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'barcodes.dart';
 
 enum BarcodeStatus { found, incomplete, notFound, offline }
 
@@ -46,6 +50,7 @@ class CachedFood {
     this.saturatedFat100g,
     this.sodiumMg100g,
     this.servingGrams,
+    this.unit = 'g',
     this.source = 'openfoodfacts',
     this.fetchedAt,
   });
@@ -63,6 +68,7 @@ class CachedFood {
   final double? sodiumMg100g;
   final double? servingGrams;
   final String source;
+  final String unit;
   final DateTime? fetchedAt;
 
   /// 熱量 + 三大營養素齊全才算可以直接用；缺任何一個就走 incomplete，
@@ -87,10 +93,12 @@ class CachedFood {
     'sodium_mg': sodiumMg100g,
     'serving_size': servingGrams,
     'source': source,
+    'unit': unit,
     'fetched_at': (fetchedAt ?? DateTime.now()).toIso8601String(),
   };
 
   factory CachedFood.fromMap(Map<String, Object?> m) => CachedFood(
+    unit: m['unit'] == 'ml' ? 'ml' : 'g',
     barcode: m['barcode'] as String,
     name: (m['name'] as String?) ?? '',
     brand: m['brand'] as String?,
@@ -122,9 +130,14 @@ class BarcodeResult {
 }
 
 class BarcodeLookup {
-  BarcodeLookup({required this.cache, this.userAgent = 'FORGE/1.0'});
+  BarcodeLookup({
+    required this.cache,
+    this.client,
+    this.userAgent = 'FORGE/1.0',
+  });
 
   final BarcodeCache cache;
+  final http.Client? client;
 
   /// Open Food Facts 要求帶 User-Agent 表明身分，格式建議 "App名稱/版本 (聯絡方式)"。
   /// 上架前把聯絡方式補上，例如 'FORGE/1.0 (you@example.com)'。
@@ -132,7 +145,7 @@ class BarcodeLookup {
 
   Future<BarcodeResult> lookup(String rawBarcode) async {
     final barcode = rawBarcode.trim();
-    if (barcode.isEmpty) {
+    if (!validBarcode(barcode)) {
       return BarcodeResult(BarcodeStatus.notFound);
     }
 
@@ -151,43 +164,35 @@ class BarcodeLookup {
       'world.openfoodfacts.org',
       '/api/v2/product/$barcode.json',
       {
-        'fields':
-            'product_name,product_name_zh,brands,serving_quantity,nutriments',
+        'fields': 'product_name,product_name_zh,brands,serving_quantity,serving_quantity_unit,nutriments',
       },
     );
 
-    Map<String, dynamic> json;
+    final transport = client ?? http.Client();
+    late final Map<String, dynamic> json;
     try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 8);
-      try {
-        final request = await client.getUrl(uri);
-        request.headers.set(HttpHeaders.userAgentHeader, userAgent);
-        request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-        final response = await request.close().timeout(
-          const Duration(seconds: 10),
-        );
-        final body = await response.transform(utf8.decoder).join();
-        if (response.statusCode == 404) {
-          return BarcodeResult(BarcodeStatus.notFound);
-        }
-        if (response.statusCode != 200) {
-          return BarcodeResult(BarcodeStatus.offline);
-        }
-        json = jsonDecode(body) as Map<String, dynamic>;
-      } finally {
-        client.close();
+      final response = await transport
+          .get(
+            uri,
+            headers: {
+              if (!kIsWeb) 'User-Agent': userAgent,
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 404) {
+        return BarcodeResult(BarcodeStatus.notFound);
       }
-    } on SocketException {
+      if (response.statusCode != 200) {
+        return BarcodeResult(BarcodeStatus.offline);
+      }
+      json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {
       return BarcodeResult(BarcodeStatus.offline);
-    } on TimeoutException {
-      return BarcodeResult(BarcodeStatus.offline);
-    } on FormatException {
-      return BarcodeResult(BarcodeStatus.offline);
+    } finally {
+      if (client == null) transport.close();
     }
-
-    // 3. 重點：HTTP 200 不代表找到，要看 status。0 = 這個條碼沒人上傳過，
-    //    台灣商品很常見，這時轉 Label OCR，不要當錯誤顯示給使用者。
     if (json['status'] != 1 || json['product'] is! Map) {
       return BarcodeResult(BarcodeStatus.notFound);
     }
@@ -214,12 +219,14 @@ CachedFood parseOffProduct(String barcode, Map<String, dynamic> product) {
 
   double? num_(String key) {
     final v = nutriments[key];
-    if (v is num) return v.toDouble();
-    if (v is String) return double.tryParse(v);
-    return null;
+    final n = _asDouble(v);
+    return n != null && n.isFinite && n >= 0 ? n : null;
   }
 
-  final servingGrams = _asDouble(product['serving_quantity']);
+  final serving = _asDouble(product['serving_quantity']);
+  final servingGrams = serving != null && serving.isFinite && serving > 0
+      ? serving
+      : null;
 
   // 優先用每 100g；沒有的話用每份數值除以份量換算回來。
   double? per100(String base) {
@@ -259,6 +266,9 @@ CachedFood parseOffProduct(String barcode, Map<String, dynamic> product) {
     saturatedFat100g: per100('saturated-fat'),
     sodiumMg100g: sodiumG == null ? null : sodiumG * 1000,
     servingGrams: servingGrams,
+    unit: product['serving_quantity_unit']?.toString().toLowerCase() == 'ml'
+        ? 'ml'
+        : 'g',
     fetchedAt: DateTime.now(),
   );
 }

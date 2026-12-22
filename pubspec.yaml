@@ -1,12 +1,14 @@
 name: forge
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.5.2+21
+version: 0.6.0+22
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
+  http: ^1.7.0
+  image: ^4.8.0
   archive: ^4.7.1
   crypto: ^3.0.8
   cupertino_ui: ^1.1.7

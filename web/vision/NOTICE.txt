@@ -1,0 +1,4 @@
+Bundled browser recognition assets
+ZXing JS @zxing/library 0.23.0, Tesseract.js 6.0.1 and Tesseract.js Core are distributed with their respective license files.
+Traditional Chinese and English traineddata (4.0.0_best_int) from https://github.com/naptha/tessdata via @tesseract.js-data/chi_tra and @tesseract.js-data/eng 1.0.0.
+The package metadata lists the MIT License, Balearica and contributors. Model data derives from Tesseract tessdata (Apache License 2.0).

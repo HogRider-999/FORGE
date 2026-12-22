@@ -510,6 +510,7 @@ class BackupValidator {
         throw const FormatException('Invalid program relationships');
       }
       try {
+        FoodLibrary.decode(temporary.preference(FoodLibrary.key));
         final wellness = WellnessRepository(temporary);
         final ids = <String>{};
         for (final t in wellness.mealTemplates) {

@@ -24,7 +24,7 @@ class BackupExporter {
         'format': 'forge-backup',
         'format_version': 1,
         'schema_version': ForgeDatabase.schemaVersion,
-        'app_version': '0.3.0',
+        'app_version': '0.6.0',
         'created_at_utc': createdAt.toUtc().toIso8601String(),
         'modules': ['preferences', 'training', 'nutrition', 'wellness'],
         'units': {'load': 'kg', 'duration': 'seconds', 'distance': 'meters'},
@@ -82,4 +82,35 @@ List<int> _snapshotData(CommonDatabase db) {
     payload[table] = rows;
   }
   return utf8.encode(jsonEncode(payload));
+}
+
+class PortableJson {
+  static Uint8List encode(Uint8List zip) {
+    const BackupValidator().validate(zip);
+    final archive = ZipDecoder().decodeBytes(zip);
+    final data = utf8.encode(
+      jsonEncode({
+        for (final file in archive.files) file.name: utf8.decode(file.content),
+      }),
+    );
+    if (data.length > BackupValidator._maxEntryBytes) {
+      throw const FormatException('Backup too large');
+    }
+    return data;
+  }
+
+  static Uint8List toArchive(Uint8List input) {
+    if (input.isEmpty || input.first != 123) return input;
+    if (input.length > BackupValidator._maxEntryBytes) {
+      throw const FormatException('Backup too large');
+    }
+    final map = jsonDecode(utf8.decode(input)) as Map<String, dynamic>;
+    final archive = Archive();
+    for (final key in ['manifest.json', 'data.json']) {
+      archive.addFile(ArchiveFile.bytes(key, utf8.encode(map[key] as String)));
+    }
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    const BackupValidator().validate(bytes);
+    return bytes;
+  }
 }

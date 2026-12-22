@@ -261,6 +261,25 @@ class WellnessRepository {
         .toList();
   }
 
+  List<FoodEntry> frequentFoods() => database._db
+      .select(
+        """WITH counts AS (SELECT lower(trim(name)) AS label, MAX(rowid) AS latest, COUNT(*) AS uses,MAX(day) AS last_day FROM food_entries GROUP BY lower(trim(name)))
+ SELECT f.* FROM counts c JOIN food_entries f ON f.rowid=c.latest
+ ORDER BY c.uses/(1.0+abs(julianday('now')-julianday(c.last_day))/7.0) DESC,c.latest DESC LIMIT 8""",
+      )
+      .map(
+        (r) => FoodEntry(
+          id: r['id'] as String,
+          day: r['day'] as String,
+          meal: r['meal'] as String,
+          name: r['name'] as String,
+          kcal: (r['kcal'] as num).toDouble(),
+          protein: (r['protein'] as num).toDouble(),
+          carbs: (r['carbs'] as num).toDouble(),
+          fat: (r['fat'] as num).toDouble(),
+        ),
+      )
+      .toList();
   int copyDay(String from, String to, {String? meal}) {
     if (!validDay(from) ||
         !validDay(to) ||

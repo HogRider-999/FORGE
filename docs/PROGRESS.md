@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-22 — Nutrition 0.6.0
+
+- flutter pub get, dart format lib test integration_test, flutter analyze and flutter test -r expanded passed (102 tests). flutter test integration_test -d emulator-5582 -r expanded passed (15) before final camera permission retry and input validation refinements. Final Android emulator checks covered permission denial, retry, background/resume, offline barcode reuse and upgrade.
+- flutter build apk --release and flutter build web --release --base-href /FORGE/ --no-web-resources-cdn passed. Outputs under build/app/outputs/flutter-apk and build/web. flutter build windows --release blocked by missing Visual Studio toolchain. See [test report](NUTRITION_060.md).
+
 ## 2026-12-22 — 0.5.2 Android update prompts
 
 - flutter pub get, dart format --output=none --set-exit-if-changed lib test integration_test, flutter analyze and flutter test -r expanded passed (97 tests). flutter build web --release --base-href /FORGE/ passed.

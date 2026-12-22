@@ -12,6 +12,7 @@ import 'platform_database_stub.dart'
     as platform_db;
 import 'safety_backup_store.dart';
 import '../features/wellness/data/weekly_plan.dart';
+import '../features/wellness/foods/library.dart';
 
 export 'safety_backup_store.dart';
 

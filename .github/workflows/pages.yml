@@ -20,7 +20,8 @@ jobs:
           flutter-version: '3.50.1'
           cache: true
       - run: flutter pub get
-      - run: flutter build web --release --base-href /FORGE/
+      - run: flutter build web --release --base-href /FORGE/ --no-web-resources-cdn
+      - run: sed -i "s/BUILD_ID/$GITHUB_SHA/g" build/web/forge-sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

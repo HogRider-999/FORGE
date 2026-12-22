@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — Nutrition and offline entry
+
+- Added barcode binding, saved portions, favorites, quick log, meal editing, bilingual input and label review. Added browser recognition and offline app caching.
+
 ## 0.5.2 — 2026-12-22
 
 - Android checks for updates on Home startup and offers direct APK downloads. Settings shows the installed build and a manual check. Automatic checks fail silently when offline.

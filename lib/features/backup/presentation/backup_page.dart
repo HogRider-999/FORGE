@@ -20,7 +20,9 @@ class SystemBackupFileAccess implements BackupFileAccess {
   Future<bool> save(Uint8List bytes, {required String fileName}) async {
     final result = await FilePicker.saveFile(
       fileName: fileName,
-      mimeType: 'application/zip',
+      mimeType: fileName.endsWith('.json')
+          ? 'application/json'
+          : 'application/zip',
       bytes: bytes,
     );
     return kIsWeb || result != null;
@@ -30,10 +32,10 @@ class SystemBackupFileAccess implements BackupFileAccess {
   Future<Uint8List?> pick() async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: ['zip'],
+      allowedExtensions: ['zip', 'json'],
     );
     if (file == null) return null;
-    const maxBytes = 10 * 1024 * 1024;
+    const maxBytes = 20 * 1024 * 1024;
     final length = file.lengthSync();
     if (length != null && length > maxBytes) {
       throw const FormatException('File too large');
@@ -102,12 +104,15 @@ class _BackupPageState extends State<BackupPage> {
   void _message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _export() async {
+  Future<void> _export({bool json = false}) async {
     setState(() => busy = true);
     try {
       final bytes = BackupExporter(widget.database)
           .export(createdAt: DateTime.now());
-      if (await widget.files.save(bytes, fileName: 'forge-backup.zip') &&
+      if (await widget.files.save(
+            json ? PortableJson.encode(bytes) : bytes,
+            fileName: json ? 'forge-backup.json' : 'forge-backup.zip',
+          ) &&
           mounted) {
         _message(ForgeStrings.of(context).exportSuccess);
       }
@@ -137,7 +142,8 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _import() async {
     setState(() => busy = true);
     try {
-      final bytes = await widget.files.pick();
+      final picked = await widget.files.pick();
+      final bytes = picked == null ? null : PortableJson.toArchive(picked);
       if (!mounted || bytes == null) return;
       final preview = const BackupValidator().validate(bytes);
       final strings = ForgeStrings.of(context);
@@ -209,6 +215,18 @@ class _BackupPageState extends State<BackupPage> {
           padding: const EdgeInsets.all(24),
           children: [
             Text(s.backupNotice),
+            if (kIsWeb)
+              Text(
+                tr(
+                  context,
+                  'Safari can remove website data. Keep a backup outside the browser, especially before clearing storage.',
+                  'Safari 可能清除網站資料，請定期將備份存到瀏覽器之外。',
+                ),
+              ),
+            TextButton(
+              onPressed: busy ? null : () => _export(json: true),
+              child: Text(tr(context, 'Export JSON', '匯出 JSON')),
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: busy ? null : _export,

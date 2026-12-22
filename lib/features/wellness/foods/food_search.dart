@@ -43,6 +43,9 @@ class ForgeFood {
     this.servingGrams,
     this.lastUsedAt,
     this.useCount = 0,
+    this.unit = 'g',
+    this.barcode,
+    this.packServings,
   });
 
   /// 來源內唯一即可：食藥署用整合編號、條碼用 barcode、OCR/自訂用本地 id。
@@ -71,6 +74,9 @@ class ForgeFood {
   /// 之後接記錄頁時填：常吃的食物搜尋時往前排，不用每次滑很久。
   final DateTime? lastUsedAt;
   final int useCount;
+  final String unit;
+  final String? barcode;
+  final double? packServings;
 
   bool get hasCore =>
       kcal100g != null &&
@@ -121,6 +127,8 @@ class ForgeFood {
     name: (m['name'] as String?) ?? '',
     brand: m['brand'] as String?,
     source: FoodSource.barcode,
+    barcode: m['barcode'] as String?,
+    unit: m['unit'] == 'ml' ? 'ml' : 'g',
     kcal100g: _d(m['kcal_100g']),
     protein100g: _d(m['protein']),
     carbs100g: _d(m['carbs']),
@@ -149,7 +157,8 @@ class ForgeFood {
     sugar100g: per100g['sugar'],
     saturatedFat100g: per100g['saturatedFat'],
     transFat100g: per100g['transFat'],
-    sodiumMg100g: per100g['sodium'],
+    sodiumMg100g: per100g['sodiumMg'] ?? per100g['sodium'],
+    fiber100g: per100g['fiber'],
     servingGrams: servingGrams,
   );
 

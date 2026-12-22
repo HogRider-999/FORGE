@@ -25,7 +25,8 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+
+import 'package:http/http.dart' as http;
 
 class TaiwanFood {
   TaiwanFood({
@@ -115,19 +116,13 @@ class TaiwanFdaImport {
   };
 
   static Future<TaiwanFdaResult> fetch() async {
-    final client = HttpClient();
-    try {
-      final request = await client.getUrl(Uri.parse(_url));
-      request.headers.set(HttpHeaders.userAgentHeader, 'FORGE/1.0');
-      final response = await request.close();
-      if (response.statusCode != 200) {
-        throw HttpException('FDA open data HTTP ${response.statusCode}');
-      }
-      final body = await response.transform(utf8.decoder).join();
-      return parse(body);
-    } finally {
-      client.close();
+    final response = await http
+        .get(Uri.parse(_url))
+        .timeout(const Duration(seconds: 50));
+    if (response.statusCode != 200) {
+      throw const FormatException('FDA unavailable');
     }
+    return parse(utf8.decode(response.bodyBytes));
   }
 
   /// 純解析，跟網路分開，之後要寫 unit test 或改吃本地檔都方便。
