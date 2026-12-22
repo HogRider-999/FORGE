@@ -1,4 +1,5 @@
 import 'app/account_flow.dart';
+import 'features/updates/app_updates.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -89,6 +90,7 @@ class ForgeApp extends StatefulWidget {
 }
 
 class _ForgeAppState extends State<ForgeApp> {
+  final updates = AppUpdates();
   late ThemeMode mode;
   int restoreEpoch = 0;
   int accountEpoch = 0;
@@ -327,6 +329,7 @@ class _ForgeAppState extends State<ForgeApp> {
                       title: Text(tr(settingsContext, 'Language', '語言')),
                       trailing: AccountLanguage(onLanguage: language),
                     ),
+                    if (AppUpdates.supported) UpdateTile(updates),
                     const Divider(),
                     ForgeSection(
                       title: tr(settingsContext, 'Preferences', '偏好設定'),
@@ -454,6 +457,7 @@ class _ForgeAppState extends State<ForgeApp> {
         );
         return AppShell(
           key: ValueKey(restoreEpoch),
+          onHomeVisible: () => updates.check(context),
           destinations: [
             ShellDestination(
               label: strings.home,

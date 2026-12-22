@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 — 2026-12-22
+
+- Android checks for updates on Home startup and offers direct APK downloads. Settings shows the installed build and a manual check. Automatic checks fail silently when offline.
+
 - Android updates are available via a permanent latest APK link. Successful master pushes publish signed builds to GitHub Releases.
 
 ## 0.5.1+6 — 2026-12-22

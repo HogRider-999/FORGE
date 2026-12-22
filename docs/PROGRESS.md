@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-12-22 — 0.5.2 Android update prompts
+
+- flutter pub get, dart format --output=none --set-exit-if-changed lib test integration_test, flutter analyze and flutter test -r expanded passed (97 tests). flutter build web --release --base-href /FORGE/ passed.
+- On an isolated Android emulator, flutter build apk --release --build-number=8 intentionally targeted a lower code than the published android-20 for upgrade testing. Automatic and manual checks found the real release. Download Manager completed the APK download and Android confirmed the in-place update after source approval. Test-only build numbers are not for distribution.
+- Physical devices and the Android 9 and older browser fallback were not tested. The first upgrade from 0.5.1 requires the public Release link.
+
 ## 2026-12-22 — Android Releases
 
 - Verified the original APK with apksigner and published v0.5.1 using gh release create. The GitHub asset digest matched the local SHA-256 below.

@@ -12,7 +12,8 @@ class ShellDestination {
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.destinations});
+  const AppShell({super.key, required this.destinations, this.onHomeVisible});
+  final VoidCallback? onHomeVisible;
 
   final List<ShellDestination> destinations;
 
@@ -20,7 +21,31 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkHome());
+  }
+
+  void _checkHome() {
+    if (mounted && selected == 0 && ModalRoute.of(context)?.isCurrent == true) {
+      widget.onHomeVisible?.call();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkHome();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   static const _motionCurve = Cubic(0.22, 0.8, 0.25, 1);
   final _pageStorage = PageStorageBucket();
   int selected = 0;

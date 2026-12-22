@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-22 — User-confirmed Android updates
+
+Compare the installed Android versionCode with the published android-N tag. Require the expected repository, tag, asset URL and uploaded APK. Query only public release metadata after Home appears and throttle resume checks to six hours per process. Reuse the system download manager on Android 10+ and the browser on older devices to avoid storage permissions. Android attributes the download to FORGE and requires REQUEST_INSTALL_PACKAGES to open the installer from its notification. Users choose whether to download and confirm the update in Android. No background service or fitness data transfer.
+
 ## 2026-12-22 — Direct Android updates
 
 Keep the existing local debug certificate for sideload compatibility with 0.5.1+6. Only the master push publishing job signs the checked APK on a separate runner without checking out the repository. Verify the certificate, package and version before publishing. Preserve the workflow run counter (Android code = run number + 6) and use the signed Release asset for upgrades. Protect workflow write access and keep a separate backup of the original key.

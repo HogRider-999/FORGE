@@ -1,5 +1,63 @@
 package com.example.forge
 
+import android.app.DownloadManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "forge/updates")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "installed" -> {
+                            @Suppress("DEPRECATION")
+                            val info = packageManager.getPackageInfo(packageName, 0)
+                            @Suppress("DEPRECATION")
+                            result.success(mapOf("version" to info.versionName, "code" to info.versionCode))
+                        }
+                        "download" -> {
+                            val code = call.arguments as Int
+                            require(code > 0)
+                            val uri = Uri.parse("https://github.com/HogRider-999/FORGE/releases/download/android-$code/FORGE.apk")
+                            result.success(download(uri, code))
+                        }
+                        "downloads" -> {
+                            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("unavailable", "Android download service unavailable", null)
+                }
+            }
+    }
+
+    private fun download(uri: Uri, code: Int): Boolean {
+        // Older Android versions require broad storage access for public Downloads.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val request = DownloadManager.Request(uri)
+                    .setTitle("FORGE $code.apk")
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(
+                        Environment.DIRECTORY_DOWNLOADS, "FORGE-$code-${System.currentTimeMillis()}.apk"
+                    )
+                val manager = getSystemService(DownloadManager::class.java)
+                if (manager.enqueue(request) > 0) return true
+            } catch (_: Exception) {
+                // A disabled system downloader can still be served by the browser.
+            }
+        }
+        startActivity(Intent(Intent.ACTION_VIEW, uri))
+        return false
+    }
+}

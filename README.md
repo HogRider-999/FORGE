@@ -4,6 +4,8 @@
 
 請先匯出備份，再開啟 FORGE.apk 更新。若 Android 提示簽章不符，請保留原 App，避免遺失本機資料。
 
+從 Android 0.5.2 起，FORGE 啟動進入首頁時會向 GitHub 查詢公開版本，不傳送健身資料。在同一次執行中，回到前景時若停在首頁且距上次檢查已滿 6 小時，會再次檢查。也可以點選「設定 → 檢查更新」。選擇「下載 APK」後，從通知或下載資料夾開啟檔案，依 Android 指示確認安裝。Android 9 以下改由瀏覽器下載。
+
 ## Android training build
 
 FORGE stores workouts on the device. Home shows today’s scheduled training, a start or resume action, the latest finished workout, and this week’s completed workouts, sets and minutes. The initial theme is dark. Appearance offers light and system modes as well. Open **Home → Exercises** to add common movements or create one. Use **Training** to start or resume a workout. For a scheduled session open **Home → Programs**, select a program and start its workout. **Progress** shows completed sessions and the training calendar. Tap a session to review its sets, correct a note or delete it. Historical changes save a verified safety copy before writing.
