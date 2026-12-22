@@ -40,6 +40,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: FORGE-android-check
+      - name: Use the verified Android Build Tools version
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          fi
+          echo "TOOLS=$tools" >> "$GITHUB_ENV"
       - name: Sign and verify update on a clean runner
         shell: bash
         env:
@@ -52,14 +59,15 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$key"
           unset KEYSTORE
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+          "$TOOLS/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
             --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out FORGE.apk app-release.apk
           unset STORE_PASSWORD
-          cert=$("$tools/apksigner" verify --print-certs FORGE.apk)
-          grep -Fx 'Signer #1 certificate SHA-256 digest: be071ec18bb1ff3d855421b06839ff345974355e36edca092ec7c13c81ec17b1' <<< "$cert"
+          "$TOOLS/apksigner" verify --verbose --print-certs FORGE.apk | tee verification.txt
+          digest=$(awk '/certificate SHA-256 digest:/ {print $NF}' verification.txt)
+          [[ "$digest" == be071ec18bb1ff3d855421b06839ff345974355e36edca092ec7c13c81ec17b1 ]]
           code=$((GITHUB_RUN_NUMBER + 6))
-          package=$("$tools/aapt" dump badging FORGE.apk | sed -n '1p')
+          package=$("$TOOLS/aapt" dump badging FORGE.apk | sed -n '1p')
+          echo "$package"
           [[ "$package" == "package: name='com.example.forge' versionCode='$code' "* ]]
           version=$(cut -d "'" -f6 <<< "$package")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.-]*$ ]]
