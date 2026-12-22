@@ -39,13 +39,15 @@ void main() {
     expect(programs.templateExercises('t').single.targetSets, 3);
   });
 
-  test('Overnight sleep stays on the start date', () {
+  test('Overnight sleep is assigned to the wake date', () {
     final sleep = SleepLogRepository(db);
     final start = DateTime(2026, 12, 19, 23);
     sleep.start(start);
     sleep.stop(start.add(const Duration(hours: 8)));
     final session = sleep.read().sessions.first;
-    expect(session.day, WellnessRepository.dateKey(start));
+    expect(session.day, '2026-12-20');
+    expect(WellnessRepository(db).metrics('2026-12-19')['sleep'], isNull);
+    expect(WellnessRepository(db).metrics('2026-12-20')['sleep'], 8);
     expect(session.hours, 8);
   });
 }

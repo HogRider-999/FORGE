@@ -56,35 +56,32 @@ void main() {
       }
     },
   );
-  test(
-    'sleep survives database reopen, records bedtime day and separates naps',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('forge-sleep-');
-      final path = '${dir.path}${Platform.pathSeparator}forge.sqlite';
-      var db = ForgeDatabase.open(path);
-      try {
-        final bedtime = DateTime(2026, 12, 10, 23);
-        SleepLogRepository(db).start(bedtime);
-        db.close();
-        db = ForgeDatabase.open(path);
-        final repo = SleepLogRepository(db);
-        expect(repo.read().startedAt, bedtime.toUtc());
-        expect(repo.stop(DateTime(2026, 12, 11, 7)), true);
-        expect(repo.read().startedAt, isNull);
-        expect(repo.read().sessions.single.duration, const Duration(hours: 8));
-        expect(repo.read().sessions.single.day, '2026-12-10');
-        expect(WellnessRepository(db).metrics('2026-12-10')['sleep'], 8);
-        expect(WellnessRepository(db).metrics('2026-12-11')['sleep'], isNull);
-        repo.start(DateTime(2026, 12, 11, 14));
-        expect(repo.stop(DateTime(2026, 12, 11, 14, 30)), true);
-        expect(WellnessRepository(db).metrics('2026-12-11')['sleep'], 0.5);
-        expect(WellnessRepository(db).metrics('2026-12-10')['sleep'], 8);
-      } finally {
-        db.close();
-        await dir.delete(recursive: true);
-      }
-    },
-  );
+  test('sleep survives database reopen, records wake day and includes same-day naps', () async {
+    final dir = await Directory.systemTemp.createTemp('forge-sleep-');
+    final path = '${dir.path}${Platform.pathSeparator}forge.sqlite';
+    var db = ForgeDatabase.open(path);
+    try {
+      final bedtime = DateTime(2026, 12, 10, 23);
+      SleepLogRepository(db).start(bedtime);
+      db.close();
+      db = ForgeDatabase.open(path);
+      final repo = SleepLogRepository(db);
+      expect(repo.read().startedAt, bedtime.toUtc());
+      expect(repo.stop(DateTime(2026, 12, 11, 7)), true);
+      expect(repo.read().startedAt, isNull);
+      expect(repo.read().sessions.single.duration, const Duration(hours: 8));
+      expect(repo.read().sessions.single.day, '2026-12-11');
+      expect(WellnessRepository(db).metrics('2026-12-10')['sleep'], isNull);
+      expect(WellnessRepository(db).metrics('2026-12-11')['sleep'], 8);
+      repo.start(DateTime(2026, 12, 11, 14));
+      expect(repo.stop(DateTime(2026, 12, 11, 14, 30)), true);
+      expect(WellnessRepository(db).metrics('2026-12-11')['sleep'], 8.5);
+      expect(WellnessRepository(db).metrics('2026-12-10')['sleep'], isNull);
+    } finally {
+      db.close();
+      await dir.delete(recursive: true);
+    }
+  });
   test('manual metric remains intact and clock reversal does not discard active timer', () {
     final db = ForgeDatabase.open(':memory:');
     try {
@@ -106,41 +103,38 @@ void main() {
       db.close();
     }
   });
-  test(
-    'legacy wake-date session is reassigned once, other measurements remain',
-    () {
-      final db = ForgeDatabase.open(':memory:');
-      try {
-        final wellness = WellnessRepository(db);
-        final start = DateTime(2026, 12, 10, 23, 43),
-            end = DateTime(2026, 12, 11, 7, 57);
-        final hours =
-            end.difference(start).inMilliseconds / Duration.millisecondsPerHour;
-        wellness.saveMetrics('2026-12-11', {'sleep': hours, 'energy': 4});
-        db.setPreference(
-          'sleep_log_v1',
-          jsonEncode({
-            'active': null,
-            'sessions': [
-              {
-                'start': start.toUtc().toIso8601String(),
-                'end': end.toUtc().toIso8601String(),
-                'day': '2026-12-11',
-              },
-            ],
-          }),
-        );
-        final repo = SleepLogRepository(db);
-        expect(repo.read().sessions.single.day, '2026-12-10');
-        expect(repo.read().sessions.single.day, '2026-12-10');
-        expect(wellness.metrics('2026-12-10')['sleep'], hours);
-        expect(wellness.metrics('2026-12-11')['sleep'], isNull);
-        expect(wellness.metrics('2026-12-11')['energy'], 4);
-      } finally {
-        db.close();
-      }
-    },
-  );
+  test('legacy wake-date session remains on wake date', () {
+    final db = ForgeDatabase.open(':memory:');
+    try {
+      final wellness = WellnessRepository(db);
+      final start = DateTime(2026, 12, 10, 23, 43),
+          end = DateTime(2026, 12, 11, 7, 57);
+      final hours =
+          end.difference(start).inMilliseconds / Duration.millisecondsPerHour;
+      wellness.saveMetrics('2026-12-11', {'sleep': hours, 'energy': 4});
+      db.setPreference(
+        'sleep_log_v1',
+        jsonEncode({
+          'active': null,
+          'sessions': [
+            {
+              'start': start.toUtc().toIso8601String(),
+              'end': end.toUtc().toIso8601String(),
+              'day': '2026-12-11',
+            },
+          ],
+        }),
+      );
+      final repo = SleepLogRepository(db);
+      expect(repo.read().sessions.single.day, '2026-12-11');
+      expect(repo.read().sessions.single.day, '2026-12-11');
+      expect(wellness.metrics('2026-12-10')['sleep'], isNull);
+      expect(wellness.metrics('2026-12-11')['sleep'], hours);
+      expect(wellness.metrics('2026-12-11')['energy'], 4);
+    } finally {
+      db.close();
+    }
+  });
   test(
     'migration retains conflicting manual sleep at destination and source',
     () {
@@ -152,17 +146,18 @@ void main() {
         db.setPreference(
           'sleep_log_v1',
           jsonEncode({
+            'date_policy': 'bedtime_v2',
             'active': null,
             'sessions': [
               {
                 'start': DateTime(2026, 12, 10, 23).toUtc().toIso8601String(),
                 'end': DateTime(2026, 12, 11, 7).toUtc().toIso8601String(),
-                'day': '2026-12-11',
+                'day': '2026-12-10',
               },
             ],
           }),
         );
-        expect(SleepLogRepository(db).read().sessions.single.day, '2026-12-10');
+        expect(SleepLogRepository(db).read().sessions.single.day, '2026-12-11');
         expect(wellness.metrics('2026-12-10')['sleep'], 7);
         expect(wellness.metrics('2026-12-11')['sleep'], 6);
       } finally {

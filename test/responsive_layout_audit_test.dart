@@ -116,8 +116,12 @@ ForgeDatabase _seededDb() {
   final sleep = SleepLogRepository(db);
   final now = DateTime.now();
   sleep.saveSession(
-    start: DateTime(now.year, now.month, now.day - 1, 23, 30),
-    end: DateTime(now.year, now.month, now.day, 7, 0),
+    start: DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(const Duration(minutes: 450)),
+    end: DateTime(now.year, now.month, now.day),
   );
   return db;
 }
@@ -258,18 +262,28 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      // Should fail if default end is in the future? Wait: default day=today, 23:00 -> +8h is tomorrow (future), so error shows cleanly!
+      final now = DateTime.now();
+      final sleep = SleepLogRepository(db);
       if (find.textContaining('24 hours').evaluate().isNotEmpty) {
+        expect(
+          DateTime(
+            now.year,
+            now.month,
+            now.day - 1,
+            23,
+          ).add(const Duration(hours: 8)).isAfter(now),
+          isTrue,
+        );
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
+        final end = DateTime(now.year, now.month, now.day);
+        sleep.saveSession(
+          start: end.subtract(const Duration(hours: 8)),
+          end: end,
+        );
       }
-
-      // Seed a yesterday session and verify 7-day chart & Recent sessions
-      final now = DateTime.now();
-      SleepLogRepository(db).saveSession(
-        start: DateTime(now.year, now.month, now.day - 1, 23),
-        end: DateTime(now.year, now.month, now.day, 7),
-      );
+      expect(sleep.read().sessions.single.day, WellnessRepository.dateKey(now));
+      expect(sleep.read().sessions.single.hours, 8);
       await tester.pumpWidget(
         _harness(
           child: Scaffold(

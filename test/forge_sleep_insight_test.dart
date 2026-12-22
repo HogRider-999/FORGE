@@ -6,36 +6,39 @@ import 'package:forge/features/wellness/presentation/sleep_log_card.dart';
 import 'package:forge/infrastructure/forge_database.dart';
 
 void main() {
-  test('manual sleep add/edit/delete uses bedtime date and preserves other metrics', () {
-    final db = ForgeDatabase.open(':memory:');
-    addTearDown(db.close);
-    final sleep = SleepLogRepository(db), wellness = WellnessRepository(db);
-    wellness.saveMetrics('2025-12-10', {'weight': 58.3, 'energy': 4});
-    final first = sleep.saveSession(
-      start: DateTime(2025, 12, 10, 23),
-      end: DateTime(2025, 12, 11, 7),
-    );
-    expect(first.day, '2025-12-10');
-    expect(wellness.metrics(first.day)['sleep'], 8);
-    expect(wellness.metrics('2025-12-11')['sleep'], isNull);
-    final edited = sleep.saveSession(
-      original: first,
-      start: DateTime(2025, 12, 10, 23),
-      end: DateTime(2025, 12, 11, 6),
-    );
-    expect(wellness.metrics(first.day)['sleep'], 7);
-    expect(sleep.read().sessions.single.hours, 7);
-    sleep.deleteSession(edited);
-    expect(sleep.read().sessions, isEmpty);
-    expect(wellness.metrics(first.day)['sleep'], isNull);
-    expect(wellness.metrics(first.day)['weight'], 58.3);
-    expect(wellness.metrics(first.day)['energy'], 4);
-  });
+  test(
+    'manual sleep add/edit/delete uses wake date and preserves other metrics',
+    () {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      final sleep = SleepLogRepository(db), wellness = WellnessRepository(db);
+      wellness.saveMetrics('2025-12-11', {'weight': 58.3, 'energy': 4});
+      final first = sleep.saveSession(
+        start: DateTime(2025, 12, 10, 23),
+        end: DateTime(2025, 12, 11, 7),
+      );
+      expect(first.day, '2025-12-11');
+      expect(wellness.metrics(first.day)['sleep'], 8);
+      expect(wellness.metrics('2025-12-10')['sleep'], isNull);
+      final edited = sleep.saveSession(
+        original: first,
+        start: DateTime(2025, 12, 10, 23),
+        end: DateTime(2025, 12, 11, 6),
+      );
+      expect(wellness.metrics(first.day)['sleep'], 7);
+      expect(sleep.read().sessions.single.hours, 7);
+      sleep.deleteSession(edited);
+      expect(sleep.read().sessions, isEmpty);
+      expect(wellness.metrics(first.day)['sleep'], isNull);
+      expect(wellness.metrics(first.day)['weight'], 58.3);
+      expect(wellness.metrics(first.day)['energy'], 4);
+    },
+  );
   test('manual edits retain conflicting daily value, reject overlap, retain active timer', () {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
     final sleep = SleepLogRepository(db), wellness = WellnessRepository(db);
-    wellness.saveMetrics('2025-12-10', {'sleep': 6.5});
+    wellness.saveMetrics('2025-12-11', {'sleep': 6.5});
     final session = sleep.saveSession(
       start: DateTime(2025, 12, 10, 23),
       end: DateTime(2025, 12, 11, 7),

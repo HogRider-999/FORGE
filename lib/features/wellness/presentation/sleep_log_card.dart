@@ -178,9 +178,7 @@ class _SleepLogCardState extends State<SleepLogCard>
       );
     }
     final day =
-        widget.selectedDay ??
-        data.sessions.firstOrNull?.day ??
-        WellnessRepository.dateKey(DateTime.now());
+        widget.selectedDay ?? WellnessRepository.dateKey(DateTime.now());
     final sessions = data.sessions.where((s) => s.day == day);
     final recorded = sessions.fold<Duration>(
       Duration.zero,
@@ -197,7 +195,7 @@ class _SleepLogCardState extends State<SleepLogCard>
     final metric = WellnessRepository(widget.database).metrics(day)['sleep'];
     final minutes = metric is num ? (metric * 60).round() : recorded.inMinutes;
     final latest = sessions.firstOrNull;
-    final earliest = sessions.lastOrNull;
+
     String clock(DateTime d) =>
         MaterialLocalizations.of(context)
             .formatTimeOfDay(TimeOfDay.fromDateTime(d.toLocal()));
@@ -290,8 +288,8 @@ class _SleepLogCardState extends State<SleepLogCard>
             children: [
               for (final x in [
                 (
-                  tr(context, 'Bedtime', '入睡'),
-                  _active ? data.startedAt : earliest?.startedAt,
+                  tr(context, 'Latest bedtime', '最近入睡'),
+                  _active ? data.startedAt : latest?.startedAt,
                 ),
                 (
                   tr(context, 'Wake up', '起床'),

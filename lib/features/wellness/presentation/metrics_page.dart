@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
@@ -47,34 +49,53 @@ class MetricsPage extends StatefulWidget {
   State<MetricsPage> createState() => _MetricsPageState();
 }
 
-class _MetricsPageState extends State<MetricsPage> {
+class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
   late final repo = WellnessRepository(widget.database);
   DateTime date = DateTime.now();
   String? selectedMetric;
   List<_Metric> get fields => widget.recovery ? _recovery : _physique;
   String get day => WellnessRepository.dateKey(date);
+  bool followToday = true;
+  Timer? dayTicker;
+  void refreshToday() {
+    if (!mounted || !followToday) return;
+    final now = DateTime.now();
+    if (WellnessRepository.dateKey(now) != day) {
+      setState(() => date = now);
+    }
+  }
+
+  void selectDate(DateTime value) {
+    setState(() {
+      date = value;
+      followToday =
+          WellnessRepository.dateKey(value) ==
+          WellnessRepository.dateKey(DateTime.now());
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.recovery) {
-      try {
-        final log = SleepLogRepository(widget.database).read();
-        if (log.activeDay != null) {
-          date = DateTime.parse(log.activeDay!);
-          return;
-        }
-        final last = log.sessions.firstOrNull;
-        if (last != null) {
-          final now = DateTime.now();
-          final yesterday = DateTime(now.year, now.month, now.day - 1);
-          if (last.day == WellnessRepository.dateKey(yesterday) &&
-              WellnessRepository.dateKey(last.endedAt.toLocal()) ==
-                  WellnessRepository.dateKey(now)) {
-            date = DateTime.parse(last.day);
-          }
-        }
-      } catch (_) {}
+      WidgetsBinding.instance.addObserver(this);
+      dayTicker = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => refreshToday(),
+      );
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) refreshToday();
+  }
+
+  @override
+  void dispose() {
+    dayTicker?.cancel();
+    if (widget.recovery) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> pickDate() async {
@@ -84,7 +105,7 @@ class _MetricsPageState extends State<MetricsPage> {
       firstDate: DateTime(1900),
       lastDate: DateTime(2200),
     );
-    if (mounted && picked != null) setState(() => date = picked);
+    if (mounted && picked != null) selectDate(picked);
   }
 
   Future<void> edit({List<_Metric>? only}) async {
@@ -124,7 +145,7 @@ class _MetricsPageState extends State<MetricsPage> {
         );
     return Theme(
       data: ThemeData(colorScheme: palette, useMaterial3: true),
-      child: ColoredBox(
+      child: Material(
         color: const Color(0xff100d1a),
         child: Builder(builder: content),
       ),
@@ -171,7 +192,7 @@ class _MetricsPageState extends State<MetricsPage> {
                           date,
                         );
                         if (mounted && result != null) {
-                          setState(() => date = DateTime.parse(result));
+                          selectDate(DateTime.parse(result));
                         }
                       },
                       icon: const Icon(Icons.add),
@@ -183,7 +204,7 @@ class _MetricsPageState extends State<MetricsPage> {
                   database: widget.database,
                   date: date,
                   onSelect: (value) {
-                    if (mounted) setState(() => date = value);
+                    if (mounted) selectDate(value);
                   },
                   onChanged: () {
                     if (mounted) setState(() {});
@@ -346,7 +367,7 @@ class _MetricsPageState extends State<MetricsPage> {
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    setState(() => date = DateTime.parse(row['day'] as String));
+                    selectDate(DateTime.parse(row['day'] as String));
                     edit();
                   },
                 ),

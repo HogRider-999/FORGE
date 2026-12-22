@@ -149,9 +149,9 @@ class SleepInsightSection extends StatelessWidget {
                     '${stamp(s.startedAt)} – ${stamp(s.endedAt)}',
                     style: theme.textTheme.bodySmall,
                   ),
-                  if (keyFor(s.endedAt.toLocal()) != s.day)
+                  if (keyFor(s.startedAt.toLocal()) != s.day)
                     Text(
-                      '${tr(context, 'Wake up', '醒來')} · ${fmtDay(s.endedAt.toLocal())}',
+                      '${tr(context, 'Bedtime', '入睡')} · ${fmtDay(s.startedAt.toLocal())}',
                       style: theme.textTheme.bodySmall,
                     ),
                 ],
@@ -227,7 +227,7 @@ class SleepInsightSection extends StatelessWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                     Text(
-                      tr(context, 'Bedtime date', '入睡日期'),
+                      tr(context, 'Wake-up date', '起床日期'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall,
                     ),

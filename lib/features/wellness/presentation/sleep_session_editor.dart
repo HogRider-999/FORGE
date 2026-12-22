@@ -30,7 +30,7 @@ class _SleepSessionEditor extends StatefulWidget {
 class _SleepSessionEditorState extends State<_SleepSessionEditor> {
   late DateTime start =
       widget.session?.startedAt.toLocal() ??
-      DateTime(widget.day.year, widget.day.month, widget.day.day, 23);
+      DateTime(widget.day.year, widget.day.month, widget.day.day - 1, 23);
   late DateTime end =
       widget.session?.endedAt.toLocal() ?? start.add(const Duration(hours: 8));
   String? error;
@@ -169,8 +169,8 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
             Text(
               tr(
                 context,
-                'Saved under the bedtime date. Conflicting manual daily durations are retained.',
-                '依入睡日期歸檔；有衝突的手動每日時數會保留。',
+                'Saved under the wake-up date. Conflicting manual daily durations are retained.',
+                '依起床日期歸檔；有衝突的手動每日時數會保留。',
               ),
               style: theme.textTheme.bodySmall,
             ),

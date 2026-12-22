@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-22 — 0.5.1+6 wake-date upgrade
+
+- Imported the matching Sleep Wake Date patch and aligned Connect export, Today, history selection and SQLite regression tests.
+- `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test integration_test` and `dart analyze lib test integration_test` passed. Fixed a test interpolation lint from the first Flutter analysis. Final `flutter analyze` passed.
+- `flutter build web --release --base-href /FORGE/` passed. Local Chrome loaded SQLite and retained the program and language after reload.
+- `flutter test -r expanded` passed 92 tests. `flutter test integration_test -d emulator-5582 -r expanded` passed 11 tests including migration, restore and timer continuity.
+- `flutter build apk --release` produced `build/app/outputs/flutter-apk/app-release.apk` with the same local debug certificate as 0.5.0+5. SHA-256 E86EB637DE4E0492533F1D713541C290F646080886232EDDC9D01221E72791B1.
+- Android emulator upgrade via `adb install -r` retained Traditional Chinese and moved the Dec 21 23:00–Dec 22 07:00 entry from Dec 21 to Dec 22 on Today and Recovery without duplication. Local screenshots in `build/verification/wake-{before,after}.png`. Physical devices untested.
+
 ## Codex session handoff checkpoint (2026-12-21 evening, written by Miku)
 
 - The Codex session "修復 Flutter release APK 建置失敗" hit its usage limit (reset 23:27) during final verification. Andrew asked Miku to take over; Miku verified file timestamps but cannot run commands on this PC, so test results below are Codex's own session report, not independently re-run.

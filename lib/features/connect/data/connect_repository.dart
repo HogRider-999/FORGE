@@ -32,7 +32,7 @@ class ForgeConnectRepository {
       'exported_at_utc': now.toUtc().toIso8601String(),
       'from_day': fromDay,
       'through_day': toDay,
-      'sleep_date_policy': 'bedtime',
+      'sleep_date_policy': 'wake',
       'exercise_catalog': [
         for (final e in ExerciseRepository(database).list())
           {

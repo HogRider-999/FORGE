@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1+6 — 2026-12-22
+
+- Group sleep by local wake date in Today, Recovery and Connect. Keep same-day naps together and default manual entries to the preceding evening.
+- Follow the current date across midnight and resume while respecting historical selections.
+- Migrate old bedtime totals with an on-device rollback copy and preserve conflicting manual values.
+
 ## Unreleased
 - Added a seven-day Training preview, day assignment, pinned searchable exercise library, multi-select prescriptions, recovery of removed rows, restored preset library and local Muse imagery.
 - Added weekly nutrition planning, saved drafts, versioned targets, weight charts, meal templates, bilingual labels and backup validation.

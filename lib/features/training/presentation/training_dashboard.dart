@@ -408,13 +408,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       log = SleepLogRepository(db).read();
     } catch (_) {}
     final last = log?.sessions.firstOrNull;
-    final yesterday = DateTime(now.year, now.month, now.day - 1);
-    final anchor =
-        last != null &&
-            last.day == WellnessRepository.dateKey(yesterday) &&
-            DateUtils.isSameDay(last.endedAt.toLocal(), now)
-        ? yesterday
-        : now;
+    final anchor = now;
     final days = List.generate(
       7,
       (i) => DateTime(anchor.year, anchor.month, anchor.day + i - 6),

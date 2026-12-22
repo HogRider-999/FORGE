@@ -454,7 +454,7 @@ class WellnessRepository {
   }
 }
 
-/// User-triggered sleep interval, assigned to the local bedtime date.
+/// User-triggered sleep interval, assigned to the local wake-up date.
 class SleepSession {
   const SleepSession(this.startedAt, this.endedAt, this.day);
   final DateTime startedAt, endedAt;
@@ -484,7 +484,7 @@ class SleepLogState {
   final List<SleepSession> sessions;
 }
 
-/// UTC timestamps preserve duration; the local bedtime date is captured at start.
+/// UTC timestamps preserve duration. Completed intervals use the local wake date.
 class SleepLogRepository {
   const SleepLogRepository(this.database);
   final ForgeDatabase database;
@@ -505,8 +505,12 @@ class SleepLogRepository {
     final sessions = (data['sessions'] as List)
         .map((r) => SleepSession.fromJson(r as Map<String, dynamic>))
         .toList();
-    if (data['date_policy'] != 'bedtime_v2') {
-      return _migrateLegacy(active, activeDay, sessions);
+    final policy = data['date_policy'];
+    if (policy != null && policy != 'bedtime_v2' && policy != 'wake_v3') {
+      throw const FormatException('Unknown sleep date policy');
+    }
+    if (policy != 'wake_v3') {
+      return _migrateWakeDates(active, activeDay, sessions);
     }
     return SleepLogState(
       active,
@@ -519,7 +523,7 @@ class SleepLogRepository {
     database.setPreference(
       _key,
       jsonEncode({
-        'date_policy': 'bedtime_v2',
+        'date_policy': 'wake_v3',
         'active': start?.toUtc().toIso8601String(),
         'active_day': activeDay,
         'sessions': sessions.map((s) => s.toJson()).toList(),
@@ -527,11 +531,10 @@ class SleepLogRepository {
     );
   }
 
-  /// Old entries have no saved bedtime offset. Reconstruct only when their
-  /// stored wake date agrees with the current device's timezone.
-  /// Preserve manually entered daily values unless they exactly equal the old
-  /// tracked total (legacy data has no explicit ownership metadata).
-  SleepLogState _migrateLegacy(
+  /// Migrate only dates that match the local start date. Keep previously
+  /// captured dates if their timezone cannot be reconstructed.
+  /// Preserve conflicting manual daily values.
+  SleepLogState _migrateWakeDates(
     DateTime? active,
     String? activeDay,
     List<SleepSession> old,
@@ -541,8 +544,8 @@ class SleepLogRepository {
         SleepSession(
           s.startedAt,
           s.endedAt,
-          s.day == WellnessRepository.dateKey(s.endedAt.toLocal())
-              ? WellnessRepository.dateKey(s.startedAt.toLocal())
+          s.day == WellnessRepository.dateKey(s.startedAt.toLocal())
+              ? WellnessRepository.dateKey(s.endedAt.toLocal())
               : s.day,
         ),
     ];
@@ -559,17 +562,18 @@ class SleepLogRepository {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');
     try {
-      if (affected.isNotEmpty &&
-          database.preference('sleep_log_migration_backup_v2') == null) {
-        database.setPreference(
-          'sleep_log_migration_backup_v2',
-          jsonEncode({
-            'previous_log': jsonDecode(database.preference(_key)!),
-            'previous_daily_sleep': {
-              for (final day in affected) day: wellness.metrics(day)['sleep'],
-            },
-          }),
-        );
+      const backupKey = 'sleep_log_migration_backup_v3';
+      if (database.preference(backupKey) == null) {
+        final backup = jsonEncode({
+          'previous_log': jsonDecode(database.preference(_key)!),
+          'previous_daily_sleep': {
+            for (final day in affected) day: wellness.metrics(day)['sleep'],
+          },
+        });
+        database.setPreference(backupKey, backup);
+        if (database.preference(backupKey) != backup) {
+          throw StateError('Could not verify sleep migration backup');
+        }
       }
       for (final day in affected) {
         final previous = total(old, day), next = total(migrated, day);
@@ -620,9 +624,9 @@ class SleepLogRepository {
         (state.startedAt != null && b.isAfter(state.startedAt!))) {
       throw StateError('Overlapping sleep intervals');
     }
-    final day = original != null && original.startedAt == a
+    final day = original != null && original.endedAt == b
         ? original.day
-        : WellnessRepository.dateKey(start.toLocal());
+        : WellnessRepository.dateKey(end.toLocal());
     final replacement = SleepSession(a, b, day);
     next.add(replacement);
     _replaceCompleted(state, next, {day, if (original != null) original.day});
@@ -701,7 +705,7 @@ class SleepLogRepository {
     if (start == null || !end.isAfter(start)) {
       throw StateError('No positive sleep interval');
     }
-    final day = state.activeDay ?? WellnessRepository.dateKey(start.toLocal());
+    final day = WellnessRepository.dateKey(now.toLocal());
     final entry = SleepSession(start, end, day);
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');

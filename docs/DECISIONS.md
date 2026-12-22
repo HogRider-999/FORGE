@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-22 — Sleep belongs to the local wake date
+
+Use wake_v3 for completed intervals, daily totals and Connect exports. Preserve UTC timestamps, active timers and existing captured dates when the current local start day differs from the stored day. An end-time edit deliberately assigns a new local wake date. On first legacy read, verify a local copy of the previous log and affected daily sleep values in the same transaction as the migration. Recompute only missing or matching automatic totals. Legacy totals carry no provenance, so identical manual and automatic values cannot be distinguished. Avoid opening migrated data with older versions.
+
 ## 2026-12-20 — Today navigation and launch icons
 
 Today is the sole Home view. Keep previously stored dashboard preferences untouched for compatibility. Progress retains its separate Overview tab.
