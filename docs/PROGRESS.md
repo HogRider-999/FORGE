@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-22 — Android Releases
+
+- Verified the original APK with apksigner and published v0.5.1 using gh release create. The GitHub asset digest matched the local SHA-256 below.
+- Configured signing secrets and added automatic publication after Android checks. Check the publish job and the signed FORGE.apk under Releases for each successful master push. Rerun failed jobs for transient errors.
+
 ## 2026-12-22 — 0.5.1+6 wake-date upgrade
 
 - Imported the matching Sleep Wake Date patch and aligned Connect export, Today, history selection and SQLite regression tests.

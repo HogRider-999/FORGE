@@ -1,5 +1,7 @@
 # Changelog
 
+- Android updates are available via a permanent latest APK link. Successful master pushes publish signed builds to GitHub Releases.
+
 ## 0.5.1+6 — 2026-12-22
 
 - Group sleep by local wake date in Today, Recovery and Connect. Keep same-day naps together and default manual entries to the preceding evening.

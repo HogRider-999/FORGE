@@ -1,7 +1,10 @@
 ﻿name: Android checks
 on:
   push:
+    branches: ['**']
   pull_request:
+permissions:
+  contents: read
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -15,9 +18,74 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - name: Build APK with increasing Android version code
+        run: flutter build apk --release --build-number="$((GITHUB_RUN_NUMBER + 6))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FORGE-android-check
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+  publish:
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    concurrency: forge-android-release
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FORGE-android-check
+      - name: Sign and verify update on a clean runner
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.FORGE_ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.FORGE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          unset KEYSTORE
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out FORGE.apk app-release.apk
+          unset STORE_PASSWORD
+          cert=$("$tools/apksigner" verify --print-certs FORGE.apk)
+          grep -Fx 'Signer #1 certificate SHA-256 digest: be071ec18bb1ff3d855421b06839ff345974355e36edca092ec7c13c81ec17b1' <<< "$cert"
+          code=$((GITHUB_RUN_NUMBER + 6))
+          package=$("$tools/aapt" dump badging FORGE.apk | sed -n '1p')
+          [[ "$package" == "package: name='com.example.forge' versionCode='$code' "* ]]
+          version=$(cut -d "'" -f6 <<< "$package")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.-]*$ ]]
+          echo "CODE=$code" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: FORGE-android-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: FORGE.apk
           if-no-files-found: error
+          overwrite: true
+      - name: Publish current master to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/master" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          tag="android-$CODE"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "This build has already been published."
+            exit 0
+          fi
+          gh release create "$tag" FORGE.apk --target "$GITHUB_SHA" --latest \
+            --title "FORGE $VERSION · Android $CODE" \
+            --notes "下載 FORGE.apk 直接更新。請先匯出備份，若簽章不符請保留原 App。"

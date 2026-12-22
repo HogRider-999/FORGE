@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-22 — Direct Android updates
+
+Keep the existing local debug certificate for sideload compatibility with 0.5.1+6. Only the master push publishing job signs the checked APK on a separate runner without checking out the repository. Verify the certificate, package and version before publishing. Preserve the workflow run counter (Android code = run number + 6) and use the signed Release asset for upgrades. Protect workflow write access and keep a separate backup of the original key.
+
 ## 2026-12-22 — Sleep belongs to the local wake date
 
 Use wake_v3 for completed intervals, daily totals and Connect exports. Preserve UTC timestamps, active timers and existing captured dates when the current local start day differs from the stored day. An end-time edit deliberately assigns a new local wake date. On first legacy read, verify a local copy of the previous log and affected daily sleep values in the same transaction as the migration. Recompute only missing or matching automatic totals. Legacy totals carry no provenance, so identical manual and automatic values cannot be distinguished. Avoid opening migrated data with older versions.
