@@ -200,6 +200,17 @@ class _ProgramPageState extends State<ProgramPage> {
                 label: Text(s.addProgram),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: Text(
+                tr(
+                  context,
+                  'Build your own schedule day by day.',
+                  '自己逐日排訓練日與動作。',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.auto_awesome_motion_outlined),
@@ -217,7 +228,41 @@ class _ProgramPageState extends State<ProgramPage> {
                 }
               },
             ),
-            if (active.isEmpty) ForgePanel(child: Text(s.noPrograms)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: Text(
+                tr(
+                  context,
+                  'Start from a ready-made plan, then edit your copy.',
+                  '從現成課表開始，再改成自己的版本。',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            if (active.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: ForgePanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.noPrograms,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(
+                          context,
+                          'Add a program to build your own, or open Presets for a ready-made plan.',
+                          '點「新增課表」自己排，或開「預設課表」用現成的。',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             for (final program in active) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,

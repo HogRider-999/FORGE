@@ -165,6 +165,30 @@ class _AccountFlowState extends State<AccountFlow> {
     return v;
   }
 
+  String? planSubtitle(String id) {
+    if (id == LocalAccount.free) {
+      return t(
+        'No fixed schedule · train what you want each day',
+        '不固定排程 · 每天自由安排',
+      );
+    }
+    if (!id.startsWith('new:')) {
+      return t('Your existing program', '你現有的課表');
+    }
+    final plan = LocalAccount.plans[id.substring(4)];
+    if (plan == null) return t('New weekly program', '建立每週課表');
+    const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const zhDays = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+    final days = plan.$3.map((d) => zh ? zhDays[d.$1 - 1] : en[d.$1 - 1]);
+    final counts = plan.$3.map((d) => d.$4.length);
+    final lo = counts.reduce((a, b) => a < b ? a : b);
+    final hi = counts.reduce((a, b) => a > b ? a : b);
+    final perDay = lo == hi ? '$lo' : '$lo–$hi';
+    return zh
+        ? '每週 ${plan.$3.length} 天 · ${days.join('、')} · 每堂 $perDay 個動作'
+        : '${plan.$3.length} days/week · ${days.join(', ')} · $perDay exercises/session';
+  }
+
   Widget title(String text) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 12),
     child: Text(
@@ -445,9 +469,7 @@ class _AccountFlowState extends State<AccountFlow> {
           Icon(key == 'goal' ? Icons.flag_outlined : Icons.fitness_center),
           () => setState(() => draft[key] = item.key),
           selected: draft[key] == item.key,
-          subtitle: item.key.startsWith('new:')
-              ? t('New weekly program', '建立每週課表')
-              : null,
+          subtitle: key == 'plan' ? planSubtitle(item.key) : null,
         ),
       if (defaults.containsKey(key))
         TextButton(

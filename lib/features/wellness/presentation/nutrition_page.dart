@@ -1641,6 +1641,38 @@ class _NutritionPageState extends State<NutritionPage>
                     ],
                   ),
                 ),
+                if (goal == null) ...[
+                  const SizedBox(height: 16),
+                  ForgePanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          t('No daily target yet', '尚未設定每日目標'),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          t(
+                            'Create a plan to get calorie and macro targets, or set them manually.',
+                            '建立計畫取得熱量與三大營養素目標，或手動設定。',
+                          ),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: busy ? null : () => _targets(wizard: true),
+                          icon: const Icon(Icons.auto_awesome, size: 18),
+                          label: Text(t('Create nutrition plan', '建立營養計畫')),
+                        ),
+                        TextButton(
+                          onPressed: busy ? null : () => _targets(),
+                          child: Text(t('Set targets manually', '手動設定目標')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 PlanSummary(repo: repo, date: date, open: () => _targets()),
                 const SizedBox(height: 16),
