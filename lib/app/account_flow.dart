@@ -4,28 +4,34 @@ import '../core/forge_components.dart';
 import '../core/today_art.dart';
 import '../infrastructure/forge_database.dart';
 
+/// Toggle between English and Traditional Chinese, reporting failures.
+void toggleAccountLanguage(
+  BuildContext context,
+  ValueChanged<String> onLanguage,
+) {
+  final zh = Localizations.localeOf(context).languageCode == 'zh';
+  try {
+    onLanguage(zh ? 'en' : 'zh');
+  } catch (_) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(context, 'Could not switch languages.', '無法切換語言。')),
+      ),
+    );
+  }
+}
+
 class AccountLanguage extends StatelessWidget {
   const AccountLanguage({super.key, required this.onLanguage});
   final ValueChanged<String> onLanguage;
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
+    // Shows the CURRENT language; tapping switches to the other one.
     return TextButton.icon(
-      onPressed: () {
-        try {
-          onLanguage(zh ? 'en' : 'zh');
-        } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                tr(context, 'Could not switch languages.', '無法切換語言。'),
-              ),
-            ),
-          );
-        }
-      },
+      onPressed: () => toggleAccountLanguage(context, onLanguage),
       icon: const Icon(Icons.translate, size: 18),
-      label: Text(zh ? 'English' : '繁體中文'),
+      label: Text(zh ? '繁體中文' : 'English'),
     );
   }
 }
@@ -160,7 +166,7 @@ class _AccountFlowState extends State<AccountFlow> {
   }
 
   Widget title(String text) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 16),
+    padding: const EdgeInsets.only(top: 8, bottom: 12),
     child: Text(
       text,
       style: const TextStyle(
@@ -244,7 +250,7 @@ class _AccountFlowState extends State<AccountFlow> {
           child: CustomPaint(
             painter: const RidgeArt(),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 32, 14, 36),
+              padding: const EdgeInsets.fromLTRB(20, 20, 14, 24),
               child: Text(
                 t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
                 style: const TextStyle(
@@ -512,7 +518,7 @@ class _AccountFlowState extends State<AccountFlow> {
               constraints: const BoxConstraints(maxWidth: 520),
               child: ListView(
                 key: ValueKey(step),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 children: [
                   Row(
                     children: [
@@ -538,7 +544,7 @@ class _AccountFlowState extends State<AccountFlow> {
                       AccountLanguage(onLanguage: widget.onLanguage),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
                   ...content,
                 ],
               ),

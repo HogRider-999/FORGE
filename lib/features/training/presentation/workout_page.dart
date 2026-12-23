@@ -30,6 +30,56 @@ String setTypeLabel(BuildContext c, TrainingSetType type) =>
       TrainingSetType.cluster => '叢集組',
     });
 
+/// Elapsed workout time, always derived from the persisted [startedAt]
+/// timestamp so backgrounding or reloading never drifts. Ticks on its own
+/// timer, independent of the rest-timer refresh.
+class _ElapsedClock extends StatefulWidget {
+  const _ElapsedClock({required this.startedAt, this.style});
+  final DateTime startedAt;
+  final TextStyle? style;
+  @override
+  State<_ElapsedClock> createState() => _ElapsedClockState();
+}
+
+class _ElapsedClockState extends State<_ElapsedClock>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = DateTime.now()
+        .toUtc()
+        .difference(widget.startedAt)
+        .inSeconds
+        .clamp(0, 1 << 40);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text(
+      '${two(seconds ~/ 3600)}:${two((seconds ~/ 60) % 60)}:${two(seconds % 60)}',
+      style: widget.style,
+    );
+  }
+}
+
 enum WorkoutView { table, focus, mixed }
 
 enum _ItemAction { up, down, remove }
@@ -184,6 +234,52 @@ class _WorkoutPageState extends State<WorkoutPage> {
         focusSetIndex = 0;
       });
     }
+  }
+
+  /// Swap this exercise for a same-muscle alternative, keeping planned sets.
+  /// Only offered before any set is completed (enforced again in the repo).
+  Future<void> _swapExercise(String sessionId, WorkoutExercise exercise) async {
+    final available = controller.availableExercises;
+    final muscle = available
+        .where((x) => x.id == exercise.exerciseId)
+        .firstOrNull
+        ?.muscle;
+    final inSession = {
+      for (final x in controller.exercises(sessionId)) x.exerciseId,
+    };
+    final candidates = [
+      for (final x in available)
+        if (!inSession.contains(x.id) &&
+            (muscle == null || muscle.isEmpty || x.muscle == muscle))
+          x,
+    ];
+    if (candidates.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(context, 'No same-muscle alternative available', '沒有同肌群的替代動作'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final selected = await pickExercises(
+      context,
+      exercises: candidates,
+      recent: controller.workouts.recentExerciseIds(),
+      multiple: false,
+    );
+    if (!mounted || selected == null || selected.isEmpty) return;
+    _run(
+      () => controller.workouts.replaceExercise(
+        sessionId,
+        exercise.id,
+        selected.first.id,
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _warmup(WorkoutExercise exercise) async {
@@ -508,8 +604,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   runSpacing: 8,
                   children: [
                     Text('$duration min'),
-                    Text('$completed ${tr(ctx, 'completed sets', '完成組數')}'),
-                    Text('$working ${tr(ctx, 'non-warmup sets', '非暖身組')}'),
+                    Text(
+                      '$completed ${tr(ctx, completed == 1 ? 'completed set' : 'completed sets', '完成組數')}',
+                    ),
+                    Text(
+                      '$working ${tr(ctx, working == 1 ? 'non-warmup set' : 'non-warmup sets', '非暖身組')}',
+                    ),
                     Text(
                       '${volume.toStringAsFixed(1)} kg ${tr(ctx, 'working volume', '正式組訓練量')}',
                     ),
@@ -521,16 +621,25 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   style: Theme.of(ctx).textTheme.titleMedium,
                 ),
                 Text(
-                  '${rows.where((r) => r.$3.failure).length} ${tr(ctx, 'failure sets', '力竭組')}',
+                  '${rows.where((r) => r.$3.failure).length} ${tr(ctx, rows.where((r) => r.$3.failure).length == 1 ? 'failure set' : 'failure sets', '力竭組')}',
                 ),
                 if (rows.any((r) => r.$3.rir != null))
                   Text(
                     'RIR avg ${(rows.where((r) => r.$3.rir != null).fold<int>(0, (n, r) => n + r.$3.rir!) / rows.where((r) => r.$3.rir != null).length).toStringAsFixed(1)}',
                   ),
-                if (rows.any((r) => r.$3.rpe != null))
+                if (rows.any((r) => r.$3.rpe != null)) ...[
                   Text(
                     'RPE avg ${(rows.where((r) => r.$3.rpe != null).fold<double>(0, (n, r) => n + r.$3.rpe!) / rows.where((r) => r.$3.rpe != null).length).toStringAsFixed(1)}',
                   ),
+                  Text(
+                    tr(
+                      ctx,
+                      'RPE = how hard sets felt (10 = max effort)',
+                      'RPE = 每組的吃力程度（10 = 極限）',
+                    ),
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   tr(ctx, 'Previous same template', '上次相同課表'),
@@ -539,7 +648,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 Text(
                   same == null
                       ? tr(ctx, 'No comparable workout yet', '尚無可比較紀錄')
-                      : '${previousRows.length} → $completed ${tr(ctx, 'completed sets', '完成組數')}',
+                      : '${previousRows.length} → $completed ${tr(ctx, completed == 1 ? 'completed set' : 'completed sets', '完成組數')}',
                 ),
                 if (prs.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -779,8 +888,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
     ForgeStrings s,
     String sessionId,
     int exerciseIndex,
-    int exerciseCount,
-  ) {
+    int exerciseCount, {
+    bool isCurrent = false,
+  }) {
     final sets = controller.sets(exercise.id);
     WorkoutSet? previousAt(int index) => _comparable(exercise, sets, index);
     String setName(int i, WorkoutSet entry) =>
@@ -838,9 +948,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
         decoration: BoxDecoration(
           color: dark ? const Color(0xff151815) : colors.surface,
           border: Border.all(
-            color: open
+            color: isCurrent
+                ? colors.primary
+                : open
                 ? colors.primary.withValues(alpha: .33)
                 : colors.outlineVariant,
+            width: isCurrent ? 1.6 : 1,
           ),
           borderRadius: BorderRadius.circular(18),
         ),
@@ -881,17 +994,54 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            movementLabel(
-                              context,
-                              exercise.exerciseId,
-                              exercise.name,
-                            ),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              letterSpacing: -.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  movementLabel(
+                                    context,
+                                    exercise.exerciseId,
+                                    exercise.name,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    letterSpacing: -.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (isCurrent) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.primary.withValues(
+                                      alpha: .16,
+                                    ),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    tr(context, 'Current', '目前動作'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ] else if (sets.isNotEmpty &&
+                                  sets.every((x) => x.completed)) ...[
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.check_circle,
+                                  size: 17,
+                                  color: colors.primary,
+                                ),
+                              ],
+                            ],
                           ),
                           Text(
                             [
@@ -950,6 +1100,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ),
                     ),
                   if (!canWarm) const Spacer(),
+                  if (!sets.any((x) => x.completed))
+                    TextButton.icon(
+                      onPressed: () => _swapExercise(sessionId, exercise),
+                      icon: const Icon(Icons.swap_horiz, size: 16),
+                      label: Text(
+                        tr(context, 'Swap', '換動作'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
                   TextButton.icon(
                     onPressed: _history,
                     icon: const Icon(Icons.history, size: 16),
@@ -1345,15 +1504,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
         : (remainingMs + 999) ~/ 1000;
     final clock =
         '${(remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(remainingSeconds % 60).toString().padLeft(2, '0')}';
-    final elapsedSeconds = DateTime.now()
-        .toUtc()
-        .difference(session.startedAt)
-        .inSeconds
-        .clamp(0, 1 << 40);
-    final elapsedClock =
-        '${(elapsedSeconds ~/ 3600).toString().padLeft(2, '0')}:${((elapsedSeconds ~/ 60) % 60).toString().padLeft(2, '0')}:${(elapsedSeconds % 60).toString().padLeft(2, '0')}';
     final all = [for (final ex in exercises) ...controller.sets(ex.id)];
     final count = all.where((x) => x.completed).length;
+    // The exercise being worked on: first with an incomplete set.
+    final currentIndex = exercises.indexWhere(
+      (ex) => controller.sets(ex.id).any((x) => !x.completed),
+    );
     final fraction = all.isEmpty ? 0.0 : count / all.length;
     final c = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -1402,7 +1558,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                 const Icon(Icons.access_time, size: 14),
                                 const SizedBox(width: 4),
                                 Flexible(
-                                  child: Text(elapsedClock, style: small),
+                                  child: _ElapsedClock(
+                                    startedAt: session.startedAt,
+                                    style: small,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1510,7 +1669,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         ],
                       ),
                       for (final (i, e) in exercises.indexed)
-                        _exerciseCard(e, s, session.id, i, exercises.length),
+                        _exerciseCard(
+                          e,
+                          s,
+                          session.id,
+                          i,
+                          exercises.length,
+                          isCurrent: i == currentIndex,
+                        ),
                     ],
                   ),
                 ),
@@ -1816,7 +1982,14 @@ class _SetDialogState extends State<_SetDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'RPE (1–10)'),
+                    decoration: InputDecoration(
+                      labelText: 'RPE (1–10)',
+                      helperText: tr(
+                        context,
+                        'How hard the set felt: 10 = max effort, 8 = about 2 reps left',
+                        '這組有多吃力：10 = 極限，8 = 大約還能做 2 下',
+                      ),
+                    ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return null;
                       final n = double.tryParse(v);

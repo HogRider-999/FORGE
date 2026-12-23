@@ -50,7 +50,12 @@ class ForgeHeading extends StatelessWidget {
               Text(title, style: theme.textTheme.headlineMedium),
               if (subtitle != null) ...[
                 const SizedBox(height: 4),
-                Text(subtitle!, style: theme.textTheme.bodySmall),
+                Text(
+                  subtitle!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ],
           ),
@@ -71,7 +76,11 @@ class ForgeSection extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+          ),
         ),
         ?action,
       ],
@@ -162,7 +171,7 @@ class ForgeTrendCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            '${tr(context, 'Average', '平均')} ${number(avg)} $unit · ${data.length} ${tr(context, 'records', '筆紀錄')}',
+            '${tr(context, 'Average', '平均')} ${number(avg)} $unit · ${data.length} ${tr(context, data.length == 1 ? 'record' : 'records', '筆紀錄')}',
             style: theme.textTheme.bodySmall,
           ),
           if (data.length == 1)

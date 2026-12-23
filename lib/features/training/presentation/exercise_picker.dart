@@ -10,6 +10,7 @@ Future<List<Exercise>?> pickExercises(
   Set<String> recent = const {},
   bool multiple = true,
   String? destination,
+  Map<String, String> previous = const {},
 }) => Navigator.of(context).push<List<Exercise>>(
   MaterialPageRoute<List<Exercise>>(
     builder: (_) => ExercisePicker(
@@ -17,6 +18,7 @@ Future<List<Exercise>?> pickExercises(
       recent: recent,
       multiple: multiple,
       destination: destination,
+      previous: previous,
     ),
   ),
 );
@@ -28,11 +30,15 @@ class ExercisePicker extends StatefulWidget {
     this.recent = const {},
     this.multiple = true,
     this.destination,
+    this.previous = const {},
   });
   final List<Exercise> exercises;
   final Set<String> recent;
   final bool multiple;
   final String? destination;
+
+  /// Last recorded result per exercise id, e.g. "60 kg × 8".
+  final Map<String, String> previous;
 
   @override
   State<ExercisePicker> createState() => _ExercisePickerState();
@@ -291,7 +297,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${matches.length} ${tr(context, 'exercises', '個動作')} · ${selected.length} ${tr(context, 'selected', '已選取')}',
+                        '${matches.length} ${tr(context, matches.length == 1 ? 'exercise' : 'exercises', '個動作')} · ${selected.length} ${tr(context, 'selected', '已選取')}',
                         style: theme.textTheme.bodySmall,
                       ),
                       if (selected.isNotEmpty) ...[
@@ -396,9 +402,11 @@ class _ExercisePickerState extends State<ExercisePicker> {
                 }
                 final e = matches[index - 1];
                 final checked = selected.containsKey(e.id);
+                final prev = widget.previous[e.id];
                 final meta = [
                   gearLabel(context, e.muscle),
                   gearLabel(context, e.equipment),
+                  if (prev != null) '${tr(context, 'Previous', '上次')}: $prev',
                 ].where((s) => s.isNotEmpty).join(' · ');
                 return Column(
                   children: [
@@ -448,7 +456,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                   child: Text(
                     selected.isEmpty
                         ? tr(context, 'Select exercises', '請選擇動作')
-                        : '${tr(context, 'Add', '新增')} ${selected.length} ${tr(context, 'exercises', '個動作')}',
+                        : '${tr(context, 'Add', '新增')} ${selected.length} ${tr(context, selected.length == 1 ? 'exercise' : 'exercises', '個動作')}',
                   ),
                 ),
               ),

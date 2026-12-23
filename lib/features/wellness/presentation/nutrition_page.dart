@@ -498,7 +498,7 @@ class _NutritionPageState extends State<NutritionPage>
       builder: (ctx) => AlertDialog(
         title: Text(tr(ctx, 'Add copied food entries?', '新增複製的食品紀錄？')),
         content: Text(
-          '$source → $day · $count ${tr(ctx, 'entries; existing entries will remain.', '筆；保留原有紀錄。')}',
+          '$source → $day · $count ${tr(ctx, count == 1 ? 'entry; existing entries will remain.' : 'entries; existing entries will remain.', '筆；保留原有紀錄。')}',
         ),
         actions: [
           TextButton(
@@ -680,12 +680,21 @@ class _NutritionPageState extends State<NutritionPage>
     FoodSource.labelOcr => t('OCR', '標示辨識'),
     FoodSource.custom => t('Custom', '自訂'),
   };
-  Future<ForgeFood?> pick(FoodCatalog db, {bool favoritesOnly = false}) async {
+  Future<ForgeFood?> pick(
+    FoodCatalog db, {
+    bool favoritesOnly = false,
+    String initialQuery = '',
+  }) async {
     var foods = db.all();
     var library = db.library;
-    String query = '';
+    // 帶入開啟 sheet 前已輸入的文字，不要讓使用者重打。
+    String query = initialQuery;
+    final queryController = TextEditingController(text: initialQuery);
     FoodSource? filter;
-    return panel<ForgeFood>(t('Search foods', '搜尋食品'), (c, update) {
+    final result = await panel<ForgeFood>(t('Search foods', '搜尋食品'), (
+      c,
+      update,
+    ) {
       final list = foods
           .where(
             (f) =>
@@ -700,6 +709,7 @@ class _NutritionPageState extends State<NutritionPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
+            controller: queryController,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: t('Name, brand or alias', '名稱、品牌或俗名'),
@@ -722,7 +732,15 @@ class _NutritionPageState extends State<NutritionPage>
               ],
             ),
           ),
-          if (hits.isEmpty)
+          // 還沒輸入就不要顯示 No matches，先給提示。
+          if (query.trim().isEmpty)
+            Text(
+              t(
+                'Type a food name to search, e.g. chicken or egg.',
+                '輸入食品名稱搜尋，例如雞胸肉或雞蛋。',
+              ),
+            )
+          else if (hits.isEmpty)
             Text(
               kIsWeb
                   ? t('No matches. You can create a food.', '查無資料，可新增食品。')
@@ -794,6 +812,8 @@ class _NutritionPageState extends State<NutritionPage>
         ],
       );
     });
+    queryController.dispose();
+    return result;
   }
 
   Future<ForgeFood?> review(

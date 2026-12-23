@@ -142,6 +142,8 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           ],
         ),
+        const SizedBox(height: 6),
+        Text(s.e1rmHint, style: theme.textTheme.bodySmall),
         const SizedBox(height: 10),
         if (chosen != null) ...[
           DropdownButtonFormField<String>(
@@ -201,6 +203,18 @@ class _ProgressPageState extends State<ProgressPage> {
                 '訓練歷史與表現',
               ),
             ),
+            if (all.isEmpty) ...[
+              const SizedBox(height: 12),
+              ForgePanel(
+                child: Row(
+                  children: [
+                    Icon(Icons.flag_outlined, color: colors.primary),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(s.progressEmptyCta)),
+                  ],
+                ),
+              ),
+            ],
             PlanProgress(repo: WellnessRepository(widget.database)),
             const SizedBox(height: 16),
             Row(
@@ -376,7 +390,7 @@ class _ProgressPageState extends State<ProgressPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$workingSets ${tr(context, 'non-warm-up sets', '非暖身組')}',
+                      s.nonWarmupSetCount(workingSets),
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
@@ -394,6 +408,8 @@ class _ProgressPageState extends State<ProgressPage> {
                       ),
                       style: theme.textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 4),
+                    Text(s.rpeHint, style: theme.textTheme.bodySmall),
                   ],
                 ),
               ),

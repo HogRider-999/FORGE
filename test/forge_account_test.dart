@@ -107,7 +107,7 @@ void main() {
       }
 
       if (provider == 'local') {
-        await tap(find.text('繁體中文'));
+        await tap(find.text('English'));
         expect(find.text('使用本機帳號'), findsOneWidget);
         expect(LocalAccount(db).language, 'zh');
       }
@@ -152,7 +152,7 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
       await tap(find.text('More'));
       await tap(find.text('Settings'));
-      await tap(find.text('繁體中文'));
+      await tap(find.text('English'));
       expect(find.text('設定'), findsWidgets);
       await tap(find.text('重設本機帳號'));
       expect(

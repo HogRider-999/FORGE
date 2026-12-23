@@ -121,4 +121,33 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  test('duplicate exercise/day and batch set adjustment keep order', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    ExerciseRepository(db).save(
+      const Exercise(
+        id: 'e',
+        name: 'Bench press',
+        measurement: ExerciseMeasurement.loadReps,
+        equipment: 'Barbell',
+        archived: false,
+        muscle: 'Chest',
+      ),
+    );
+    final repo = ProgramRepository(db);
+    repo.createProgram('p', 'Weekly', ProgramSchedule.weekly);
+    repo.createTemplate('d1', 'p', 'Upper A');
+    repo.createTemplate('d2', 'p', 'Lower');
+    repo.addExercise('i1', 'd1', 'e', 3, minReps: 6, maxReps: 8);
+    repo.duplicateTemplateExercise('d1', 'i1', 'i2');
+    expect(repo.templateExercises('d1').map((e) => e.id), ['i1', 'i2']);
+    repo.adjustAllTargetSets('d1', 1);
+    expect(repo.templateExercises('d1').map((e) => e.targetSets), [4, 4]);
+    repo.adjustAllTargetSets('d1', -10);
+    expect(repo.templateExercises('d1').map((e) => e.targetSets), [1, 1]);
+    repo.duplicateTemplate('p', 'd1', 'd1copy', 'Upper A (copy)');
+    expect(repo.templates('p').map((t) => t.id), ['d1', 'd1copy', 'd2']);
+    expect(repo.templateExercises('d1copy'), hasLength(2));
+  });
 }

@@ -246,17 +246,18 @@ class _ForgeAppState extends State<ForgeApp> {
             page: Builder(
               builder: (ctx) {
                 final strings = ForgeStrings.of(ctx);
-                return Center(
+                return Align(
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),
                     child: ListView(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
                         Text(
                           strings.appearance,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<ThemeMode>(
                           initialValue: mode,
                           decoration: InputDecoration(labelText: strings.theme),
@@ -340,7 +341,12 @@ class _ForgeAppState extends State<ForgeApp> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.language),
                       title: Text(tr(settingsContext, 'Language', '語言')),
+                      subtitle: Text(
+                        tr(settingsContext, 'Tap to switch language', '點選切換語言'),
+                      ),
                       trailing: AccountLanguage(onLanguage: language),
+                      onTap: () =>
+                          toggleAccountLanguage(settingsContext, language),
                     ),
                     if (AppUpdates.supported) UpdateTile(updates),
                     const Divider(),

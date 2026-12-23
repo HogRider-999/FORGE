@@ -125,11 +125,11 @@ void main() {
       await enter('cm', '178');
       await enter('age', '17');
       await tap('Male');
-      await enter('activity', '1.4');
+      await tap('Light');
       await enter('delta', '125');
       await tap('Next');
       expect(repo.plans, isEmpty);
-      expect(find.textContaining('Check adult'), findsOneWidget);
+      expect(find.textContaining('Check manual targets'), findsOneWidget);
       await enter('age', '32');
       await tap('Next');
       expect(repo.plans, isEmpty);
@@ -141,7 +141,7 @@ void main() {
           cm: 178,
           age: 32,
           male: true,
-          activity: 1.4,
+          activity: 1.375,
           adjustment: 0,
         ).kcal;
         expect(plan.maintenance[i], energy);

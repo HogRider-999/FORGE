@@ -112,7 +112,7 @@ extension _QuickLog on _NutritionPageState {
               ),
               trailing: const Icon(Icons.search),
               onTap: () async {
-                final chosen = await pick(db);
+                final chosen = await pick(db, initialQuery: q.name);
                 if (c.mounted && chosen != null) {
                   update(() {
                     foods[i] = chosen;

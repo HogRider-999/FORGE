@@ -522,6 +522,54 @@ class WorkoutRepository {
     }
   }
 
+  /// Swaps one exercise in the active workout for another, keeping its
+  /// position, target reps and planned sets. Refused once any set is
+  /// completed, so finished work is never re-attributed to a new exercise.
+  void replaceExercise(
+    String sessionId,
+    String sessionExerciseId,
+    String newExerciseId,
+  ) {
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireActiveSession(sessionId);
+      final exercise = db.select(
+        'SELECT * FROM exercises WHERE id = ? AND archived = 0',
+        [newExerciseId],
+      );
+      final completed =
+          db.select(
+                'SELECT COUNT(*) AS n FROM training_sets WHERE session_exercise_id = ? AND completed = 1',
+                [sessionExerciseId],
+              ).first['n']
+              as int;
+      if (exercise.isEmpty || completed > 0) {
+        throw StateError('Exercise cannot be swapped');
+      }
+      final row = exercise.first;
+      db.execute(
+        '''UPDATE session_exercises
+        SET exercise_id = ?, name_snapshot = ?, measurement_snapshot = ?,
+            equipment_snapshot = ?
+        WHERE id = ? AND session_id = ?''',
+        [
+          newExerciseId,
+          row['name'],
+          row['measurement'],
+          row['equipment'],
+          sessionExerciseId,
+          sessionId,
+        ],
+      );
+      if (db.updatedRows != 1) throw StateError('Exercise not found');
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
   void moveExercise(String sessionId, String exerciseId, int destination) {
     final db = database._db;
     db.execute('BEGIN IMMEDIATE');

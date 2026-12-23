@@ -343,7 +343,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 24),
               ForgeSection(title: tr(context, 'History', '歷史紀錄')),
-              if (history.isEmpty)
+              if (history.isEmpty) ...[
                 Text(
                   tr(
                     context,
@@ -352,6 +352,15 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                   ),
                   style: theme.textTheme.bodySmall,
                 ),
+                if (!widget.recovery) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => edit(only: [_physique.first]),
+                    icon: const Icon(Icons.monitor_weight_outlined),
+                    label: Text(tr(context, 'Log weight', '記錄體重')),
+                  ),
+                ],
+              ],
               for (final row in history) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,

@@ -266,7 +266,7 @@ class SleepInsightSection extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               SizedBox(
-                height: 128,
+                height: 142,
                 child: Stack(
                   children: [
                     Positioned(
@@ -337,19 +337,31 @@ class SleepInsightSection extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 5),
-                                    Expanded(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.topCenter,
-                                        child: Text(
-                                          shortDay(days[i]),
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: i == 6
-                                                    ? c.primary
-                                                    : null,
-                                              ),
-                                        ),
+                                    SizedBox(
+                                      height: 32,
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            shortDay(days[i]),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      keyFor(days[i]) ==
+                                                          keyFor(DateTime.now())
+                                                      ? c.primary
+                                                      : null,
+                                                  fontWeight:
+                                                      keyFor(days[i]) ==
+                                                          keyFor(DateTime.now())
+                                                      ? FontWeight.w700
+                                                      : null,
+                                                ),
+                                          ),
+                                          Text(
+                                            '${days[i].day}',
+                                            style: theme.textTheme.bodySmall,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],

@@ -39,6 +39,25 @@ void main() {
     expect(programs.templateExercises('t').single.targetSets, 3);
   });
 
+  test('Swap exercise keeps planned sets, refused after a completed set', () {
+    programs.startFree('s', [(id, 2)], DateTime.now());
+    final other = ExerciseRepository(db)
+        .list()
+        .firstWhere((x) => x.id != id)
+        .id;
+    final sessionExercise = workouts.exercises('s').single;
+    workouts.replaceExercise('s', sessionExercise.id, other);
+    expect(workouts.exercises('s').single.exerciseId, other);
+    expect(workouts.sets(sessionExercise.id), hasLength(2));
+    final set = workouts.sets(sessionExercise.id).first;
+    workouts.updateSet(set.withCompletion(true));
+    expect(
+      () => workouts.replaceExercise('s', sessionExercise.id, id),
+      throwsStateError,
+    );
+    expect(workouts.exercises('s').single.exerciseId, other);
+  });
+
   test('Overnight sleep is assigned to the wake date', () {
     final sleep = SleepLogRepository(db);
     final start = DateTime(2026, 12, 19, 23);

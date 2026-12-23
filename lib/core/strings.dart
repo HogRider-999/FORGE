@@ -49,7 +49,47 @@ class ForgeStrings {
   String get workoutLibrary => _zh ? '訓練庫' : 'Workout library';
   String get managePrograms =>
       _zh ? '建立與管理訓練課表' : 'Create and manage training plans';
-  String exerciseCount(int count) => _zh ? '$count 個動作' : '$count exercises';
+  String exerciseCount(int count) => _zh
+      ? '$count 個動作'
+      : count == 1
+      ? '1 exercise'
+      : '$count exercises';
+  String setCount(int count) => _zh
+      ? '$count 組'
+      : count == 1
+      ? '1 set'
+      : '$count sets';
+  String workingSetCount(int count) => _zh
+      ? '$count 組正式組'
+      : count == 1
+      ? '1 working set'
+      : '$count working sets';
+  String nonWarmupSetCount(int count) => _zh
+      ? '$count 組非暖身組'
+      : count == 1
+      ? '1 non-warm-up set'
+      : '$count non-warm-up sets';
+  String dayCount(int count) => _zh
+      ? '$count 個訓練日'
+      : count == 1
+      ? '1 day'
+      : '$count days';
+  String daysPerWeek(int count) => _zh
+      ? '每週 $count 天'
+      : count == 1
+      ? '1 day / week'
+      : '$count days / week';
+  String get progressEmptyCta =>
+      _zh ? '完成一堂訓練後即可查看進度' : 'Finish a workout to see your progress';
+  String get e1rmHint => _zh
+      ? 'e1RM：依目前重量與次數估算的一次最大重量。'
+      : 'e1RM: estimated one-rep max from your weight and reps.';
+  String get rpeHint => _zh
+      ? 'RPE：自覺用力程度，10 代表力竭、8 代表還能多做約 2 次。'
+      : 'RPE: how hard a set felt — 10 is failure, 8 leaves about 2 reps.';
+  String get rirHint => _zh
+      ? 'RIR：力竭前還能再做的次數，RIR 2 代表還能多做約 2 次。'
+      : 'RIR: reps left before failure — RIR 2 means about 2 more reps.';
   String get quickStart => _zh ? '快速開始' : 'Quick start';
   String get startEmptyWorkout => _zh ? '開始空白訓練' : 'Start empty workout';
   String get more => _zh ? '更多' : 'More';
@@ -89,8 +129,11 @@ class ForgeStrings {
   String get targetSets => _zh ? '目標組數' : 'Target sets';
   String get invalidTargetSets =>
       _zh ? '請輸入 1 至 20 組。' : 'Enter a number from 1 to 20.';
-  String targetSetsValue(int count) =>
-      _zh ? '目標 $count 組' : '$count target sets';
+  String targetSetsValue(int count) => _zh
+      ? '目標 $count 組'
+      : count == 1
+      ? '1 target set'
+      : '$count target sets';
   String get schedule => _zh ? '排程' : 'Schedule';
   String get today => _zh ? '今日' : 'Today';
   String get startScheduled => _zh ? '開始排定的訓練' : 'Start scheduled workout';
@@ -203,7 +246,11 @@ class ForgeStrings {
   String get done => _zh ? '已完成' : 'Completed';
   String get pending => _zh ? '未完成' : 'Not completed';
   String loadValue(String value) => _zh ? '$value 公斤' : '$value kg';
-  String repValue(String value) => _zh ? '$value 次' : '$value reps';
+  String repValue(String value) => _zh
+      ? '$value 次'
+      : value == '1'
+      ? '1 rep'
+      : '$value reps';
   String timeValue(String value) => _zh ? '$value 秒' : '$value sec';
   String distanceValue(String value) => _zh ? '$value 公尺' : '$value m';
   String get noExercises => _zh ? '尚未建立動作。' : 'No exercises yet.';

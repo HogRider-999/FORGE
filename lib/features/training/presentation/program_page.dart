@@ -11,13 +11,25 @@ import 'equipment_icon.dart';
 
 enum _ProgramAction { rename, duplicate, archive }
 
-enum _OrderAction { up, down, remove, edit }
+enum _OrderAction { up, down, remove, edit, duplicate }
 
 String _scheduleLabel(ForgeStrings s, ProgramSchedule value) => switch (value) {
   ProgramSchedule.weekly => s.weekly,
   ProgramSchedule.rotating => s.rotating,
   ProgramSchedule.flexible => s.flexible,
 };
+
+String _previousLabel(WorkoutSet set) {
+  String num(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  final parts = <String>[
+    if (set.loadKg != null) '${num(set.loadKg!)} kg',
+    if (set.repetitions != null) '× ${set.repetitions}',
+    if (set.durationSeconds != null) '${set.durationSeconds}s',
+    if (set.distanceMeters != null) '${num(set.distanceMeters!)} m',
+  ];
+  return parts.join(' ');
+}
 
 class ProgramPage extends StatefulWidget {
   const ProgramPage({super.key, required this.database});
@@ -116,6 +128,54 @@ class _ProgramPageState extends State<ProgramPage> {
     if (mounted) setState(_reload);
   }
 
+  /// Days/week, exercise count, estimated minutes/session, main muscles.
+  String _programSummary(ForgeStrings s, TrainingProgram program) {
+    final templates = repository.templates(program.id);
+    final slots = repository.slots(program.id);
+    final trainingSlots = slots.where((slot) => !slot.isRest).length;
+    final daysPerWeek = switch (program.schedule) {
+      ProgramSchedule.weekly => trainingSlots,
+      ProgramSchedule.rotating =>
+        slots.isEmpty
+            ? templates.length
+            : (trainingSlots * 7 / slots.length).round(),
+      ProgramSchedule.flexible => templates.length,
+    };
+    final muscles = {
+      for (final e in ExerciseRepository(widget.database).list())
+        e.id: e.muscle,
+    };
+    var exerciseTotal = 0, setTotal = 0;
+    final muscleCounts = <String, int>{};
+    for (final template in templates) {
+      for (final item in repository.templateExercises(template.id)) {
+        exerciseTotal++;
+        setTotal += item.targetSets;
+        final muscle = muscles[item.exerciseId];
+        if (muscle != null && muscle.isNotEmpty) {
+          muscleCounts.update(muscle, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
+    }
+    final topMuscles =
+        (muscleCounts.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value)))
+            .take(3)
+            .map((e) => gearLabel(context, e.key))
+            .join(' · ');
+    final estMinutes = templates.isEmpty
+        ? 0
+        : (setTotal / templates.length * 2.5 / 5).round() * 5;
+    return [
+      _scheduleLabel(s, program.schedule),
+      if (daysPerWeek > 0) s.daysPerWeek(daysPerWeek),
+      s.exerciseCount(exerciseTotal),
+      if (estMinutes > 0)
+        tr(context, '≈$estMinutes min / session', '每堂約 $estMinutes 分鐘'),
+      if (topMuscles.isNotEmpty) topMuscles,
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
@@ -130,7 +190,7 @@ class _ProgramPageState extends State<ProgramPage> {
         constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
           key: const PageStorageKey('programs-list'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           children: [
             SizedBox(
               width: double.infinity,
@@ -140,7 +200,7 @@ class _ProgramPageState extends State<ProgramPage> {
                 label: Text(s.addProgram),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.auto_awesome_motion_outlined),
               label: Text(tr(context, 'Presets', '預設課表')),
@@ -176,9 +236,7 @@ class _ProgramPageState extends State<ProgramPage> {
                   ),
                 ),
                 title: Text(labels.program(program)),
-                subtitle: Text(
-                  '${_scheduleLabel(s, program.schedule)} · ${repository.templates(program.id).length} ${tr(context, repository.templates(program.id).length == 1 ? 'day' : 'days', '個訓練日')}',
-                ),
+                subtitle: Text(_programSummary(s, program)),
                 onTap: () => _open(program),
                 trailing: PopupMenuButton<_ProgramAction>(
                   tooltip: s.itemActions,
@@ -450,6 +508,17 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
       }
       return;
     }
+    if (action == _OrderAction.duplicate) {
+      _run(
+        () => repository.duplicateTemplate(
+          widget.programId,
+          template.id,
+          uuid.v4(),
+          ForgeStrings.of(context).copyName(template.name),
+        ),
+      );
+      return;
+    }
     final current = visible.indexWhere((t) => t.id == template.id);
     final next = current + (action == _OrderAction.up ? -1 : 1);
     if (current < 0 || next < 0 || next >= visible.length) return;
@@ -571,20 +640,44 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
   ) {
     final items = repository.templateExercises(template.id);
     final workingSets = items.fold<int>(0, (n, e) => n + e.targetSets);
-
+    final muscles = {
+      for (final e in ExerciseRepository(widget.database).list())
+        e.id: e.muscle,
+    };
+    final muscleCounts = <String, int>{};
+    for (final item in items) {
+      final muscle = muscles[item.exerciseId];
+      if (muscle != null && muscle.isNotEmpty) {
+        muscleCounts.update(muscle, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    final topMuscles =
+        (muscleCounts.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value)))
+            .take(3)
+            .map((e) => gearLabel(context, e.key))
+            .join(' · ');
+    final estMinutes = (workingSets * 2.5 / 5).round() * 5;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: const Icon(Icons.edit_outlined),
         title: Text(labels.day(template)),
         subtitle: Text(
-          '${items.length} ${tr(context, "exercises", "個動作")} · ${s.targetSetsValue(workingSets)}',
+          [
+            s.exerciseCount(items.length),
+            s.workingSetCount(workingSets),
+            if (estMinutes > 0)
+              tr(context, '≈$estMinutes min', '約 $estMinutes 分鐘'),
+            if (topMuscles.isNotEmpty) topMuscles,
+          ].join(' · '),
         ),
         onTap: () => _openTemplate(template),
         trailing: _orderMenu(
           s,
           canUp: index > 0,
           canDown: index < visible.length - 1,
+          allowDuplicate: true,
           removeLabel: tr(context, 'Delete day', '刪除訓練日'),
           onSelected: (action) =>
               _templateAction(action, template, visible, all),
@@ -680,12 +773,96 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
               if (program.schedule != ProgramSchedule.flexible)
                 ExpansionTile(
                   key: PageStorageKey('schedule-${program.id}'),
+                  initiallyExpanded: true,
                   tilePadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_today_outlined),
                   title: Text(s.schedule),
                   subtitle: Text(_scheduleLabel(s, program.schedule)),
                   children: [
-                    if (program.schedule == ProgramSchedule.weekly)
+                    if (program.schedule == ProgramSchedule.weekly) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          tr(
+                            context,
+                            'Tap a day to move a workout or set a rest day.',
+                            '點選日期可移動訓練日或設為休息日。',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (var day = 1; day <= 7; day++)
+                            Expanded(
+                              child: Builder(
+                                builder: (ctx) {
+                                  final slot = slots
+                                      .where((x) => x.weekday == day)
+                                      .firstOrNull;
+                                  final isToday = DateTime.now().weekday == day;
+                                  final colors = Theme.of(ctx).colorScheme;
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => _setWeekday(day, templates),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          color: slot == null
+                                              ? colors.surfaceContainerHigh
+                                              : slot.isRest
+                                              ? colors.surface
+                                              : colors.primary.withValues(
+                                                  alpha: .16,
+                                                ),
+                                          border: Border.all(
+                                            color: isToday
+                                                ? colors.primary
+                                                : colors.outlineVariant,
+                                            width: isToday ? 2 : 1,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              MaterialLocalizations.of(ctx)
+                                                  .narrowWeekdays[day % 7],
+                                              style: Theme.of(ctx)
+                                                  .textTheme
+                                                  .labelLarge,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Icon(
+                                              slot == null
+                                                  ? Icons.remove
+                                                  : slot.isRest
+                                                  ? Icons.bedtime_outlined
+                                                  : Icons.fitness_center,
+                                              size: 16,
+                                              color:
+                                                  slot != null && !slot.isRest
+                                                  ? colors.primary
+                                                  : colors.onSurfaceVariant,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
                       for (var day = 1; day <= 7; day++)
                         ListTile(
                           title: Text(s.weekdayName(day)),
@@ -701,6 +878,7 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
                           trailing: const Icon(Icons.edit_outlined),
                           onTap: () => _setWeekday(day, templates),
                         ),
+                    ],
                     if (program.schedule == ProgramSchedule.rotating) ...[
                       if (slots.isEmpty) Text(s.notScheduled),
                       for (final (index, slot) in slots.indexed)
@@ -784,6 +962,8 @@ Widget _orderMenu(
   required ValueChanged<_OrderAction> onSelected,
   bool allowRemove = true,
   bool allowEdit = false,
+  bool allowDuplicate = false,
+  String? duplicateLabel,
   String? removeLabel,
 }) => PopupMenuButton<_OrderAction>(
   tooltip: s.itemActions,
@@ -791,6 +971,11 @@ Widget _orderMenu(
   itemBuilder: (context) => [
     if (allowEdit)
       PopupMenuItem(value: _OrderAction.edit, child: Text(s.editTargets)),
+    if (allowDuplicate)
+      PopupMenuItem(
+        value: _OrderAction.duplicate,
+        child: Text(duplicateLabel ?? s.duplicate),
+      ),
     PopupMenuItem(
       value: _OrderAction.up,
       enabled: canUp,
@@ -940,6 +1125,18 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
   Future<void> _add() async {
     try {
       final exercises = ExerciseRepository(widget.database).list();
+      final workouts = WorkoutRepository(widget.database);
+      final recent = workouts.recentExerciseIds();
+      final byId = {for (final e in exercises) e.id: e};
+      final previous = <String, String>{};
+      for (final id in recent) {
+        final exercise = byId[id];
+        if (exercise == null) continue;
+        final set = workouts.previousComparable(id, exercise.measurement, 0);
+        if (set != null && _previousLabel(set).isNotEmpty) {
+          previous[id] = _previousLabel(set);
+        }
+      }
       final result = await pickExercises(
         context,
         exercises: exercises,
@@ -948,7 +1145,8 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
               .templates(widget.programId)
               .firstWhere((d) => d.id == widget.templateId),
         ),
-        recent: WorkoutRepository(widget.database).recentExerciseIds(),
+        recent: recent,
+        previous: previous,
       );
       if (!mounted || result == null || result.isEmpty) return;
       _run(() => repository.addExercisesBatch(widget.templateId, result));
@@ -982,6 +1180,14 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
           ),
         );
       }
+    } else if (action == _OrderAction.duplicate) {
+      _run(
+        () => repository.duplicateTemplateExercise(
+          widget.templateId,
+          item.id,
+          uuid.v4(),
+        ),
+      );
     } else if (action == _OrderAction.remove) {
       if (!await _confirm(
             context,
@@ -1045,10 +1251,10 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
     }
     final items = repository.templateExercises(template.id);
 
-    final gear = {
-      for (final e in ExerciseRepository(widget.database).list())
-        e.id: e.equipment,
+    final exerciseById = {
+      for (final e in ExerciseRepository(widget.database).list()) e.id: e,
     };
+    final gear = {for (final e in exerciseById.values) e.id: e.equipment};
     return Scaffold(
       appBar: AppBar(
         title: Text(labels.day(template)),
@@ -1117,9 +1323,32 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                     child: Text(template.note),
                   ),
                 Text(
-                  '${items.length} ${tr(context, 'exercises', '個動作')} · ${items.fold<int>(0, (n, e) => n + e.targetSets)} ${tr(context, 'working sets', '正式組')}',
+                  '${s.exerciseCount(items.length)} · ${s.workingSetCount(items.fold<int>(0, (n, e) => n + e.targetSets))}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (items.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        tr(context, 'All exercises:', '全部動作：'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      ActionChip(
+                        label: Text(tr(context, '−1 set', '每項 −1 組')),
+                        onPressed: () => _run(
+                          () => repository.adjustAllTargetSets(template.id, -1),
+                        ),
+                      ),
+                      ActionChip(
+                        label: Text(tr(context, '+1 set', '每項 +1 組')),
+                        onPressed: () => _run(
+                          () => repository.adjustAllTargetSets(template.id, 1),
+                        ),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 12),
                 if (items.isEmpty)
                   ForgePanel(
@@ -1145,112 +1374,171 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
             ),
             itemBuilder: (ctx, index) {
               final item = items[index];
-              return Padding(
+              final measurement = exerciseById[item.exerciseId]?.measurement;
+              final previousSet = measurement == null
+                  ? null
+                  : WorkoutRepository(widget.database)
+                        .previousComparable(item.exerciseId, measurement, 0);
+              return Dismissible(
                 key: ValueKey(item.id),
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ForgePanel(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: const Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Icon(Icons.drag_handle),
-                            ),
-                          ),
-
-                          EquipmentIcon(
-                            gear[item.exerciseId] ?? 'Other',
-                            exerciseId: item.exerciseId,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: InkWell(
-                              onTap: () =>
-                                  _action(_OrderAction.edit, item, index),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                child: Text(
-                                  item.archived
-                                      ? '${movementLabel(context, item.exerciseId, item.name)} · ${s.archivedExercise}'
-                                      : movementLabel(
-                                          context,
-                                          item.exerciseId,
-                                          item.name,
-                                        ),
-                                  style: Theme.of(ctx).textTheme.titleMedium,
-                                ),
-                              ),
-                            ),
-                          ),
-                          _orderMenu(
-                            s,
-                            canUp: index > 0,
-                            canDown: index < items.length - 1,
-                            allowEdit: true,
-                            onSelected: (a) => _action(a, item, index),
-                          ),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20, bottom: 8),
+                  child: Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(ctx).colorScheme.error,
+                  ),
+                ),
+                confirmDismiss: (_) async {
+                  await _action(_OrderAction.remove, item, index);
+                  return false;
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ForgePanel(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              tr(ctx, 'Sets', '組數'),
-                              style: Theme.of(ctx).textTheme.bodySmall,
-                            ),
-                            IconButton(
-                              tooltip: tr(ctx, 'Fewer sets', '減少組數'),
-                              onPressed: item.targetSets <= 1
-                                  ? null
-                                  : () => _run(
-                                      () => repository.updateTargetSets(
-                                        template.id,
-                                        item.id,
-                                        item.targetSets - 1,
-                                      ),
-                                    ),
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                            Text(
-                              '${item.targetSets}',
-                              style: Theme.of(ctx).textTheme.titleMedium,
-                            ),
-                            IconButton(
-                              tooltip: tr(ctx, 'More sets', '增加組數'),
-                              onPressed: item.targetSets >= 20
-                                  ? null
-                                  : () => _run(
-                                      () => repository.updateTargetSets(
-                                        template.id,
-                                        item.id,
-                                        item.targetSets + 1,
-                                      ),
-                                    ),
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                            ActionChip(
-                              label: Text(
-                                '${tr(ctx, 'Reps', '次數')} ${item.repsLabel}',
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Icon(Icons.drag_handle),
                               ),
-                              onPressed: () =>
-                                  _action(_OrderAction.edit, item, index),
+                            ),
+
+                            EquipmentIcon(
+                              gear[item.exerciseId] ?? 'Other',
+                              exerciseId: item.exerciseId,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () =>
+                                    _action(_OrderAction.edit, item, index),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  child: Text(
+                                    item.archived
+                                        ? '${movementLabel(context, item.exerciseId, item.name)} · ${s.archivedExercise}'
+                                        : movementLabel(
+                                            context,
+                                            item.exerciseId,
+                                            item.name,
+                                          ),
+                                    style: Theme.of(ctx).textTheme.titleMedium,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _orderMenu(
+                              s,
+                              canUp: index > 0,
+                              canDown: index < items.length - 1,
+                              allowEdit: true,
+                              allowDuplicate: true,
+                              duplicateLabel: tr(
+                                ctx,
+                                'Duplicate exercise',
+                                '複製動作',
+                              ),
+                              onSelected: (a) => _action(a, item, index),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                tr(ctx, 'Sets', '組數'),
+                                style: Theme.of(ctx).textTheme.bodySmall,
+                              ),
+                              IconButton(
+                                tooltip: tr(ctx, 'Fewer sets', '減少組數'),
+                                onPressed: item.targetSets <= 1
+                                    ? null
+                                    : () => _run(
+                                        () => repository.updateTargetSets(
+                                          template.id,
+                                          item.id,
+                                          item.targetSets - 1,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                              Text(
+                                '${item.targetSets}',
+                                style: Theme.of(ctx).textTheme.titleMedium,
+                              ),
+                              IconButton(
+                                tooltip: tr(ctx, 'More sets', '增加組數'),
+                                onPressed: item.targetSets >= 20
+                                    ? null
+                                    : () => _run(
+                                        () => repository.updateTargetSets(
+                                          template.id,
+                                          item.id,
+                                          item.targetSets + 1,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.add_circle_outline),
+                              ),
+                              ActionChip(
+                                label: Text(
+                                  item.repsLabel == '—'
+                                      ? '${item.targetSets} × ${tr(ctx, 'reps', '次數')}'
+                                      : '${item.targetSets} × ${item.repsLabel}',
+                                ),
+                                onPressed: () =>
+                                    _action(_OrderAction.edit, item, index),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (previousSet != null &&
+                            _previousLabel(previousSet).isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                            child: Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '${tr(ctx, 'Previous', '上次')}: ${_previousLabel(previousSet)}',
+                                  style: Theme.of(ctx).textTheme.bodySmall,
+                                ),
+                                if (previousSet.repetitions != null &&
+                                    previousSet.repetitions! > 0)
+                                  TextButton(
+                                    onPressed: () => _run(
+                                      () => repository.updateTargets(
+                                        template.id,
+                                        item.id,
+                                        item.targetSets,
+                                        previousSet.repetitions,
+                                        previousSet.repetitions,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      tr(ctx, 'Use reps as target', '以次數為目標'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );

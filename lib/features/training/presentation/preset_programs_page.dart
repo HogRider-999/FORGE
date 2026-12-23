@@ -13,7 +13,26 @@ String _presetLevelLabel(BuildContext context, String level) => switch (level) {
 };
 
 String _presetFrequencyLabel(BuildContext context, int days) =>
-    tr(context, '$days days / week', '每週 $days 天');
+    ForgeStrings.of(context).daysPerWeek(days);
+
+/// Default-variant totals for a preset card: exercises and estimated minutes
+/// per training day (work + prescribed rest, rounded to 5 minutes).
+(int, int) _presetTotals(PresetCatalog catalog, PresetProgram program) {
+  var exercises = 0, seconds = 0, days = 0;
+  for (final day in program.days) {
+    if (day.isRest) continue;
+    final variant = catalog.dayGroups[day.groupId]!.variantByLabel(
+      day.defaultVariant!,
+    );
+    days++;
+    exercises += variant.exercises.length;
+    for (final ex in variant.exercises) {
+      seconds += ex.sets * (45 + ex.restSeconds);
+    }
+  }
+  final perDay = days == 0 ? 0 : (seconds / days / 60 / 5).round() * 5;
+  return (exercises, perDay);
+}
 
 class PresetProgramsPage extends StatefulWidget {
   const PresetProgramsPage({
@@ -89,6 +108,11 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                   '表列組數皆為正式組（不含熱身組）。RIR 與組間休息為建議目標；選用末組強度技巧預設關閉。',
                 ),
                 style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                ForgeStrings.of(ctx).rirHint,
+                style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
               ForgeSection(title: tr(ctx, 'Techniques', '選用強度技巧')),
@@ -237,6 +261,19 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                                     label: _presetLevelLabel(
                                       context,
                                       program.level,
+                                    ),
+                                  ),
+                                  _MetaBadge(
+                                    label: ForgeStrings.of(context)
+                                        .exerciseCount(
+                                          _presetTotals(catalog, program).$1,
+                                        ),
+                                  ),
+                                  _MetaBadge(
+                                    label: tr(
+                                      context,
+                                      '≈${_presetTotals(catalog, program).$2} min / session',
+                                      '每堂約 ${_presetTotals(catalog, program).$2} 分鐘',
                                     ),
                                   ),
                                 ],
@@ -829,11 +866,7 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                 child: Text(dayHeader, style: theme.textTheme.bodySmall),
               ),
               _MetaBadge(
-                label: tr(
-                  context,
-                  '${variant.workingSets} working sets',
-                  '${variant.workingSets} 組正式組',
-                ),
+                label: s.workingSetCount(variant.workingSets),
                 accent: true,
               ),
             ],
@@ -954,6 +987,11 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(s.rirHint, style: theme.textTheme.bodySmall),
+                  ),
+                  const SizedBox(height: 8),
                   for (final ex in variant.exercises)
                     _buildExerciseDetailNote(context, ex, zh, dbMap),
                 ],
@@ -991,6 +1029,10 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(displayName),
+              Text(
+                '${ex.sets} × ${ex.repsLabel} · ${tr(context, 'Rest ${ex.restSeconds}s', '休息 ${ex.restSeconds} 秒')} · RIR ${ex.rir}',
+                style: theme.textTheme.bodySmall,
+              ),
               if (substitutedId != null && issue == null)
                 Text(
                   tr(

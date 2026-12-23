@@ -53,6 +53,62 @@ class _WorkoutSetTable extends StatelessWidget {
               onChanged: (v) => changeValue(set, field, v),
             ),
           );
+    // The set being worked on gets big +/- steppers (weight 2.5 kg, reps 1,
+    // matching focus view) so values can be adjusted without the keyboard.
+    final currentIndex = sets.indexWhere((x) => !x.completed);
+    List<(String, num?, num, String, String)> fieldsOf(WorkoutSet set) => [
+      if (load) ('load', set.loadKg, 2.5, 'kg', 'kg'),
+      if (reps) ('reps', set.repetitions, 1, 'rep', '下'),
+      if (measurement == ExerciseMeasurement.time)
+        ('duration', set.durationSeconds, 5, 's', '秒'),
+      if (measurement == ExerciseMeasurement.distance)
+        ('distance', set.distanceMeters, 1, 'm', 'm'),
+    ];
+    String stepLabel(num step) =>
+        step == step.roundToDouble() ? '${step.toInt()}' : '$step';
+    Widget steppers(WorkoutSet set) => Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Row(
+        children: [
+          for (final field in fieldsOf(set))
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Row(
+                  children: [
+                    for (final sign in [-1, 1])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                            ),
+                            onPressed: () => changeValue(
+                              set,
+                              field.$1,
+                              ((field.$2 ?? 0) + sign * field.$3).clamp(
+                                0,
+                                1000000,
+                              ),
+                            ),
+                            child: Text(
+                              '${sign < 0 ? '−' : '+'} ${stepLabel(field.$3)} ${tr(context, field.$4, field.$5)}',
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     Widget done(WorkoutSet set) => IconButton(
       tooltip: set.completed ? s.done : s.pending,
       onPressed: () => complete(set),
@@ -156,6 +212,7 @@ class _WorkoutSetTable extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (i == currentIndex) steppers(set),
               ],
             ),
           ),
@@ -198,89 +255,96 @@ class _WorkoutSetTable extends StatelessWidget {
             for (final (i, set) in sets.indexed) ...[
               InkWell(
                 onTap: () => edit(set),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: row([
-                    Text(
-                      set.type == TrainingSetType.warmup
-                          ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
-                          : '${sets.take(i + 1).where((x) => x.type != TrainingSetType.warmup).length}',
-                      style: set.type == TrainingSetType.warmup
-                          ? const TextStyle(
-                              color: Color(0xFFFBBF24),
-                              fontWeight: FontWeight.w600,
-                            )
-                          : null,
-                      semanticsLabel: set.type == TrainingSetType.warmup
-                          ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
-                          : s.setLabel(
-                              sets
-                                  .take(i + 1)
-                                  .where(
-                                    (x) => x.type != TrainingSetType.warmup,
-                                  )
-                                  .length,
-                            ),
-                    ),
-                    if (previous(i) case final WorkoutSet prior)
+                child: ColoredBox(
+                  color: i == currentIndex
+                      ? theme.colorScheme.primary.withValues(alpha: .07)
+                      : Colors.transparent,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    child: row([
                       Text(
-                        _setSummary(s, prior),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
+                        set.type == TrainingSetType.warmup
+                            ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
+                            : '${sets.take(i + 1).where((x) => x.type != TrainingSetType.warmup).length}',
+                        style: set.type == TrainingSetType.warmup
+                            ? const TextStyle(
+                                color: Color(0xFFFBBF24),
+                                fontWeight: FontWeight.w600,
+                              )
+                            : null,
+                        semanticsLabel: set.type == TrainingSetType.warmup
+                            ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
+                            : s.setLabel(
+                                sets
+                                    .take(i + 1)
+                                    .where(
+                                      (x) => x.type != TrainingSetType.warmup,
+                                    )
+                                    .length,
+                              ),
+                      ),
+                      if (previous(i) case final WorkoutSet prior)
+                        Text(
+                          _setSummary(s, prior),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                          ),
+                        )
+                      else
+                        Text('—', semanticsLabel: s.noPrevious),
+                      if (load) input(set, 'load', set.loadKg, s.loadKg, false),
+                      if (reps)
+                        input(set, 'reps', set.repetitions, s.reps, true),
+                      if (measurement == ExerciseMeasurement.time)
+                        input(
+                          set,
+                          'duration',
+                          set.durationSeconds,
+                          s.seconds,
+                          true,
                         ),
-                      )
-                    else
-                      Text('—', semanticsLabel: s.noPrevious),
-                    if (load) input(set, 'load', set.loadKg, s.loadKg, false),
-                    if (reps) input(set, 'reps', set.repetitions, s.reps, true),
-                    if (measurement == ExerciseMeasurement.time)
-                      input(
-                        set,
-                        'duration',
-                        set.durationSeconds,
-                        s.seconds,
-                        true,
-                      ),
-                    if (measurement == ExerciseMeasurement.distance)
-                      input(
-                        set,
-                        'distance',
-                        set.distanceMeters,
-                        s.meters,
-                        false,
-                      ),
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      tooltip: set.completed ? s.done : s.pending,
-                      onPressed: () => complete(set),
-                      icon: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 33,
-                        height: 35,
-                        decoration: BoxDecoration(
-                          color: set.completed
-                              ? theme.colorScheme.primary
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
+                      if (measurement == ExerciseMeasurement.distance)
+                        input(
+                          set,
+                          'distance',
+                          set.distanceMeters,
+                          s.meters,
+                          false,
+                        ),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        tooltip: set.completed ? s.done : s.pending,
+                        onPressed: () => complete(set),
+                        icon: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 33,
+                          height: 35,
+                          decoration: BoxDecoration(
                             color: set.completed
                                 ? theme.colorScheme.primary
-                                : theme.colorScheme.outline,
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: set.completed
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.outline,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.check,
+                            size: 18,
+                            color: set.completed
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        child: Icon(
-                          Icons.check,
-                          size: 18,
-                          color: set.completed
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
                       ),
-                    ),
-                    menu(i, set),
-                  ]),
+                      menu(i, set),
+                    ]),
+                  ),
                 ),
               ),
+              if (i == currentIndex) steppers(set),
               const Divider(),
             ],
           ],

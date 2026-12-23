@@ -9,7 +9,7 @@ class ForgeTheme {
     final canvas = dark ? const Color(0xff0a0a0a) : const Color(0xfff7f7f5);
     final panel = dark ? const Color(0xff171717) : const Color(0xffffffff);
     final ink = dark ? const Color(0xfffafafa) : const Color(0xff171717);
-    final muted = dark ? const Color(0xffa3a3a3) : const Color(0xff575757);
+    final muted = dark ? const Color(0xffc4c4c4) : const Color(0xff4d4d4d);
     final line = dark ? const Color(0xff292929) : const Color(0xffe1e1dd);
     final elevated = dark ? const Color(0xff202020) : const Color(0xfff0f0ed);
     final accent = dark ? lime : const Color(0xff4d7c0f);

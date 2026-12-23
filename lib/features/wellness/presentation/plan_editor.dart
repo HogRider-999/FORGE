@@ -103,9 +103,36 @@ class _PlanState extends State<PlanEditor> {
     if (draft.isNotEmpty) {
       fields.addAll(Map<String, String>.from(jsonDecode(draft) as Map));
     }
+    syncWeightFromPhysique();
+    fillManualFields();
+    if ((fields['activity'] ?? '').isEmpty) fields['activity'] = '1.55';
+    if (goal == PhaseGoal.maintain) {
+      fields['delta'] = '0';
+    }
     if (saved.isNotEmpty) {
       review(repo.planForDay(widget.day) ?? saved.last);
     }
+  }
+
+  /// Physique（daily_metrics）是體重的來源：今天有記錄就以它為準，
+  /// 草稿裡的舊體重不能蓋掉；沒填時用最近一次記錄預填。
+  void syncWeightFromPhysique() {
+    if (logs.isEmpty) return;
+    if (dayKey(logs.keys.first) == dayKey(today) ||
+        (fields['kg'] ?? '').isEmpty) {
+      fields['kg'] = logs.values.first.toString();
+    }
+  }
+
+  void fillManualFields() {
+    final source = manual ?? repo.targets;
+    if (source == null) return;
+    if ((fields['mkcal'] ?? '').isEmpty) fields['mkcal'] = _n(source.kcal);
+    if ((fields['mprotein'] ?? '').isEmpty) {
+      fields['mprotein'] = _n(source.protein);
+    }
+    if ((fields['mcarbs'] ?? '').isEmpty) fields['mcarbs'] = _n(source.carbs);
+    if ((fields['mfat'] ?? '').isEmpty) fields['mfat'] = _n(source.fat);
   }
 
   void review(WeeklyPlan p) {
@@ -131,6 +158,11 @@ class _PlanState extends State<PlanEditor> {
       });
       if (draft.isNotEmpty) {
         fields.addAll(Map<String, String>.from(jsonDecode(draft) as Map));
+      }
+      syncWeightFromPhysique();
+      fillManualFields();
+      if (goal == PhaseGoal.maintain) {
+        fields['delta'] = '0';
       }
     });
   }
@@ -197,10 +229,20 @@ class _PlanState extends State<PlanEditor> {
         final p = phase(), mode = fields['mode'];
         final maintenance = <double>[];
         if (mode == 'manual') {
-          manual = await choose(manual ?? repo.targets);
-          if (!mounted || manual == null) {
-            return;
+          // Manual 欄位直接顯示在這一步，讀欄位值即可，不再跳 dialog。
+          final values = [
+            numOf('mkcal'),
+            numOf('mprotein'),
+            numOf('mcarbs'),
+            numOf('mfat'),
+          ];
+          if (values.any((v) => !v.isFinite || v < 0) ||
+              values.first <= 0 ||
+              values.first > 20000 ||
+              values.skip(1).any((v) => v > 2000)) {
+            throw const FormatException();
           }
+          manual = NutritionTargets(values[0], values[1], values[2], values[3]);
         }
         final rows = List.generate(p.weeks, (i) {
           if (mode == 'keep') {
@@ -209,7 +251,10 @@ class _PlanState extends State<PlanEditor> {
           if (mode == 'manual') {
             return manual!;
           }
-          final adjustment = numOf('delta');
+          final adjustment =
+              goal == PhaseGoal.maintain && (fields['delta'] ?? '').isEmpty
+              ? 0.0
+              : numOf('delta');
           if (p.finalKg < 25 ||
               p.finalKg > 350 ||
               !['m', 'f'].contains(fields['sex']) ||
@@ -238,6 +283,11 @@ class _PlanState extends State<PlanEditor> {
       } else {
         saving = true;
         repo.applyPlan(preview!, replacing: original);
+        if (original == null) {
+          // 新計畫確認的起始體重同步回 Physique（今天的體重記錄）。
+          // 修訂既有計畫不寫，避免舊起始體重蓋掉今天的記錄。
+          repo.saveMetrics(dayKey(today), {'weight': preview!.phase.initialKg});
+        }
         Navigator.pop(context);
         return;
       }
@@ -248,8 +298,8 @@ class _PlanState extends State<PlanEditor> {
         setState(
           () => error = step == 2
               ? t(
-                  'Check adult inputs and adjustment, or set manual targets.',
-                  '請檢查成人估算欄位和調整量，或改用手動目標。',
+                  'Check manual targets, adult inputs and adjustment.',
+                  '請檢查手動目標、成人估算欄位和調整量。',
                 )
               : t(
                   'Check dates, positive weights, direction and duration (1–104 weeks).',
@@ -312,7 +362,18 @@ class _PlanState extends State<PlanEditor> {
         ChoiceChip(
           label: Text(e.value),
           selected: fields[key] == e.key,
-          onSelected: (_) => setState(() => fields[key] = e.key),
+          onSelected: (_) => setState(() {
+            fields[key] = e.key;
+            if (key == 'mode' && e.key == 'manual') fillManualFields();
+            // Maintain 的每日調整量固定 0，切過去就預設好。
+            if ((key == 'goal' && e.key == 'maintain') ||
+                (key == 'mode' &&
+                    e.key == 'estimate' &&
+                    goal == PhaseGoal.maintain &&
+                    (fields['delta'] ?? '').isEmpty)) {
+              fields['delta'] = '0';
+            }
+          }),
         ),
     ],
   );
@@ -420,7 +481,7 @@ class _PlanState extends State<PlanEditor> {
                           ),
                         if (summary != null) ...[
                           Text(
-                            '${summary.weeks} ${t("weeks through", "週，至")} ${dayKey(summary.end)} · ${((summary.finalKg - summary.initialKg) / summary.weeks).toStringAsFixed(2)} kg / ${t("week", "週")}',
+                            '${summary.weeks} ${t(summary.weeks == 1 ? "week through" : "weeks through", "週，至")} ${dayKey(summary.end)} · ${((summary.finalKg - summary.initialKg) / summary.weeks).toStringAsFixed(2)} kg / ${t("week", "週")}',
                           ),
                           if ((summary.finalKg - summary.initialKg).abs() /
                                   summary.weeks >
@@ -445,6 +506,12 @@ class _PlanState extends State<PlanEditor> {
                           'manual': t('Manual', '手動設定'),
                           'estimate': t('Estimate', '使用估算'),
                         }),
+                        if (fields['mode'] == 'manual') ...[
+                          field('mkcal', t('Energy (kcal)', '熱量 (kcal)')),
+                          field('mprotein', t('Protein (g)', '蛋白質 (g)')),
+                          field('mcarbs', t('Carbs (g)', '碳水 (g)')),
+                          field('mfat', t('Fat (g)', '脂肪 (g)')),
+                        ],
                         if (fields['mode'] == 'estimate') ...[
                           field('cm', t('Height (cm)', '身高 (cm)')),
                           field('age', t('Age (18–100)', '年齡 (18–100)')),
@@ -453,10 +520,25 @@ class _PlanState extends State<PlanEditor> {
                             'm': t('Male', '男性'),
                             'f': t('Female', '女性'),
                           }),
-                          field(
-                            'activity',
-                            t('Activity factor (1.2–1.9)', '活動係數 (1.2–1.9)'),
-                          ),
+                          Text(t('Activity level', '活動量')),
+                          choices('activity', {
+                            '1.2': t('Sedentary', '久坐'),
+                            '1.375': t('Light', '輕度'),
+                            '1.55': t('Moderate', '中度'),
+                            '1.725': t('Active', '高度'),
+                            '1.9': t('Athlete', '運動員'),
+                            // 舊計畫存的自訂係數保留可選，不被迫改值。
+                            if (fields['activity'] != null &&
+                                fields['activity']!.isNotEmpty &&
+                                ![
+                                  '1.2',
+                                  '1.375',
+                                  '1.55',
+                                  '1.725',
+                                  '1.9',
+                                ].contains(fields['activity']))
+                              fields['activity']!: fields['activity']!,
+                          }),
                           field(
                             'delta',
                             t(

@@ -181,7 +181,152 @@ class FoodHit {
 }
 
 class FoodSearch {
+  /// 英文常見食物 -> 台灣 FDA 中文名稱/俗名裡會出現的關鍵字。
+  /// FDA 資料多半只有中文名（name_en 常缺），英文介面搜 chicken/egg
+  /// 以前完全找不到；搜尋時把英文詞展開成中文關鍵字一起比對。
+  static const englishKeywords = <String, List<String>>{
+    'chicken breast': ['雞胸肉', '雞胸'],
+    'pork chop': ['豬排', '排骨'],
+    'fried rice': ['炒飯'],
+    'soy milk': ['豆漿'],
+    'sweet potato': ['地瓜', '甘藷', '番薯'],
+    'egg white': ['蛋白'],
+    'ground beef': ['牛絞肉', '絞肉'],
+    'peanut butter': ['花生醬'],
+    'orange juice': ['柳橙汁', '橙汁'],
+    'green tea': ['綠茶'],
+    'black tea': ['紅茶'],
+    'milk tea': ['奶茶'],
+    'ice cream': ['冰淇淋'],
+    'chicken': ['雞胸', '雞腿', '雞肉', '雞'],
+    'egg': ['雞蛋', '蛋'],
+    'rice': ['白飯', '米飯', '飯'],
+    'beef': ['牛肉', '牛'],
+    'pork': ['豬肉', '豬'],
+    'fish': ['魚'],
+    'milk': ['牛奶', '鮮乳'],
+    'bread': ['麵包', '吐司'],
+    'noodle': ['麵條', '麵線', '麵'],
+    'tofu': ['豆腐'],
+    'vegetable': ['蔬菜', '青菜'],
+    'fruit': ['水果'],
+    'shrimp': ['蝦'],
+    'cheese': ['起司', '起士', '乳酪'],
+    'yogurt': ['優格', '優酪乳'],
+    'oat': ['燕麥'],
+    'potato': ['馬鈴薯', '土豆'],
+    'banana': ['香蕉'],
+    'apple': ['蘋果'],
+    'coffee': ['咖啡'],
+    'tea': ['茶'],
+    'sugar': ['糖'],
+    'oil': ['油'],
+    'soup': ['湯'],
+    'salad': ['沙拉', '生菜'],
+    'salmon': ['鮭魚'],
+    'tuna': ['鮪魚'],
+    'lamb': ['羊肉', '羊'],
+    'duck': ['鴨'],
+    'crab': ['蟹'],
+    'squid': ['魷魚', '花枝'],
+    'mushroom': ['菇'],
+    'carrot': ['紅蘿蔔', '胡蘿蔔'],
+    'tomato': ['番茄', '蕃茄'],
+    'onion': ['洋蔥'],
+    'garlic': ['大蒜', '蒜'],
+    'spinach': ['菠菜'],
+    'broccoli': ['花椰菜', '青花菜'],
+    'corn': ['玉米'],
+    'bean': ['豆'],
+    'peanut': ['花生'],
+    'honey': ['蜂蜜'],
+    'butter': ['奶油'],
+    'cream': ['鮮奶油', '奶油'],
+    'chocolate': ['巧克力'],
+    'cake': ['蛋糕'],
+    'cookie': ['餅乾'],
+    'pasta': ['義大利麵', '麵'],
+    'pizza': ['披薩'],
+    'burger': ['漢堡'],
+    'sandwich': ['三明治'],
+    'dumpling': ['水餃', '餃'],
+    'sausage': ['香腸'],
+    'ham': ['火腿'],
+    'bacon': ['培根'],
+    'steak': ['牛排'],
+    'whey': ['乳清'],
+    'soy': ['豆漿', '黃豆', '大豆'],
+    'orange': ['柳橙', '橘'],
+    'lemon': ['檸檬'],
+    'grape': ['葡萄'],
+    'strawberry': ['草莓'],
+    'watermelon': ['西瓜'],
+    'pineapple': ['鳳梨'],
+    'mango': ['芒果'],
+    'avocado': ['酪梨'],
+    'cucumber': ['小黃瓜', '黃瓜'],
+    'cabbage': ['高麗菜', '白菜'],
+    'lettuce': ['生菜', '萵苣'],
+    'pumpkin': ['南瓜'],
+    'eggplant': ['茄子'],
+    'pepper': ['胡椒', '辣椒', '甜椒'],
+    'salt': ['鹽'],
+    'vinegar': ['醋'],
+    'sauce': ['醬'],
+    'flour': ['麵粉'],
+    'cereal': ['麥片', '穀片'],
+  };
+
+  /// 查詢展開：原查詢（正規化後）在前，英文詞對應的中文關鍵字在後。
+  /// 複數（eggs/noodles/vegetables）與打到一半的前綴（chick）也展開。
+  static List<String> expandQuery(String query) {
+    final terms = <String>[_normalize(query)];
+    void addAll(List<String>? keywords) {
+      for (final k in keywords ?? const <String>[]) {
+        if (!terms.contains(k)) terms.add(k);
+      }
+    }
+
+    final words = query
+        .toLowerCase()
+        .split(RegExp(r'[^a-z]+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    for (var i = 0; i + 1 < words.length; i++) {
+      addAll(englishKeywords['${words[i]} ${words[i + 1]}']);
+    }
+    for (final word in words) {
+      final singular = _singular(word);
+      if (englishKeywords.containsKey(singular)) {
+        addAll(englishKeywords[singular]);
+      } else if (singular.length >= 3) {
+        for (final entry in englishKeywords.entries) {
+          if (!entry.key.contains(' ') && entry.key.startsWith(singular)) {
+            addAll(entry.value);
+          }
+        }
+      }
+    }
+    return terms.where((t) => t.isNotEmpty).toList();
+  }
+
+  static String _singular(String word) {
+    if (word.endsWith('ies') && word.length > 3) {
+      return '${word.substring(0, word.length - 3)}y';
+    }
+    if (word.endsWith('oes') ||
+        word.endsWith('ches') ||
+        word.endsWith('shes')) {
+      return word.substring(0, word.length - 2);
+    }
+    if (word.endsWith('s') && !word.endsWith('ss') && word.length > 2) {
+      return word.substring(0, word.length - 1);
+    }
+    return word;
+  }
+
   /// 本地搜尋：名稱/俗名/品牌一起比，完全相同 > 開頭相同 > 包含。
+  /// 英文查詢另外比對展開的中文關鍵字（分數略低，直接命中優先）。
   /// 常吃、最近吃過的再往前一點，但不能蓋過名稱完全相同的結果，
   /// 所以加權上限壓在 8 分以內（完全相同 100、俗名完全相同 95）。
   static List<FoodHit> search(
@@ -190,22 +335,32 @@ class FoodSearch {
     int limit = 30,
     DateTime? now,
   }) {
-    final q = _normalize(query);
-    if (q.isEmpty) return const [];
+    final terms = expandQuery(query);
+    if (terms.isEmpty) return const [];
     final at = now ?? DateTime.now();
 
     final seen = <String>{};
     final hits = <FoodHit>[];
     for (final food in foods) {
       if (!seen.add(food.dedupeKey)) continue;
-      var score = _matchScore(_normalize(food.name), q, exact: 100);
-      for (final alias in food.aliases) {
-        final s = _matchScore(_normalize(alias), q, exact: 95);
-        if (s > score) score = s;
-      }
-      final brand = food.brand;
-      if (brand != null) {
-        final s = _matchScore(_normalize(brand), q, exact: 70);
+      final name = _normalize(food.name);
+      final aliases = [for (final a in food.aliases) _normalize(a)];
+      final brand = food.brand == null ? null : _normalize(food.brand!);
+      var score = 0.0;
+      for (final (i, q) in terms.indexed) {
+        // 展開的中文關鍵字是間接命中，基準分比原查詢低 10。
+        final penalty = i == 0 ? 0.0 : 10.0;
+        var s = _matchScore(name, q, exact: 100 - penalty);
+        for (final alias in aliases) {
+          final a = _matchScore(alias, q, exact: 95 - penalty);
+          if (a > s) s = a;
+        }
+        if (brand != null) {
+          final b = _matchScore(brand, q, exact: 70 - penalty);
+          if (b > s) s = b;
+        }
+        // 較長的關鍵字較具體（雞胸 > 雞），同分時排前面。
+        if (i > 0 && s > 0) s += q.length * 2;
         if (s > score) score = s;
       }
       if (score <= 0) continue;

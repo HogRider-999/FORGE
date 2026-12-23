@@ -600,6 +600,125 @@ class ProgramRepository {
     }
   }
 
+  /// Copy one template exercise directly below the original, same targets.
+  void duplicateTemplateExercise(
+    String templateId,
+    String itemId,
+    String newId,
+  ) {
+    if (newId.trim().isEmpty) throw ArgumentError('Exercise copy ID required');
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireEditableTemplate(templateId);
+      final rows = db.select(
+        'SELECT * FROM template_exercises WHERE id=? AND template_id=?',
+        [itemId, templateId],
+      );
+      if (rows.isEmpty) throw StateError('Template exercise not found');
+      final source = rows.first;
+      db.execute(
+        'UPDATE template_exercises SET position=position+1 WHERE template_id=? AND position>?',
+        [templateId, source['position']],
+      );
+      db.execute(
+        'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
+        [
+          newId,
+          templateId,
+          source['exercise_id'],
+          (source['position'] as int) + 1,
+          source['target_sets'],
+          source['target_reps_min'],
+          source['target_reps_max'],
+        ],
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Copy a training day (with its exercises) below the original.
+  /// Schedule assignments are not copied; the copy starts unscheduled.
+  void duplicateTemplate(
+    String programId,
+    String templateId,
+    String newId,
+    String name,
+  ) {
+    if (newId.trim().isEmpty || name.trim().isEmpty) {
+      throw ArgumentError('Template ID and name required');
+    }
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      final rows = db.select(
+        '''SELECT t.* FROM workout_templates t JOIN programs p ON p.id=t.program_id
+        WHERE t.id=? AND t.program_id=? AND t.archived=0 AND p.archived=0''',
+        [templateId, programId],
+      );
+      if (rows.isEmpty) throw StateError('Template unavailable');
+      final source = rows.first;
+      db.execute(
+        'UPDATE workout_templates SET position=position+1 WHERE program_id=? AND position>?',
+        [programId, source['position']],
+      );
+      db.execute(
+        'INSERT INTO workout_templates(id,program_id,name,position,note) VALUES(?,?,?,?,?)',
+        [
+          newId,
+          programId,
+          name.trim(),
+          (source['position'] as int) + 1,
+          source['note'],
+        ],
+      );
+      for (final item in db.select(
+        'SELECT * FROM template_exercises WHERE template_id=? ORDER BY position',
+        [templateId],
+      )) {
+        db.execute(
+          'INSERT INTO template_exercises(id,template_id,exercise_id,position,target_sets,target_reps_min,target_reps_max) VALUES(?,?,?,?,?,?,?)',
+          [
+            const Uuid().v4(),
+            newId,
+            item['exercise_id'],
+            item['position'],
+            item['target_sets'],
+            item['target_reps_min'],
+            item['target_reps_max'],
+          ],
+        );
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Add [delta] sets to every exercise in a day, clamped to 1–20 each.
+  void adjustAllTargetSets(String templateId, int delta) {
+    if (delta == 0) return;
+    final db = database._db;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      _requireEditableTemplate(templateId);
+      db.execute(
+        '''UPDATE template_exercises
+        SET target_sets=MIN(20, MAX(1, target_sets + ?))
+        WHERE template_id=?''',
+        [delta, templateId],
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
   void _requireEditableTemplate(String templateId) {
     if (database._db
         .select(

@@ -15,6 +15,29 @@ import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
 import '../../wellness/presentation/metrics_page.dart';
 
+/// "1 set" / "3 sets" in English; Traditional Chinese needs no plural form.
+String _plural(
+  BuildContext context,
+  int count,
+  String singular,
+  String plural,
+  String zh,
+) => '$count ${tr(context, count == 1 ? singular : plural, zh)}';
+
+String _weekdayName(BuildContext context, int weekday) => tr(
+  context,
+  const [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ][weekday - 1],
+  const ['週一', '週二', '週三', '週四', '週五', '週六', '週日'][weekday - 1],
+);
+
 class TrainingDashboard extends StatefulWidget {
   const TrainingDashboard({
     super.key,
@@ -258,7 +281,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${items.length} ${t("exercises", "個動作")} · ${items.fold<int>(0, (sum, x) => sum + x.$3)} ${t("sets", "組")}',
+                      '${_plural(c, items.length, 'exercise', 'exercises', '個動作')} · ${_plural(c, items.fold<int>(0, (sum, x) => sum + x.$3), 'set', 'sets', '組')}',
                     ),
                     if (template != null)
                       Text(
@@ -399,6 +422,70 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         ? <WorkoutExercise>[]
         : workouts.exercises(active.id);
     final sets = [for (final x in exercises) ...workouts.sets(x.id)];
+    // Latest workout finished today (local date), for the completed state.
+    final finishedToday = active != null
+        ? null
+        : workouts.history().where((h) {
+            final done = h.finishedAt?.toLocal();
+            return done != null &&
+                done.year == now.year &&
+                done.month == now.month &&
+                done.day == now.day;
+          }).firstOrNull;
+    final finishedSets = finishedToday == null
+        ? 0
+        : [
+            for (final x in workouts.exercises(finishedToday.id))
+              ...workouts.sets(x.id),
+          ].where((x) => x.completed).length;
+    final finishedMinutes = finishedToday?.finishedAt == null
+        ? 0
+        : finishedToday!.finishedAt!
+              .difference(finishedToday.startedAt)
+              .inMinutes;
+    // Next scheduled session after today, as a hint under the completed
+    // state (and on rest days).
+    String? nextHint;
+    if (current != null) {
+      final templates = {
+        for (final x in programs.templates(current.id)) x.id: x,
+      };
+      final slots = programs.slots(current.id);
+      if (current.schedule == ProgramSchedule.weekly) {
+        for (var ahead = 1; ahead <= 7 && nextHint == null; ahead++) {
+          final date = DateTime(now.year, now.month, now.day + ahead);
+          final next = slots
+              .where((x) => x.weekday == date.weekday && !x.isRest)
+              .firstOrNull;
+          final template = templates[next?.templateId];
+          if (template != null) {
+            nextHint =
+                '${t('Next', '下一堂')} · ${_weekdayName(context, date.weekday)} · ${labels.day(template)}';
+          }
+        }
+      } else if (current.schedule == ProgramSchedule.rotating &&
+          slots.isNotEmpty) {
+        final ordered = [...slots]
+          ..sort((a, b) => a.position.compareTo(b.position));
+        final start = ordered.indexWhere(
+          (x) => x.position == current.cyclePosition,
+        );
+        for (var step = 1; step <= ordered.length; step++) {
+          final next = ordered[(start + step) % ordered.length];
+          final template = templates[next.templateId];
+          if (!next.isRest && template != null) {
+            nextHint = '${t('Next', '下一堂')} · ${labels.day(template)}';
+            break;
+          }
+        }
+      }
+    }
+    final nickname = (account['nickname'] ?? '').trim();
+    final greeting = now.hour < 12
+        ? t('Good morning', '早安')
+        : now.hour < 18
+        ? t('Good afternoon', '午安')
+        : t('Good evening', '晚安');
     final theme = Theme.of(context), c = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final purple = dark ? const Color(0xffc1acff) : const Color(0xff6746ab);
@@ -513,6 +600,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           ),
                         ),
                         Text(local.formatMediumDate(now), style: small),
+                        Text(
+                          nickname.isEmpty
+                              ? greeting
+                              : '$greeting${t(', ', '，')}$nickname',
+                          style: small,
+                        ),
                       ],
                     ),
                   ),
@@ -566,7 +659,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         )
                       else if (account['weeks']!.isNotEmpty)
                         Text(
-                          '${account["weeks"]} ${t("weeks", "週")}',
+                          _plural(
+                            context,
+                            int.tryParse(account['weeks']!) ?? 0,
+                            'week',
+                            'weeks',
+                            '週',
+                          ),
                           style: small,
                         ),
                     ],
@@ -590,11 +689,29 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 ],
                 if (programName.isNotEmpty || goal.isNotEmpty || begin != null)
                   const SizedBox(height: 12),
+                if (finishedToday != null)
+                  Row(
+                    children: [
+                      Icon(Icons.check_circle, color: c.primary, size: 20),
+                      const SizedBox(width: 6),
+                      Text(
+                        t('Completed today', '今日已完成'),
+                        style: TextStyle(
+                          color: c.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 Text(
                   active != null
                       ? active.templateName ?? t('Free workout', '自由訓練')
+                      : finishedToday != null
+                      ? finishedToday.templateName ?? t('Free workout', '自由訓練')
                       : scheduled != null
-                      ? labels.day(scheduled)
+                      ? (current?.schedule == ProgramSchedule.weekly
+                            ? '${_weekdayName(context, now.weekday)} · ${labels.day(scheduled)}'
+                            : labels.day(scheduled))
                       : (slot?.isRest == true
                             ? s.restDay
                             : t('Choose a workout', '選擇訓練')),
@@ -607,27 +724,71 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 Text(
                   active != null
                       ? '${sets.where((x) => x.completed).length} / ${sets.length} ${t("sets completed", "組完成")}'
+                      : finishedToday != null
+                      ? '${_plural(context, finishedSets, 'set', 'sets', '組')} · $finishedMinutes ${t('min', '分鐘')}'
                       : plan.isEmpty
                       ? t('From program or free workout', '課表或自由訓練')
-                      : '${plan.length} ${t("exercises", "個動作")} · ${plan.fold<int>(0, (a, x) => a + x.targetSets)} ${t("sets", "組")}',
+                      : '${_plural(context, plan.length, 'exercise', 'exercises', '個動作')} · ${_plural(context, plan.fold<int>(0, (a, x) => a + x.targetSets), 'set', 'sets', '組')}',
                   style: small,
                 ),
+                if (nextHint != null &&
+                    (finishedToday != null || slot?.isRest == true)) ...[
+                  const SizedBox(height: 4),
+                  Text(nextHint, style: small),
+                ],
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
+                if (finishedToday != null)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    onPressed: opening ? null : choose,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(t('Choose workout', '選擇訓練')),
+                  )
+                else ...[
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    onPressed: opening
+                        ? null
+                        : active != null
+                        ? choose
+                        : scheduled != null
+                        ? () => train(
+                            scheduled.id,
+                            items: [
+                              for (final x in plan)
+                                (
+                                  x.id,
+                                  movementLabel(context, x.exerciseId, x.name),
+                                  x.targetSets,
+                                ),
+                            ],
+                          )
+                        : choose,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(
+                      active != null
+                          ? s.resumeWorkout
+                          : scheduled != null
+                          ? '${t('Start', '開始')} ${labels.day(scheduled)}'
+                          : t('Choose workout', '選擇訓練'),
                     ),
                   ),
-                  onPressed: opening ? null : choose,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    active == null
-                        ? t('Choose workout', '選擇訓練')
-                        : s.resumeWorkout,
-                  ),
-                ),
+                  if (scheduled != null)
+                    TextButton(
+                      onPressed: opening ? null : choose,
+                      child: Text(t('Choose workout', '選擇訓練')),
+                    ),
+                ],
               ], ridge: true),
               card(0xff181918, () => nutrition(), [
                 label(
@@ -689,7 +850,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             children: [
                               Text(m.$1, style: small),
                               Text(
-                                '${number(m.$2)} g',
+                                m.$3 == null
+                                    ? '${number(m.$2)} g'
+                                    : '${number(m.$2)} / ${number(m.$3!)} g',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -709,6 +872,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ),
                   ],
                 ),
+                if (target == null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => nutrition('wizard'),
+                    icon: const Icon(Icons.flag_outlined, size: 17),
+                    label: Text(t('Set nutrition targets', '設定營養目標')),
+                  ),
+                ],
               ]),
               card(
                 0xff1b1b24,
