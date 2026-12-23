@@ -82,7 +82,7 @@ void main() {
     final check = updates.check(context);
     await tester.pumpAndSettle();
     expect(find.text('Update available'), findsOneWidget);
-    await tester.tap(find.text('Later'));
+    await tester.tap(find.text('Skip this time'));
     await tester.pumpAndSettle();
     await check;
     await updates.check(context);
@@ -90,7 +90,7 @@ void main() {
     expect(downloads, isEmpty);
     await tester.tap(find.text('Check for updates'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Download APK'));
+    await tester.tap(find.text('Download now'));
     await tester.pumpAndSettle();
     expect(downloads, [22]);
     expect(find.text('Downloads'), findsOneWidget);

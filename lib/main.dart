@@ -97,6 +97,7 @@ class ForgeApp extends StatefulWidget {
 
 class _ForgeAppState extends State<ForgeApp> {
   final updates = AppUpdates();
+  final navigatorKey = GlobalKey<NavigatorState>();
   late ThemeMode mode;
   int restoreEpoch = 0;
   int accountEpoch = 0;
@@ -129,6 +130,11 @@ class _ForgeAppState extends State<ForgeApp> {
             .where((m) => m.name == widget.database.preference('theme'))
             .firstOrNull ??
         ThemeMode.dark;
+    // Check for a newer Android release as soon as the app opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = navigatorKey.currentContext;
+      if (context != null) updates.check(context);
+    });
   }
 
   @override
@@ -139,6 +145,7 @@ class _ForgeAppState extends State<ForgeApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: navigatorKey,
     key: ValueKey(accountEpoch),
     locale: locale,
     title: 'FORGE',

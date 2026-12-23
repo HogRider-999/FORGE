@@ -95,11 +95,11 @@ class AppUpdates {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr(ctx, 'Later', '稍後再說')),
+              child: Text(tr(ctx, 'Skip this time', '跳過這次')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr(ctx, 'Download APK', '下載 APK')),
+              child: Text(tr(ctx, 'Download now', '現在下載')),
             ),
           ],
         ),
