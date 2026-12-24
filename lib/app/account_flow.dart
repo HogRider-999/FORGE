@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/forge_components.dart';
-import '../core/today_art.dart';
 import '../infrastructure/forge_database.dart';
 
 /// Toggle between English and Traditional Chinese, reporting failures.
@@ -240,7 +239,7 @@ class _AccountFlowState extends State<AccountFlow> {
           side: BorderSide(color: selected ? c.primary : c.outlineVariant),
           borderRadius: BorderRadius.circular(16),
         ),
-        color: selected ? c.primary.withValues(alpha: .09) : c.surface,
+        color: c.surface,
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           key: id == null ? null : ValueKey(id),
@@ -250,22 +249,16 @@ class _AccountFlowState extends State<AccountFlow> {
             horizontal: 16,
             vertical: 4,
           ),
-          leading: Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.primary.withValues(
-                alpha: Theme.of(context).brightness == Brightness.dark
-                    ? .15
-                    : .1,
+          leading: SizedBox(
+            width: 28,
+            child: Center(
+              child: IconTheme(
+                data: IconThemeData(
+                  color: selected ? c.primary : c.onSurfaceVariant,
+                  size: 22,
+                ),
+                child: icon,
               ),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: c.primary.withValues(alpha: .25)),
-            ),
-            child: IconTheme(
-              data: IconThemeData(color: c.primary, size: 22),
-              child: icon,
             ),
           ),
           title: Text(
@@ -285,94 +278,33 @@ class _AccountFlowState extends State<AccountFlow> {
 
   List<Widget> login() {
     void enter() => jump(-1);
+    final c = Theme.of(context).colorScheme;
     return [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xff22301a), Color(0xff141a10)],
-            ),
-          ),
-          child: CustomPaint(
-            painter: const RidgeArt(),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 24, 18, 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 38,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.1,
-                      height: 1.12,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    t(
-                      'Your whole day on one screen — workout, food and sleep, no account needed.',
-                      '訓練、飲食與睡眠都在同一個畫面，免帳號就能開始。',
-                    ),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .78),
-                      fontSize: 14,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final chip in [
-                        (Icons.fitness_center, t('Training', '訓練')),
-                        (Icons.restaurant_outlined, t('Nutrition', '營養')),
-                        (Icons.bedtime_outlined, t('Sleep', '睡眠')),
-                      ])
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .09),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: .2),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                chip.$1,
-                                size: 15,
-                                color: const Color(0xffc6f16d),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                chip.$2,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+      const SizedBox(height: 8),
+      Text(
+        t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
+        style: const TextStyle(
+          fontSize: 38,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -1.1,
+          height: 1.12,
+        ),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        t(
+          'Your whole day on one screen — workout, food and sleep, no account needed.',
+          '訓練、飲食與睡眠都在同一個畫面，免帳號就能開始。',
+        ),
+        style: TextStyle(color: c.onSurfaceVariant, fontSize: 14, height: 1.45),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        '${t('Training', '訓練')} · ${t('Nutrition', '營養')} · ${t('Sleep', '睡眠')}',
+        style: TextStyle(
+          color: c.onSurfaceVariant,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
       const SizedBox(height: 14),

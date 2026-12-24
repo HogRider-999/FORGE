@@ -128,17 +128,17 @@ class _ProgressPageState extends State<ProgressPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 8,
+          spacing: 16,
           children: [
-            ChoiceChip(
-              label: Text(tr(context, 'Max load', '最高重量')),
+            _TextChoice(
+              label: tr(context, 'Max load', '最高重量'),
               selected: !estimatedMax,
-              onSelected: (_) => setState(() => estimatedMax = false),
+              onTap: () => setState(() => estimatedMax = false),
             ),
-            ChoiceChip(
-              label: const Text('e1RM'),
+            _TextChoice(
+              label: 'e1RM',
               selected: estimatedMax,
-              onSelected: (_) => setState(() => estimatedMax = true),
+              onTap: () => setState(() => estimatedMax = true),
             ),
           ],
         ),
@@ -178,89 +178,55 @@ class _ProgressPageState extends State<ProgressPage> {
               final pct = points.first.$2 > 0
                   ? delta / points.first.$2 * 100
                   : 0.0;
-              Widget stat(String label, String value, {IconData? icon}) =>
+              Widget stat(String label, String value, {Color? color}) =>
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(label, style: theme.textTheme.bodySmall),
+                        Text(
+                          label,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            if (icon != null) ...[
-                              Icon(icon, size: 16, color: colors.primary),
-                              const SizedBox(width: 2),
-                            ],
-                            Flexible(
-                              child: Text(
-                                value,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
                         ),
                       ],
                     ),
                   );
-              return Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.primary.withValues(alpha: .16),
-                      colors.primary.withValues(alpha: .04),
-                    ],
+              if (points.length == 1) {
+                return Text(
+                  tr(
+                    context,
+                    'First record: ${format(latest)} kg. Log this exercise again to see your change.',
+                    '第一筆紀錄：${format(latest)} kg。再記錄一次這個動作，就能看到變化。',
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: .35),
+                  style: theme.textTheme.bodyMedium,
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  stat(tr(context, 'Latest', '最近'), '${format(latest)} kg'),
+                  stat(tr(context, 'Best', '最佳'), '${format(best)} kg'),
+                  stat(
+                    tr(context, 'Change', '變化'),
+                    '${delta > 0
+                        ? '+'
+                        : delta < 0
+                        ? '−'
+                        : '±'}${format(delta.abs())} kg (${pct.abs().toStringAsFixed(0)}%)',
+                    color: delta == 0 ? null : colors.primary,
                   ),
-                ),
-                child: points.length == 1
-                    ? Row(
-                        children: [
-                          Icon(Icons.flag_outlined, color: colors.primary),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              tr(
-                                context,
-                                'First record: ${format(latest)} kg. Log this exercise again to see your change.',
-                                '第一筆紀錄：${format(latest)} kg。再記錄一次這個動作，就能看到變化。',
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          stat(
-                            tr(context, 'Latest', '最近'),
-                            '${format(latest)} kg',
-                          ),
-                          stat(tr(context, 'Best', '最佳'), '${format(best)} kg'),
-                          stat(
-                            tr(context, 'Change', '變化'),
-                            '${delta > 0
-                                ? '+'
-                                : delta < 0
-                                ? '−'
-                                : '±'}${format(delta.abs())} kg (${pct.abs().toStringAsFixed(0)}%)',
-                            icon: delta > 0
-                                ? Icons.trending_up
-                                : delta < 0
-                                ? Icons.trending_down
-                                : Icons.trending_flat,
-                          ),
-                        ],
-                      ),
+                ],
               );
             },
           ),
@@ -306,13 +272,10 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
             if (all.isEmpty) ...[
               const SizedBox(height: 12),
-              ForgePanel(
-                child: Row(
-                  children: [
-                    Icon(Icons.flag_outlined, color: colors.primary),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(s.progressEmptyCta)),
-                  ],
+              Text(
+                s.progressEmptyCta,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -346,13 +309,10 @@ class _ProgressPageState extends State<ProgressPage> {
                                 ? Duration.zero
                                 : const Duration(milliseconds: 220),
                             curve: Curves.easeOut,
-                            height: i == tab ? 3 : 2,
-                            decoration: BoxDecoration(
-                              color: i == tab
-                                  ? colors.primary
-                                  : colors.outlineVariant,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
+                            height: 2,
+                            color: i == tab
+                                ? colors.primary
+                                : colors.outlineVariant,
                           ),
                         ],
                       ),
@@ -363,21 +323,19 @@ class _ProgressPageState extends State<ProgressPage> {
             const SizedBox(height: 16),
             if (tab != 1) ...[
               Wrap(
-                spacing: 8,
+                spacing: 16,
                 children: [
                   for (final d in [7, 30, 90, 0])
-                    ChoiceChip(
-                      label: Text(
-                        d == 0
-                            ? tr(context, 'All', '全部')
-                            : d == 7
-                            ? '1W'
-                            : d == 30
-                            ? '1M'
-                            : '3M',
-                      ),
+                    _TextChoice(
+                      label: d == 0
+                          ? tr(context, 'All', '全部')
+                          : d == 7
+                          ? '1W'
+                          : d == 30
+                          ? '1M'
+                          : '3M',
                       selected: range == d,
-                      onSelected: (_) => setState(() => range = d),
+                      onTap: () => setState(() => range = d),
                     ),
                 ],
               ),
@@ -414,129 +372,119 @@ class _ProgressPageState extends State<ProgressPage> {
                   ];
                   final active14 = last14.where(trainedDays.contains).length;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: ForgePanel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(ctx, 'This week', '本週'),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${week.length} ${tr(ctx, week.length == 1 ? 'session' : 'sessions', '堂')} · $weekMinutes min · '
-                            '$active14/14 ${tr(ctx, 'active days', '天有訓練')}',
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (final d in last14)
-                                Tooltip(
-                                  message: '${d.month}/${d.day}',
-                                  child: AnimatedContainer(
-                                    duration:
-                                        MediaQuery.disableAnimationsOf(context)
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 300),
-                                    width: 18,
-                                    height: 18,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: trainedDays.contains(d)
-                                          ? colors.primary
-                                          : colors.surfaceContainerHighest,
-                                      border: d == today
-                                          ? Border.all(
-                                              color: colors.primary,
-                                              width: 2,
-                                            )
-                                          : null,
-                                    ),
-                                    child: trainedDays.contains(d)
-                                        ? Icon(
-                                            Icons.check,
-                                            size: 12,
-                                            color: colors.onPrimary,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(ctx, 'This week', '本週'),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${week.length} ${tr(ctx, week.length == 1 ? 'session' : 'sessions', '堂')} · $weekMinutes min · '
+                          '$active14/14 ${tr(ctx, 'active days', '天有訓練')}',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final d in last14)
+                              Tooltip(
+                                message: '${d.month}/${d.day}',
+                                child: AnimatedContainer(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 300),
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: trainedDays.contains(d)
+                                        ? colors.primary
+                                        : colors.surfaceContainerHighest,
+                                    border: d == today
+                                        ? Border.all(
+                                            color: colors.primary,
+                                            width: 1.5,
                                           )
                                         : null,
                                   ),
                                 ),
-                            ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          tr(
+                            ctx,
+                            'Filled = trained · ring = today (last 14 days)',
+                            '實心＝有訓練 · 外圈＝今天（近 14 天）',
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            tr(
-                              ctx,
-                              'Filled = trained · ring = today (last 14 days)',
-                              '實心＝有訓練 · 外圈＝今天（近 14 天）',
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   );
                 },
               ),
-              LayoutBuilder(
-                builder: (_, b) => Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final m in [
-                      (
-                        s.finishedSessions,
-                        '${sessions.length}',
-                        Icons.event_available_outlined,
-                      ),
-                      (s.finishedSets, '$sets', Icons.layers_outlined),
-                      (
-                        tr(context, 'Training time', '訓練時間'),
-                        '$minutes min',
-                        Icons.timer_outlined,
-                      ),
-                      (
-                        tr(context, 'Working volume', '正式組訓練量'),
-                        '${format(volume)} kg',
-                        Icons.fitness_center,
-                      ),
-                    ])
-                      SizedBox(
-                        width: (b.maxWidth - 12) / 2,
-                        child: ForgePanel(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(m.$3, size: 16, color: colors.primary),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      m.$1,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                m.$2,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
+              const Divider(height: 1),
+              Builder(
+                builder: (context) {
+                  final stats = [
+                    (s.finishedSessions, '${sessions.length}'),
+                    (s.finishedSets, '$sets'),
+                    (tr(context, 'Training time', '訓練時間'), '$minutes min'),
+                    (
+                      tr(context, 'Working volume', '正式組訓練量'),
+                      '${format(volume)} kg',
+                    ),
+                  ];
+                  Widget cell((String, String) m) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.$1,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                        const SizedBox(height: 4),
+                        Text(
+                          m.$2,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  return Column(
+                    children: [
+                      for (var i = 0; i < stats.length; i += 2) ...[
+                        if (i > 0) const Divider(height: 1),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: cell(stats[i])),
+                            Expanded(
+                              child: i + 1 < stats.length
+                                  ? cell(stats[i + 1])
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 20),
               ForgeSection(title: tr(context, 'Strength progress', '力量進度')),
@@ -559,11 +507,11 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
             if (tab == 1) ...[
               ForgeSection(title: s.history),
-              if (all.isEmpty) ForgePanel(child: Text(s.noHistory)),
+              if (all.isEmpty)
+                Text(s.noHistory, style: theme.textTheme.bodySmall),
               for (final x in all) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.fitness_center),
                   title: Text(x.templateName ?? s.history),
                   subtitle: Text(
                     MaterialLocalizations.of(context)
@@ -592,40 +540,28 @@ class _ProgressPageState extends State<ProgressPage> {
                 title: tr(context, 'Heaviest completed sets', '最重完成組'),
               ),
               if (records.isEmpty)
-                ForgePanel(
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.emoji_events_outlined,
-                        color: colors.primary,
-                        size: 28,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(
+                        context,
+                        'Log weighted sets to see records.',
+                        '完成重量訓練組後會顯示紀錄。',
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr(
-                                context,
-                                'Log weighted sets to see records.',
-                                '完成重量訓練組後會顯示紀錄。',
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              tr(
-                                context,
-                                'Your heaviest set for each exercise will be celebrated here.',
-                                '每個動作的最重一組，都會在這裡被記錄下來。',
-                              ),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tr(
+                        context,
+                        'Your heaviest set for each exercise will be celebrated here.',
+                        '每個動作的最重一組，都會在這裡被記錄下來。',
                       ),
-                    ],
-                  ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               if (records.isNotEmpty)
                 Builder(
@@ -640,111 +576,54 @@ class _ProgressPageState extends State<ProgressPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                colors.primary.withValues(alpha: .28),
-                                colors.primary.withValues(alpha: .06),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: colors.primary.withValues(alpha: .45),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: colors.primary,
-                                ),
-                                child: Icon(
-                                  Icons.emoji_events,
-                                  color: colors.onPrimary,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tr(context, 'Top PR', '最高紀錄'),
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(color: colors.primary),
-                                    ),
-                                    Text(
-                                      top.name,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                    Text(
-                                      '${format(top.kg)} kg × ${top.reps}',
-                                      style: theme.textTheme.headlineSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                        Text(
+                          tr(context, 'Top PR', '最高紀錄'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(top.name, style: theme.textTheme.titleMedium),
+                        Text(
+                          '${format(top.kg)} kg × ${top.reps}',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         for (var i = 1; i < ranked.length; i++) ...[
+                          const Divider(height: 1),
                           Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: colors.primary.withValues(
-                                    alpha: .14,
-                                  ),
+                                SizedBox(
+                                  width: 32,
                                   child: Text(
                                     '${i + 1}',
-                                    style: TextStyle(
-                                      color: colors.primary,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(ranked[i].name),
-                                      const SizedBox(height: 6),
-                                      LinearProgressIndicator(
-                                        value: top.kg == 0
-                                            ? 0
-                                            : ranked[i].kg / top.kg,
-                                        minHeight: 5,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                Expanded(child: Text(ranked[i].name)),
                                 const SizedBox(width: 12),
                                 Text(
                                   '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
-                                  style: theme.textTheme.labelLarge,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const Divider(height: 1),
                         ],
                       ],
                     );
@@ -753,34 +632,34 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
             if (tab == 3) ...[
               ForgeSection(title: tr(context, 'Training intensity', '訓練強度')),
-              ForgePanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.nonWarmupSetCount(workingSets),
-                      style: theme.textTheme.titleMedium,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.nonWarmupSetCount(workingSets),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  Text(
+                    '$failureSets ${tr(context, 'marked failure', '標記力竭')}'
+                    '${workingSets == 0 ? '' : ' · ${(failureSets / workingSets * 100).round()}%'}',
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: workingSets == 0 ? 0 : failureSets / workingSets,
+                    minHeight: 4,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                  Text(
+                    tr(
+                      context,
+                      'Recorded flags, not a recovery or stimulus score.',
+                      '實際紀錄標記，不代表恢復或刺激評分。',
                     ),
-                    Text(
-                      '$failureSets ${tr(context, 'marked failure', '標記力竭')}'
-                      '${workingSets == 0 ? '' : ' · ${(failureSets / workingSets * 100).round()}%'}',
-                    ),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: workingSets == 0 ? 0 : failureSets / workingSets,
-                    ),
-                    Text(
-                      tr(
-                        context,
-                        'Recorded flags, not a recovery or stimulus score.',
-                        '實際紀錄標記，不代表恢復或刺激評分。',
-                      ),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(s.rpeHint, style: theme.textTheme.bodySmall),
-                  ],
-                ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(s.rpeHint, style: theme.textTheme.bodySmall),
+                ],
               ),
               const SizedBox(height: 18),
               ForgeSection(
@@ -814,6 +693,8 @@ class _ProgressPageState extends State<ProgressPage> {
                       const SizedBox(height: 6),
                       LinearProgressIndicator(
                         value: workingSets == 0 ? 0 : m.value / workingSets,
+                        minHeight: 4,
+                        backgroundColor: colors.surfaceContainerHighest,
                       ),
                     ],
                   ),
@@ -823,14 +704,13 @@ class _ProgressPageState extends State<ProgressPage> {
                 title: tr(context, 'Completed sets by exercise', '各動作完成組數'),
               ),
               if (counts.isEmpty)
-                ForgePanel(
-                  child: Text(
-                    tr(
-                      context,
-                      'Complete a workout to see analysis.',
-                      '完成訓練後即可查看分析。',
-                    ),
+                Text(
+                  tr(
+                    context,
+                    'Complete a workout to see analysis.',
+                    '完成訓練後即可查看分析。',
                   ),
+                  style: theme.textTheme.bodySmall,
                 ),
               for (final e
                   in (counts.entries.toList()
@@ -852,13 +732,49 @@ class _ProgressPageState extends State<ProgressPage> {
                         value:
                             e.value /
                             counts.values.reduce((a, b) => a > b ? a : b),
-                        borderRadius: BorderRadius.circular(4),
+                        minHeight: 4,
+                        backgroundColor: colors.surfaceContainerHighest,
                       ),
                     ],
                   ),
                 ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Plain text selector: bold + underline when selected, no pill.
+class _TextChoice extends StatelessWidget {
+  const _TextChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return InkWell(
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? c.primary : c.onSurfaceVariant,
+            decoration: selected ? TextDecoration.underline : null,
+            decorationColor: c.primary,
+            decorationThickness: 2,
+          ),
         ),
       ),
     );

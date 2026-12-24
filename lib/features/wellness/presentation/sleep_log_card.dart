@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
 import '../../../infrastructure/forge_database.dart';
-import '../../../core/today_art.dart';
 
 class SleepLogCard extends StatefulWidget {
   const SleepLogCard({
@@ -23,34 +22,8 @@ class SleepLogCard extends StatefulWidget {
   State<SleepLogCard> createState() => _SleepLogCardState();
 }
 
-class _SleepLogCardState extends State<SleepLogCard>
-    with SingleTickerProviderStateMixin {
-  late final breath = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncBreath();
-  }
-
-  void syncBreath() {
-    if (_active && !MediaQuery.disableAnimationsOf(context)) {
-      if (!breath.isAnimating) {
-        breath.repeat(reverse: true);
-      }
-    } else {
-      breath.reset();
-    }
-  }
-
+class _SleepLogCardState extends State<SleepLogCard> {
   Timer? _ticker;
-  int _minute = minuteNow();
-  static int minuteNow() {
-    final d = DateTime.now();
-    return d.hour * 60 + d.minute;
-  }
 
   SleepLogState? _data;
   bool get _active => _data?.startedAt != null;
@@ -61,13 +34,8 @@ class _SleepLogCardState extends State<SleepLogCard>
     super.initState();
     _load();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      final minute = minuteNow();
-      if (mounted &&
-          (_active || minute != _minute) &&
-          TickerMode.valuesOf(context).enabled) {
-        setState(() {
-          _minute = minute;
-        });
+      if (mounted && _active && TickerMode.valuesOf(context).enabled) {
+        setState(() {});
       }
     });
   }
@@ -88,7 +56,6 @@ class _SleepLogCardState extends State<SleepLogCard>
 
   @override
   void dispose() {
-    breath.dispose();
     _ticker?.cancel();
 
     super.dispose();
@@ -118,7 +85,6 @@ class _SleepLogCardState extends State<SleepLogCard>
         _repo.start(now);
       }
       setState(_load);
-      syncBreath();
 
       final day = stopping
           ? _data?.sessions.firstOrNull?.day
@@ -201,170 +167,128 @@ class _SleepLogCardState extends State<SleepLogCard>
             .formatTimeOfDay(TimeOfDay.fromDateTime(d.toLocal()));
     final bed = widget.database.preference('rhythm_bed') ?? '';
     final wake = widget.database.preference('rhythm_wake') ?? '';
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: CustomPaint(
-            painter: MoonArt(minute: _minute),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 121, 18, 17),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    _active ? tr(context, 'Sleeping', '睡眠計時') : _date(day),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xffe1d4fa),
-                      fontSize: 13,
-                    ),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      _active
-                          ? _clock(elapsed)
-                          : metric == null && sessions.isEmpty
-                          ? '—'
-                          : '${minutes ~/ 60} h ${minutes % 60} min',
-                      style: const TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -1,
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  if (!_active && metric == null && sessions.isEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      tr(
-                        context,
-                        'No sleep logged for this day yet',
-                        '這天還沒有睡眠紀錄',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xffbbb0d4),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: ((_active ? elapsed.inMinutes : minutes) / 480)
-                            .clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: Colors.white.withValues(alpha: .16),
-                        color: const Color(0xffc2a5ff),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr(
-                        context,
-                        '${((_active ? elapsed.inMinutes : minutes) / 480 * 100).clamp(0, 999).round()}% of 8h goal',
-                        '8 小時目標的 ${((_active ? elapsed.inMinutes : minutes) / 480 * 100).clamp(0, 999).round()}%',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xffd9cdf5),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      overlayColor: Colors.transparent,
-                      backgroundColor: const Color(0xffc2a5ff),
-                      foregroundColor: const Color(0xff25163d),
-                      minimumSize: const Size(0, 46),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    key: const ValueKey('sleep-owl'),
-                    onPressed: _toggle,
-                    icon: ScaleTransition(
-                      scale: Tween<double>(begin: 1, end: 1.08).animate(breath),
-                      child: Icon(
-                        _active ? Icons.stop_rounded : Icons.bedtime_outlined,
-                      ),
-                    ),
-                    label: Text(action),
-                  ),
-                ],
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final shownMinutes = _active ? elapsed.inMinutes : minutes;
+    final hasData = _active || metric != null || sessions.isNotEmpty;
+    return ForgePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _active ? tr(context, 'Sleeping', '睡眠計時') : _date(day),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _active
+                  ? _clock(elapsed)
+                  : !hasData
+                  ? '—'
+                  : '${minutes ~/ 60} h ${minutes % 60} min',
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
-        ),
-        if (bed.isNotEmpty || wake.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Wrap(
+          const SizedBox(height: 8),
+          if (!hasData)
+            Text(
+              tr(context, 'No sleep logged for this day yet', '這天還沒有睡眠紀錄'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            LinearProgressIndicator(
+              value: (shownMinutes / 480).clamp(0.0, 1.0),
+              minHeight: 4,
+              backgroundColor: c.surfaceContainerHighest,
+              color: c.primary,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr(
+                context,
+                '${(shownMinutes / 480 * 100).clamp(0, 999).round()}% of 8h goal',
+                '8 小時目標的 ${(shownMinutes / 480 * 100).clamp(0, 999).round()}%',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              overlayColor: Colors.transparent,
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            key: const ValueKey('sleep-owl'),
+            onPressed: _toggle,
+            child: Text(action),
+          ),
+          if (bed.isNotEmpty || wake.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
               spacing: 16,
               runSpacing: 6,
               children: [
                 if (bed.isNotEmpty)
-                  Text('${tr(context, "Target bedtime", "預計就寢")} $bed'),
+                  Text(
+                    '${tr(context, "Target bedtime", "預計就寢")} $bed',
+                    style: theme.textTheme.bodySmall,
+                  ),
                 if (wake.isNotEmpty)
-                  Text('${tr(context, "Target wake-up", "預計起床")} $wake'),
+                  Text(
+                    '${tr(context, "Target wake-up", "預計起床")} $wake',
+                    style: theme.textTheme.bodySmall,
+                  ),
               ],
             ),
-          ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xff1c172b),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xff362d49)),
-          ),
-          child: Row(
+          ],
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final x in [
                 (
                   tr(context, 'Latest bedtime', '最近入睡'),
                   _active ? data.startedAt : latest?.startedAt,
-                  Icons.bedtime_outlined,
                 ),
                 (
                   tr(context, 'Wake up', '起床'),
                   _active ? null : latest?.endedAt,
-                  Icons.wb_sunny_outlined,
                 ),
               ])
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(x.$3, size: 14, color: const Color(0xffc2a5ff)),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              x.$1,
-                              style: const TextStyle(
-                                color: Color(0xffbbb0d4),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        x.$1,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.onSurfaceVariant,
+                        ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Text(
                         x.$2 == null ? '—' : clock(x.$2!),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
+                        style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -372,8 +296,8 @@ class _SleepLogCardState extends State<SleepLogCard>
                 ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

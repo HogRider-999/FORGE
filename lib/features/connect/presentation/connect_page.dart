@@ -163,59 +163,15 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
             ),
             const SizedBox(height: 12),
-            // Trust, at a glance, before any toggle: glass pills on the
-            // dark canvas, no account / upload / surprise apply.
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (icon, label) in [
-                  (Icons.lock_outline, tr(context, 'No account', '不需帳號')),
-                  (Icons.cloud_off_outlined, tr(context, 'No uploads', '不會上傳')),
-                  (
-                    Icons.fact_check_outlined,
-                    tr(context, 'You review first', '先審查再套用'),
-                  ),
-                ])
-                  Container(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width - 64,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary
-                          .withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: .4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 15,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+            Text(
+              [
+                tr(context, 'No account', '不需帳號'),
+                tr(context, 'No uploads', '不會上傳'),
+                tr(context, 'You review first', '先審查再套用'),
+              ].join(' · '),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             ForgePanel(
@@ -255,7 +211,11 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.fitness_center_outlined),
+                    secondary: Icon(
+                      Icons.fitness_center_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: Text(tr(context, 'Training & programs', '訓練及課表')),
                     subtitle: Text(
                       tr(
@@ -271,7 +231,11 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.restaurant_outlined),
+                    secondary: Icon(
+                      Icons.restaurant_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: Text(
                       tr(context, 'Daily nutrition totals', '每日飲食總量'),
                     ),
@@ -289,7 +253,11 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.monitor_heart_outlined),
+                    secondary: Icon(
+                      Icons.monitor_heart_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: Text(tr(context, 'Recovery & physique', '恢復與體態')),
                     subtitle: Text(
                       tr(

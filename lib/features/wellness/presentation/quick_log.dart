@@ -410,12 +410,11 @@ extension _QuickLog on _NutritionPageState {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Material(
-                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      color: Theme.of(context).colorScheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                         side: BorderSide(
-                          color: Theme.of(context).colorScheme.primary
-                              .withValues(alpha: .28),
+                          color: Theme.of(context).colorScheme.outlineVariant,
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,

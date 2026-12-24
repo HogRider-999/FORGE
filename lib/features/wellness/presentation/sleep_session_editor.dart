@@ -161,72 +161,43 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
             controls(tr(context, 'Bedtime', '入睡時間'), start, true),
             const SizedBox(height: 16),
             controls(tr(context, 'Wake up', '醒來時間'), end, false),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: .3),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.bedtime_outlined,
-                        size: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Icon(
-                          Icons.arrow_forward,
-                          size: 16,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Icon(
-                        Icons.wb_sunny_outlined,
-                        size: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    d.isNegative ? '—' : '${d.inHours}h ${d.inMinutes % 60}m',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (!d.isNegative) ...[
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: (d.inMinutes / 480).clamp(0.0, 1.0),
-                        minHeight: 6,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr(
-                        context,
-                        '${(d.inMinutes / 480 * 100).round()}% of 8h goal',
-                        '8 小時目標的 ${(d.inMinutes / 480 * 100).round()}%',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ],
+            const SizedBox(height: 16),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Text(
+              tr(context, 'Duration', '睡眠時長'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              d.isNegative ? '—' : '${d.inHours}h ${d.inMinutes % 60}m',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (!d.isNegative) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                value: (d.inMinutes / 480).clamp(0.0, 1.0),
+                minHeight: 4,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr(
+                  context,
+                  '${(d.inMinutes / 480 * 100).round()}% of 8h goal',
+                  '8 小時目標的 ${(d.inMinutes / 480 * 100).round()}%',
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
             Text(
               tr(
                 context,

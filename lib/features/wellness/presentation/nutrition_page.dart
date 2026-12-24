@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import '../application/phase_plan.dart';
 import '../data/weekly_plan.dart';
-import '../../../core/today_art.dart';
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform, compute;
@@ -134,62 +133,17 @@ class NutritionCard extends StatelessWidget {
                       style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
-                    // The number beginners actually plan the next meal
-                    // around, so it reads as a pill, not a footnote.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              (remaining != null && remaining < 0
-                                      ? c.error
-                                      : c.primary)
-                                  .withValues(alpha: .14),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color:
-                                (remaining != null && remaining < 0
-                                        ? c.error
-                                        : c.primary)
-                                    .withValues(alpha: .45),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              remaining == null
-                                  ? Icons.flag_outlined
-                                  : remaining >= 0
-                                  ? Icons.restaurant_outlined
-                                  : Icons.warning_amber_outlined,
-                              size: 16,
-                              color: remaining != null && remaining < 0
-                                  ? c.error
-                                  : c.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                remaining == null
-                                    ? tr(context, 'Set your target', '設定目標')
-                                    : remaining >= 0
-                                    ? '${_n(remaining)} ${tr(context, 'kcal left today', 'kcal 今日剩餘')}'
-                                    : '${_n(-remaining)} ${tr(context, 'kcal over today', 'kcal 今日超出')}',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: remaining != null && remaining < 0
-                                      ? c.error
-                                      : c.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                    Text(
+                      remaining == null
+                          ? tr(context, 'Set your target', '設定目標')
+                          : remaining >= 0
+                          ? '${_n(remaining)} ${tr(context, 'kcal left today', 'kcal 今日剩餘')}'
+                          : '${_n(-remaining)} ${tr(context, 'kcal over today', 'kcal 今日超出')}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: remaining != null && remaining < 0
+                            ? c.error
+                            : c.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -220,43 +174,31 @@ class NutritionCard extends StatelessWidget {
                   const Color(0xffeacc55),
                 ),
               ].indexed) ...[
-                if (m.$1 > 0) const SizedBox(width: 8),
+                if (m.$1 > 0) const SizedBox(width: 16),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: m.$2.$4.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: m.$2.$4.withValues(alpha: .25)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(m.$2.$1, style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 5),
-                        Text(
-                          '${_n(m.$2.$2)} g',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.brightness == Brightness.dark
-                                ? m.$2.$4
-                                : c.onSurface,
-                          ),
-                        ),
-                        Text(
-                          m.$2.$3 == null ? '—' : '/ ${_n(m.$2.$3!)} g',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 7),
-                        LinearProgressIndicator(
-                          value: m.$2.$3 == null || m.$2.$3 == 0
-                              ? 0
-                              : (m.$2.$2 / m.$2.$3!).clamp(0.0, 1.0).toDouble(),
-                          color: m.$2.$4,
-                          backgroundColor: c.outlineVariant,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(m.$2.$1, style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 5),
+                      Text(
+                        '${_n(m.$2.$2)} g',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        m.$2.$3 == null ? '—' : '/ ${_n(m.$2.$3!)} g',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 7),
+                      LinearProgressIndicator(
+                        value: m.$2.$3 == null || m.$2.$3 == 0
+                            ? 0
+                            : (m.$2.$2 / m.$2.$3!).clamp(0.0, 1.0).toDouble(),
+                        color: m.$2.$4,
+                        backgroundColor: c.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1640,8 +1582,12 @@ class _NutritionPageState extends State<NutritionPage>
                   label: Text(t('Meal templates', '餐點範本')),
                 ),
                 Material(
-                  color: box(12).color,
-                  borderRadius: BorderRadius.circular(12),
+                  color: surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: c.outlineVariant),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     dense: true,
                     leading: const Icon(Icons.search),
@@ -1665,8 +1611,11 @@ class _NutritionPageState extends State<NutritionPage>
                       if (a.$3 > 1) const SizedBox(width: 8),
                       Expanded(
                         child: Container(
-                          decoration: box(11),
+                          decoration: box(16),
                           child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
                             onTap: busy ? null : () => add(a.$3),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1692,17 +1641,7 @@ class _NutritionPageState extends State<NutritionPage>
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: dark
-                          ? const [Color(0xff222c1d), Color(0xff181e17)]
-                          : [c.primaryContainer, c.surface],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: c.primary.withValues(alpha: .24)),
-                  ),
+                  decoration: box(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1741,55 +1680,17 @@ class _NutritionPageState extends State<NutritionPage>
                                     builder: (_) {
                                       final left = goal.kcal - total.kcal;
                                       final over = left < 0;
-                                      final tint = over ? c.error : c.primary;
-                                      return Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          // Glassy lime wash over the hero
-                                          // gradient; solid enough to read.
-                                          color: tint.withValues(
-                                            alpha: dark ? .16 : .12,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                          border: Border.all(
-                                            color: tint.withValues(alpha: .45),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              over
-                                                  ? Icons.warning_amber_outlined
-                                                  : Icons.restaurant_outlined,
-                                              size: 15,
-                                              color: tint,
+                                      return Text(
+                                        over
+                                            ? '${_n(-left)} ${t('kcal over today', 'kcal 今日超出')}'
+                                            : '${_n(left)} ${t('kcal left today', 'kcal 今日剩餘')}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                              color: over ? c.error : c.primary,
+                                              fontWeight: FontWeight.w700,
                                             ),
-                                            const SizedBox(width: 5),
-                                            Flexible(
-                                              child: Text(
-                                                over
-                                                    ? '${_n(-left)} ${t('kcal over today', 'kcal 今日超出')}'
-                                                    : '${_n(left)} ${t('kcal left today', 'kcal 今日剩餘')}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: theme
-                                                    .textTheme
-                                                    .labelMedium
-                                                    ?.copyWith(
-                                                      color: tint,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
                                       );
                                     },
                                   ),
@@ -1806,32 +1707,28 @@ class _NutritionPageState extends State<NutritionPage>
                                   ? 0.0
                                   : total.kcal / goal.kcal,
                             ),
-                            builder: (ctx, v, _) => CustomPaint(
-                              painter: CitrusArt(v.clamp(0.0, 1.0).toDouble()),
-                              child: SizedBox(
-                                width: 110,
-                                height: 90,
-                                child: Center(
-                                  child: Transform.translate(
-                                    offset: const Offset(4, 0),
-                                    child: SizedBox(
-                                      width: 42,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          goal == null
-                                              ? '—'
-                                              : '${(v * 100).round()}%',
-                                          style: const TextStyle(
-                                            color: Color(0xfffff9e7),
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
+                            builder: (ctx, v, _) => SizedBox(
+                              width: 96,
+                              height: 96,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox.expand(
+                                    child: CircularProgressIndicator(
+                                      value: v.clamp(0.0, 1.0).toDouble(),
+                                      strokeWidth: 8,
+                                      color: c.primary,
+                                      backgroundColor: c.outlineVariant,
                                     ),
                                   ),
-                                ),
+                                  Text(
+                                    goal == null
+                                        ? '—'
+                                        : '${(v * 100).round()}%',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -1885,25 +1782,30 @@ class _NutritionPageState extends State<NutritionPage>
                                       ),
                                     ),
                                   ),
-                                  if (m.$4 != null)
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        m.$4! - m.$2 >= 0
-                                            ? '${_n(m.$4! - m.$2)} ${t('g left', 'g 剩餘')} · / ${_n(m.$4!)} g'
-                                            : '${_n(m.$2 - m.$4!)} ${t('g over', 'g 超出')} · / ${_n(m.$4!)} g',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: m.$2 > m.$4!
-                                                  ? c.error
-                                                  : null,
-                                              fontWeight: m.$2 > m.$4!
-                                                  ? FontWeight.w700
-                                                  : null,
-                                            ),
-                                      ),
+                                  if (m.$4 != null) ...[
+                                    Text(
+                                      m.$4! - m.$2 >= 0
+                                          ? '${_n(m.$4! - m.$2)} ${t('g left', 'g 剩餘')}'
+                                          : '${_n(m.$2 - m.$4!)} ${t('g over', 'g 超出')}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: m.$2 > m.$4!
+                                                ? c.error
+                                                : null,
+                                            fontWeight: m.$2 > m.$4!
+                                                ? FontWeight.w700
+                                                : null,
+                                          ),
                                     ),
+                                    Text(
+                                      '/ ${_n(m.$4!)} g',
+                                      maxLines: 1,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: c.onSurfaceVariant),
+                                    ),
+                                  ],
                                   Padding(
                                     padding: const EdgeInsets.only(
                                       top: 8,
@@ -1989,259 +1891,231 @@ class _NutritionPageState extends State<NutritionPage>
                       final open = expandedMeals.contains(key);
                       double sum(double Function(FoodEntry) pick) =>
                           list.fold(0, (a, x) => a + pick(x));
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 9),
-                        color: box(14).color,
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            // Uniform card background: no tinted header
-                            // band and no press rectangle. The tap area
-                            // only covers the left half, so any splash /
-                            // highlight showed as a grey-green block.
-                            Material(
-                              color: Colors.transparent,
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 12),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: InkWell(
-                                        splashColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-                                        hoverColor: Colors.transparent,
-                                        focusColor: Colors.transparent,
-                                        onTap: busy
-                                            ? null
-                                            : () {
-                                                if (list.isEmpty) {
-                                                  add(0, m);
-                                                  return;
-                                                }
-                                                setState(() {
-                                                  if (open) {
-                                                    expandedMeals.remove(key);
-                                                  } else {
-                                                    expandedMeals.add(key);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Material(
+                          color: surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: c.outlineVariant),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              // Uniform card background: no tinted header
+                              // band and no press rectangle. The tap area
+                              // only covers the left half, so any splash /
+                              // highlight showed as a grey-green block.
+                              Material(
+                                color: Colors.transparent,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 12),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: InkWell(
+                                          splashColor: Colors.transparent,
+                                          highlightColor: Colors.transparent,
+                                          hoverColor: Colors.transparent,
+                                          focusColor: Colors.transparent,
+                                          onTap: busy
+                                              ? null
+                                              : () {
+                                                  if (list.isEmpty) {
+                                                    add(0, m);
+                                                    return;
                                                   }
-                                                });
-                                              },
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 14,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              // Meal glyph for fast scanning;
-                                              // lime once the meal has food,
-                                              // quiet while it is empty.
-                                              Container(
-                                                width: 34,
-                                                height: 34,
-                                                decoration: BoxDecoration(
-                                                  color: list.isEmpty
-                                                      ? c.surfaceContainerHigh
-                                                      : c.primary.withValues(
-                                                          alpha: .16,
+                                                  setState(() {
+                                                    if (open) {
+                                                      expandedMeals.remove(key);
+                                                    } else {
+                                                      expandedMeals.add(key);
+                                                    }
+                                                  });
+                                                },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 14,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        _mealLabel(context, m),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          fontSize: 14,
                                                         ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
+                                                      ),
+                                                      Text(
+                                                        list.isEmpty
+                                                            ? t(
+                                                                'Nothing yet · tap to add',
+                                                                '尚未記錄 · 點按新增',
+                                                              )
+                                                            : t(
+                                                                '${list.length} ${list.length == 1 ? 'item' : 'items'}',
+                                                                '${list.length} 筆',
+                                                              ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: theme
+                                                            .textTheme
+                                                            .bodySmall,
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                                child: Icon(
-                                                  switch (m) {
-                                                    'Breakfast' =>
-                                                      Icons.egg_alt_outlined,
-                                                    'Lunch' =>
-                                                      Icons
-                                                          .lunch_dining_outlined,
-                                                    'Dinner' =>
-                                                      Icons
-                                                          .dinner_dining_outlined,
-                                                    'Snack' =>
-                                                      Icons.cookie_outlined,
-                                                    'Pre-workout' =>
-                                                      Icons.bolt_outlined,
-                                                    'Post-workout' =>
-                                                      Icons
-                                                          .fitness_center_outlined,
-                                                    _ =>
-                                                      Icons.restaurant_outlined,
-                                                  },
-                                                  size: 18,
-                                                  color: list.isEmpty
-                                                      ? c.onSurfaceVariant
-                                                      : c.primary,
-                                                ),
+                                                if (list.isNotEmpty)
+                                                  AnimatedRotation(
+                                                    turns: open ? .5 : 0,
+                                                    duration:
+                                                        MediaQuery.disableAnimationsOf(
+                                                          context,
+                                                        )
+                                                        ? Duration.zero
+                                                        : const Duration(
+                                                            milliseconds: 220,
+                                                          ),
+                                                    curve: Curves.easeOutCubic,
+                                                    child: const Icon(
+                                                      Icons.expand_more,
+                                                      size: 17,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${_n(sum((x) => x.kcal))} kcal',
+                                            style: list.isEmpty
+                                                ? theme.textTheme.bodySmall
+                                                : theme.textTheme.titleSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                          ),
+                                          if (list.isNotEmpty)
+                                            Text(
+                                              t(
+                                                'P ${_n(sum((x) => x.protein))} · '
+                                                    'C ${_n(sum((x) => x.carbs))} · '
+                                                    'F ${_n(sum((x) => x.fat))} g',
+                                                '蛋白 ${_n(sum((x) => x.protein))} · '
+                                                    '碳水 ${_n(sum((x) => x.carbs))} · '
+                                                    '脂肪 ${_n(sum((x) => x.fat))} g',
                                               ),
-                                              const SizedBox(width: 10),
-                                              Flexible(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color: c.onSurfaceVariant,
+                                                  ),
+                                            ),
+                                        ],
+                                      ),
+                                      IconButton(
+                                        onPressed: busy
+                                            ? null
+                                            : () => add(0, m),
+                                        icon: Icon(
+                                          Icons.add,
+                                          color: c.primary,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              AnimatedSize(
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topCenter,
+                                child: !open
+                                    ? const SizedBox(width: double.infinity)
+                                    : Column(
+                                        children: [
+                                          for (final f in list)
+                                            Dismissible(
+                                              key: ValueKey('food-${f.id}'),
+                                              direction:
+                                                  DismissDirection.endToStart,
+                                              background: Container(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                padding: const EdgeInsets.only(
+                                                  right: 16,
+                                                ),
+                                                color: c.errorContainer,
+                                                child: Row(
                                                   mainAxisSize:
                                                       MainAxisSize.min,
                                                   children: [
-                                                    Text(
-                                                      _mealLabel(context, m),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        fontSize: 14,
-                                                      ),
+                                                    Icon(
+                                                      Icons.delete_outline,
+                                                      size: 19,
+                                                      color: c.onErrorContainer,
                                                     ),
+                                                    const SizedBox(width: 6),
                                                     Text(
-                                                      list.isEmpty
-                                                          ? t(
-                                                              'Nothing yet · tap to add',
-                                                              '尚未記錄 · 點按新增',
-                                                            )
-                                                          : t(
-                                                              '${list.length} ${list.length == 1 ? 'item' : 'items'}',
-                                                              '${list.length} 筆',
-                                                            ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: theme
-                                                          .textTheme
-                                                          .bodySmall,
+                                                      t('Delete', '刪除'),
+                                                      style: TextStyle(
+                                                        color:
+                                                            c.onErrorContainer,
+                                                      ),
                                                     ),
                                                   ],
                                                 ),
                                               ),
-                                              if (list.isNotEmpty)
-                                                AnimatedRotation(
-                                                  turns: open ? .5 : 0,
-                                                  duration:
-                                                      MediaQuery.disableAnimationsOf(
-                                                        context,
-                                                      )
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 220,
-                                                        ),
-                                                  curve: Curves.easeOutCubic,
-                                                  child: const Icon(
-                                                    Icons.expand_more,
-                                                    size: 17,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '${_n(sum((x) => x.kcal))} kcal',
-                                          style: list.isEmpty
-                                              ? theme.textTheme.bodySmall
-                                              : theme.textTheme.titleSmall
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700,
+                                              onDismissed: (_) =>
+                                                  _swipeDelete(f),
+                                              child: ListTile(
+                                                dense: true,
+                                                contentPadding:
+                                                    const EdgeInsets.only(
+                                                      left: 12,
                                                     ),
-                                        ),
-                                        if (list.isNotEmpty)
-                                          Text(
-                                            t(
-                                              'P ${_n(sum((x) => x.protein))} · '
-                                                  'C ${_n(sum((x) => x.carbs))} · '
-                                                  'F ${_n(sum((x) => x.fat))} g',
-                                              '蛋白 ${_n(sum((x) => x.protein))} · '
-                                                  '碳水 ${_n(sum((x) => x.carbs))} · '
-                                                  '脂肪 ${_n(sum((x) => x.fat))} g',
-                                            ),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: c.onSurfaceVariant,
+                                                title: Text(f.name),
+                                                subtitle: Text(
+                                                  '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
                                                 ),
-                                          ),
-                                      ],
-                                    ),
-                                    IconButton(
-                                      onPressed: busy ? null : () => add(0, m),
-                                      icon: Icon(
-                                        Icons.add,
-                                        color: c.primary,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            AnimatedSize(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 260),
-                              curve: Curves.easeOutCubic,
-                              alignment: Alignment.topCenter,
-                              child: !open
-                                  ? const SizedBox(width: double.infinity)
-                                  : Column(
-                                      children: [
-                                        for (final f in list)
-                                          Dismissible(
-                                            key: ValueKey('food-${f.id}'),
-                                            direction:
-                                                DismissDirection.endToStart,
-                                            background: Container(
-                                              alignment: Alignment.centerRight,
-                                              padding: const EdgeInsets.only(
-                                                right: 16,
-                                              ),
-                                              color: c.errorContainer,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
+                                                onTap: () => _edit(f),
+                                                trailing: IconButton(
+                                                  icon: const Icon(
                                                     Icons.delete_outline,
                                                     size: 19,
-                                                    color: c.onErrorContainer,
                                                   ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    t('Delete', '刪除'),
-                                                    style: TextStyle(
-                                                      color: c.onErrorContainer,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            onDismissed: (_) => _swipeDelete(f),
-                                            child: ListTile(
-                                              dense: true,
-                                              contentPadding:
-                                                  const EdgeInsets.only(
-                                                    left: 12,
-                                                  ),
-                                              title: Text(f.name),
-                                              subtitle: Text(
-                                                '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
-                                              ),
-                                              onTap: () => _edit(f),
-                                              trailing: IconButton(
-                                                icon: const Icon(
-                                                  Icons.delete_outline,
-                                                  size: 19,
+                                                  onPressed: () => _delete(f),
                                                 ),
-                                                onPressed: () => _delete(f),
                                               ),
                                             ),
-                                          ),
-                                      ],
-                                    ),
-                            ),
-                          ],
+                                        ],
+                                      ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },

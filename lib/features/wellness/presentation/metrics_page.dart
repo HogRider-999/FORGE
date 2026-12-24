@@ -33,21 +33,6 @@ const _recovery = <_Metric>[
   ('steps', 'Steps', '步數', '', 0, 1000000, true),
   ('water', 'Water intake', '飲水量', 'L', 0, 100, false),
 ];
-IconData _metricIcon(String key) => switch (key) {
-  'weight' => Icons.monitor_weight_outlined,
-  'body_fat' => Icons.percent_outlined,
-  'waist' => Icons.straighten_outlined,
-  'sleep' || 'sleep_quality' => Icons.bedtime_outlined,
-  'energy' => Icons.bolt_outlined,
-  'fatigue' => Icons.battery_2_bar_outlined,
-  'stress' => Icons.psychology_outlined,
-  'soreness' => Icons.healing_outlined,
-  'heart_rate' => Icons.favorite_border,
-  'hrv' => Icons.show_chart,
-  'steps' => Icons.directions_walk,
-  'water' => Icons.water_drop_outlined,
-  _ => Icons.insights_outlined,
-};
 String _value(Object? value) => value is num
     ? value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
     : '—';
@@ -147,25 +132,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!widget.recovery) return content(context);
-    final palette =
-        ColorScheme.fromSeed(
-          seedColor: const Color(0xffb99aff),
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: const Color(0xffc2a5ff),
-          surface: const Color(0xff1c172b),
-          outlineVariant: const Color(0xff392e4f),
-        );
-    return Theme(
-      data: ThemeData(colorScheme: palette, useMaterial3: true),
-      child: Material(
-        color: const Color(0xff100d1a),
-        child: Builder(builder: content),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => content(context);
 
   Widget content(BuildContext context) {
     final visibleFields = widget.recovery
@@ -270,134 +237,98 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                   ],
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
               LayoutBuilder(
-                builder: (ctx, b) => Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final f in visibleFields)
-                      SizedBox(
-                        width:
-                            b.maxWidth < 255 ||
-                                MediaQuery.textScalerOf(ctx).scale(14) > 21
-                            ? b.maxWidth
-                            : (b.maxWidth - 12) / 2,
-                        child: ForgePanel(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: .14),
-                                    ),
-                                    child: Icon(
-                                      _metricIcon(f.$1),
-                                      size: 16,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      tr(ctx, f.$2, f.$3),
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (!widget.recovery && values[f.$1] is num) ...[
-                                Builder(
-                                  builder: (ctx) {
-                                    final prev = history
-                                        .where(
-                                          (r) =>
-                                              (r['day'] as String).compareTo(
-                                                    day,
-                                                  ) <
-                                                  0 &&
-                                              r[f.$1] is num,
-                                        )
-                                        .firstOrNull;
-                                    if (prev == null) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final delta =
-                                        (values[f.$1] as num).toDouble() -
-                                        (prev[f.$1] as num).toDouble();
-                                    final sign = delta > 0
-                                        ? '+'
-                                        : delta < 0
-                                        ? '−'
-                                        : '±';
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: delta == 0
-                                                ? theme
-                                                      .colorScheme
-                                                      .surfaceContainerHighest
-                                                : theme.colorScheme.primary
-                                                      .withValues(alpha: .14),
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                delta > 0
-                                                    ? Icons.arrow_upward
-                                                    : delta < 0
-                                                    ? Icons.arrow_downward
-                                                    : Icons.remove,
-                                                size: 13,
-                                                color:
-                                                    theme.colorScheme.primary,
-                                              ),
-                                              const SizedBox(width: 3),
-                                              Flexible(
-                                                child: Text(
-                                                  '$sign${delta.abs().toStringAsFixed(1)} ${f.$4} ${tr(ctx, 'vs previous', '較上次')} (${prev['day']})',
-                                                  style:
-                                                      theme.textTheme.bodySmall,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ],
+                builder: (ctx, b) {
+                  final columns =
+                      b.maxWidth < 255 ||
+                          MediaQuery.textScalerOf(ctx).scale(14) > 21
+                      ? 1
+                      : 2;
+                  Widget cell(_Metric f) {
+                    // Delta vs previous record, plain colored text.
+                    Widget? delta;
+                    if (!widget.recovery && values[f.$1] is num) {
+                      final prev = history
+                          .where(
+                            (r) =>
+                                (r['day'] as String).compareTo(day) < 0 &&
+                                r[f.$1] is num,
+                          )
+                          .firstOrNull;
+                      if (prev != null) {
+                        final d =
+                            (values[f.$1] as num).toDouble() -
+                            (prev[f.$1] as num).toDouble();
+                        final sign = d > 0
+                            ? '+'
+                            : d < 0
+                            ? '−'
+                            : '±';
+                        delta = Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '$sign${d.abs().toStringAsFixed(1)} ${f.$4} ${tr(ctx, 'vs previous', '較上次')} (${prev['day']})',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: d == 0
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
+                        );
+                      }
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(ctx, f.$2, f.$3),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          ?delta,
+                        ],
                       ),
-                  ],
-                ),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      for (
+                        var i = 0;
+                        i < visibleFields.length;
+                        i += columns
+                      ) ...[
+                        if (i > 0) const Divider(height: 1),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var j = 0; j < columns; j++)
+                              Expanded(
+                                child: i + j < visibleFields.length
+                                    ? cell(visibleFields[i + j])
+                                    : const SizedBox.shrink(),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
               if (widget.recovery) ...[
                 const SizedBox(height: 16),
@@ -444,33 +375,26 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                           (row[field.$1] as num).toDouble(),
                         ),
                   ]..sort((a, b) => a.$1.compareTo(b.$1));
-                  Widget stat(String label, String value, {IconData? icon}) =>
+                  Widget stat(String label, String value, {Color? color}) =>
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(label, style: theme.textTheme.bodySmall),
+                            Text(
+                              label,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                             const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                if (icon != null) ...[
-                                  Icon(
-                                    icon,
-                                    size: 16,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 2),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    value,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: color,
+                              ),
                             ),
                           ],
                         ),
@@ -491,54 +415,29 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                             final hi = points
                                 .map((e) => e.$2)
                                 .reduce((a, b) => a > b ? a : b);
-                            return Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    theme.colorScheme.primary.withValues(
-                                      alpha: .16,
-                                    ),
-                                    theme.colorScheme.primary.withValues(
-                                      alpha: .04,
-                                    ),
-                                  ],
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                stat(
+                                  tr(context, 'Change', '變化'),
+                                  '${change > 0
+                                      ? '+'
+                                      : change < 0
+                                      ? '−'
+                                      : '±'}${_value(change.abs())} ${field.$4}',
+                                  color: change == 0
+                                      ? null
+                                      : theme.colorScheme.primary,
                                 ),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: theme.colorScheme.primary.withValues(
-                                    alpha: .35,
-                                  ),
+                                stat(
+                                  tr(context, 'Average', '平均'),
+                                  '${_value(avg)} ${field.$4}',
                                 ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  stat(
-                                    tr(context, 'Change', '變化'),
-                                    '${change > 0
-                                        ? '+'
-                                        : change < 0
-                                        ? '−'
-                                        : '±'}${_value(change.abs())} ${field.$4}',
-                                    icon: change > 0
-                                        ? Icons.trending_up
-                                        : change < 0
-                                        ? Icons.trending_down
-                                        : Icons.trending_flat,
-                                  ),
-                                  stat(
-                                    tr(context, 'Average', '平均'),
-                                    '${_value(avg)} ${field.$4}',
-                                  ),
-                                  stat(
-                                    tr(context, 'Range', '範圍'),
-                                    '${_value(lo)}–${_value(hi)} ${field.$4}',
-                                  ),
-                                ],
-                              ),
+                                stat(
+                                  tr(context, 'Range', '範圍'),
+                                  '${_value(lo)}–${_value(hi)} ${field.$4}',
+                                ),
+                              ],
                             );
                           },
                         ),
@@ -546,10 +445,9 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                       ] else if (points.isEmpty) ...[
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: OutlinedButton.icon(
+                          child: OutlinedButton(
                             onPressed: () => edit(only: [field]),
-                            icon: const Icon(Icons.add),
-                            label: Text(tr(context, 'Add a record', '新增一筆紀錄')),
+                            child: Text(tr(context, 'Add a record', '新增一筆紀錄')),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -580,23 +478,24 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                 ),
                 if (!widget.recovery) ...[
                   const SizedBox(height: 12),
-                  FilledButton.icon(
+                  FilledButton(
                     onPressed: () => edit(only: [_physique.first]),
-                    icon: const Icon(Icons.monitor_weight_outlined),
-                    label: Text(tr(context, 'Log weight', '記錄體重')),
+                    child: Text(tr(context, 'Log weight', '記錄體重')),
                   ),
                 ],
               ],
               for (final row in history) ...[
                 ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    row['day'] as String,
+                    style: row['day'] == day
+                        ? TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : null,
                   ),
-                  tileColor: row['day'] == day
-                      ? theme.colorScheme.primary.withValues(alpha: .10)
-                      : null,
-                  title: Text(row['day'] as String),
                   subtitle: Text(
                     fields
                         .where((f) => row[f.$1] != null)

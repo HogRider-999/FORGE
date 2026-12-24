@@ -222,23 +222,20 @@ class ForgeTheme {
         prefixIconColor: muted,
         suffixIconColor: muted,
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: panel,
-        shape: shape.copyWith(side: BorderSide(color: line)),
-      ),
+      dialogTheme: DialogThemeData(backgroundColor: panel, shape: shape),
       dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
       cardTheme: CardThemeData(
         color: panel,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: shape.copyWith(side: BorderSide(color: line)),
+        shape: shape,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: elevated,
         selectedColor: accent.withValues(alpha: dark ? .22 : .18),
         disabledColor: elevated,
         checkmarkColor: accent,
-        side: BorderSide(color: line),
+        side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         labelStyle: TextStyle(
           fontFamily: family,
@@ -317,10 +314,7 @@ class ForgeTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: elevated,
         elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: line),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: TextStyle(
           fontFamily: family,
           fontFamilyFallback: fallback,
@@ -334,7 +328,7 @@ class ForgeTheme {
           foregroundColor: muted,
           selectedBackgroundColor: accent.withValues(alpha: dark ? .22 : .18),
           selectedForegroundColor: accent,
-          side: BorderSide(color: line),
+          side: BorderSide.none,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -383,10 +377,7 @@ class ForgeTheme {
         ),
         actionTextColor: lime,
         elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: line),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         // Float above the bottom navigation / primary action button.
         insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       ),

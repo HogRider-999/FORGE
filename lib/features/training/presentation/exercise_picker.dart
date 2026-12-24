@@ -269,6 +269,12 @@ class _ExercisePickerState extends State<ExercisePicker> {
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
+                                showCheckmark: false,
+                                side: BorderSide.none,
+                                backgroundColor: colors.surfaceContainerLow,
+                                selectedColor: colors.primary.withValues(
+                                  alpha: .16,
+                                ),
                                 label: Text(tr(context, 'All muscles', '所有肌群')),
                                 selected: muscle == null,
                                 onSelected: (_) =>
@@ -279,6 +285,12 @@ class _ExercisePickerState extends State<ExercisePicker> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
+                                  showCheckmark: false,
+                                  side: BorderSide.none,
+                                  backgroundColor: colors.surfaceContainerLow,
+                                  selectedColor: colors.primary.withValues(
+                                    alpha: .16,
+                                  ),
                                   label: Text(gearLabel(context, value)),
                                   selected: muscle == value,
                                   onSelected: (on) => setState(
@@ -295,6 +307,8 @@ class _ExercisePickerState extends State<ExercisePicker> {
                         runSpacing: 4,
                         children: [
                           ActionChip(
+                            side: BorderSide.none,
+                            backgroundColor: colors.surfaceContainerLow,
                             avatar: EquipmentIcon(equipment ?? '', size: 18),
                             label: Text(
                               equipment != null
@@ -319,6 +333,12 @@ class _ExercisePickerState extends State<ExercisePicker> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
+                                  showCheckmark: false,
+                                  side: BorderSide.none,
+                                  backgroundColor: colors.surfaceContainerLow,
+                                  selectedColor: colors.primary.withValues(
+                                    alpha: .16,
+                                  ),
                                   label: Text(name),
                                   selected: scope == i,
                                   onSelected: (_) => setState(() => scope = i),
@@ -340,6 +360,8 @@ class _ExercisePickerState extends State<ExercisePicker> {
                           children: [
                             for (final e in selected.values.take(3))
                               ActionChip(
+                                side: BorderSide.none,
+                                backgroundColor: colors.surfaceContainerLow,
                                 avatar: const Icon(Icons.close, size: 16),
                                 label: Text(
                                   movementLabel(context, e.id, e.name),
@@ -440,71 +462,67 @@ class _ExercisePickerState extends State<ExercisePicker> {
                   gearLabel(context, e.equipment),
                   if (prev != null) '${tr(context, 'Previous', '上次')}: $prev',
                 ].where((s) => s.isNotEmpty).join(' · ');
-                // Card rows: selection must be readable at a glance while
-                // scrolling a long library with one thumb.
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 160),
-                    curve: Curves.easeOut,
-                    decoration: BoxDecoration(
-                      color: checked
-                          ? colors.primary.withValues(alpha: .10)
-                          : theme.brightness == Brightness.dark
-                          ? const Color(0xff151815)
-                          : colors.surface,
-                      border: Border.all(
+                // Flat list rows: selection reads from the light tint,
+                // lime title and check; hairline divider between rows.
+                return Column(
+                  children: [
+                    AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      decoration: BoxDecoration(
                         color: checked
-                            ? colors.primary.withValues(alpha: .55)
-                            : colors.outlineVariant,
-                        width: checked ? 1.4 : 1,
+                            ? colors.primary.withValues(alpha: .08)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: ListTile(
-                        key: ValueKey(e.id),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        selected: checked,
-                        leading: EquipmentIcon(
-                          e.equipment,
-                          exerciseId: e.id,
-                          favorite: e.favorite,
-                        ),
-                        title: Text(
-                          movementLabel(context, e.id, e.name),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.3,
-                            color: checked ? colors.primary : null,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          key: ValueKey(e.id),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          selected: checked,
+                          leading: EquipmentIcon(
+                            e.equipment,
+                            exerciseId: e.id,
+                            favorite: e.favorite,
+                          ),
+                          title: Text(
+                            movementLabel(context, e.id, e.name),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.3,
+                              color: checked ? colors.primary : null,
+                            ),
+                          ),
+                          subtitle: meta.isEmpty
+                              ? null
+                              : Text(meta, style: theme.textTheme.bodySmall),
+                          trailing: Icon(
+                            checked ? Icons.check : Icons.add,
+                            size: 22,
+                            color: checked
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                          onTap: () => _toggle(e),
                         ),
-                        subtitle: meta.isEmpty
-                            ? null
-                            : Text(meta, style: theme.textTheme.bodySmall),
-                        trailing: Icon(
-                          checked
-                              ? Icons.check_circle
-                              : Icons.add_circle_outline,
-                          size: 27,
-                          color: checked
-                              ? colors.primary
-                              : colors.onSurfaceVariant,
-                        ),
-                        onTap: () => _toggle(e),
                       ),
                     ),
-                  ),
+                    Divider(
+                      height: 1,
+                      indent: 68,
+                      color: colors.outlineVariant.withValues(alpha: .6),
+                    ),
+                  ],
                 );
               },
             ),

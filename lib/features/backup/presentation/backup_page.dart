@@ -232,24 +232,16 @@ class _BackupPageState extends State<BackupPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color:
-                                (stale
-                                        ? Theme.of(ctx).colorScheme.error
-                                        : Theme.of(ctx).colorScheme.primary)
-                                    .withValues(alpha: .14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
                           child: Icon(
                             stale
                                 ? Icons.warning_amber_outlined
                                 : Icons.check_circle_outline,
+                            size: 22,
                             color: stale
                                 ? Theme.of(ctx).colorScheme.error
-                                : Theme.of(ctx).colorScheme.primary,
+                                : Theme.of(ctx).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -299,7 +291,7 @@ class _BackupPageState extends State<BackupPage> {
                       Icon(
                         Icons.lock_outline,
                         size: 18,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
                       Expanded(

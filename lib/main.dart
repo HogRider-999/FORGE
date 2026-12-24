@@ -338,30 +338,9 @@ class _ForgeAppState extends State<ForgeApp> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 4,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Theme.of(ctx).colorScheme.primary,
-                                    Theme.of(ctx).colorScheme.primary
-                                        .withValues(alpha: .3),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              strings.appearance,
-                              style: Theme.of(ctx).textTheme.titleLarge,
-                            ),
-                          ],
+                        Text(
+                          strings.appearance,
+                          style: Theme.of(ctx).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 16),
                         SegmentedButton<ThemeMode>(
@@ -398,38 +377,41 @@ class _ForgeAppState extends State<ForgeApp> {
                         ),
                         const SizedBox(height: 24),
                         ForgeSection(title: tr(ctx, 'Font', '字體')),
-                        for (final option in ForgeFont.values) ...[
-                          _FontOptionCard(
-                            font: option,
-                            selected: font == option,
-                            description: switch (option) {
-                              ForgeFont.inter => tr(
-                                ctx,
-                                'Clean and modern, clearest numbers',
-                                '乾淨現代，數字最清楚',
+                        _SettingsCard(
+                          children: [
+                            for (final option in ForgeFont.values)
+                              _FontOptionCard(
+                                font: option,
+                                selected: font == option,
+                                description: switch (option) {
+                                  ForgeFont.inter => tr(
+                                    ctx,
+                                    'Clean and modern, clearest numbers',
+                                    '乾淨現代，數字最清楚',
+                                  ),
+                                  ForgeFont.manrope => tr(
+                                    ctx,
+                                    'Rounded and friendly, fitness feel',
+                                    '圓潤友善，有健身感',
+                                  ),
+                                  ForgeFont.spaceGrotesk => tr(
+                                    ctx,
+                                    'Techy and bold, sporty edge',
+                                    '科技運動感最強',
+                                  ),
+                                },
+                                onTap: () {
+                                  widget.database.setPreference(
+                                    'font_choice',
+                                    option.key,
+                                  );
+                                  setState(() => font = option);
+                                  refresh(() {});
+                                },
                               ),
-                              ForgeFont.manrope => tr(
-                                ctx,
-                                'Rounded and friendly, fitness feel',
-                                '圓潤友善，有健身感',
-                              ),
-                              ForgeFont.spaceGrotesk => tr(
-                                ctx,
-                                'Techy and bold, sporty edge',
-                                '科技運動感最強',
-                              ),
-                            },
-                            onTap: () {
-                              widget.database.setPreference(
-                                'font_choice',
-                                option.key,
-                              );
-                              setState(() => font = option);
-                              refresh(() {});
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                          ],
+                        ),
+                        const SizedBox(height: 10),
                         Text(
                           tr(
                             ctx,
@@ -528,10 +510,10 @@ class _ForgeAppState extends State<ForgeApp> {
                                     children: [
                                       Icon(
                                         Icons.speed_outlined,
-                                        size: 24,
+                                        size: 20,
                                         color: Theme.of(ctx)
                                             .colorScheme
-                                            .onSurface,
+                                            .onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 16),
                                       Expanded(
@@ -764,7 +746,7 @@ class _ForgeAppState extends State<ForgeApp> {
                       ],
                     ),
                     if (AppUpdates.supported) UpdateTile(updates),
-                    const Divider(),
+                    const SizedBox(height: 24),
                     ForgeSection(
                       title: tr(settingsContext, 'Preferences', '偏好設定'),
                     ),
@@ -783,28 +765,31 @@ class _ForgeAppState extends State<ForgeApp> {
                         ),
                       ],
                     ),
-                    const Divider(),
                     const SizedBox(height: 24),
-                    ListTile(
-                      leading: const Icon(Icons.restaurant_menu),
-                      title: Text(
-                        tr(settingsContext, 'Nutrition plan', '營養計畫'),
-                      ),
-                      onTap: () async {
-                        await Navigator.push(
-                          settingsContext,
-                          MaterialPageRoute<void>(
-                            builder: (_) => PlanEditor(
-                              repo: WellnessRepository(widget.database),
-                              day: DateTime.now(),
-                            ),
-                          ),
-                        );
-                        if (mounted) {
-                          setState(() {});
-                        }
-                      },
+                    _SettingsCard(
+                      children: [
+                        _SettingsRow(
+                          icon: Icons.restaurant_menu,
+                          title: tr(settingsContext, 'Nutrition plan', '營養計畫'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () async {
+                            await Navigator.push(
+                              settingsContext,
+                              MaterialPageRoute<void>(
+                                builder: (_) => PlanEditor(
+                                  repo: WellnessRepository(widget.database),
+                                  day: DateTime.now(),
+                                ),
+                              ),
+                            );
+                            if (mounted) {
+                              setState(() {});
+                            }
+                          },
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 24),
                     ForgeSection(title: tr(settingsContext, 'Training', '訓練')),
                     StatefulBuilder(
                       builder: (ctx, refresh) => _SettingsCard(
@@ -889,37 +874,41 @@ class _ForgeAppState extends State<ForgeApp> {
                         ],
                       ),
                     ),
-                    const Divider(),
                     const SizedBox(height: 24),
                     ForgeSection(
                       title: tr(settingsContext, 'Integrations', '整合'),
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.hub_outlined),
-                      title: const Text('FORGE Connect'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openTool(
-                        ShellDestination(
-                          label: 'FORGE Connect',
+                    _SettingsCard(
+                      children: [
+                        _SettingsRow(
                           icon: Icons.hub_outlined,
-                          page: ConnectPage(database: widget.database),
+                          title: 'FORGE Connect',
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openTool(
+                            ShellDestination(
+                              label: 'FORGE Connect',
+                              icon: Icons.hub_outlined,
+                              page: ConnectPage(database: widget.database),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    const Divider(),
                     const SizedBox(height: 24),
                     ForgeSection(
                       title: tr(settingsContext, 'Data & privacy', '資料與隱私'),
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(tools[2].icon),
-                      title: Text(ForgeStrings.of(settingsContext).dataPrivacy),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openTool(tools[2]),
+                    _SettingsCard(
+                      children: [
+                        _SettingsRow(
+                          icon: tools[2].icon,
+                          title: ForgeStrings.of(settingsContext).dataPrivacy,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openTool(tools[2]),
+                        ),
+                      ],
                     ),
-                    const Divider(),
+                    const SizedBox(height: 24),
                     ResetAccountTile(
                       database: widget.database,
                       onReset: restart,
@@ -966,66 +955,114 @@ class _ForgeAppState extends State<ForgeApp> {
                     subtitle: tr(context, 'Your workspace', '你的工作區'),
                   ),
                   const SizedBox(height: 20),
-                  ListTile(
-                    onTap: editAccount,
-                    contentPadding: EdgeInsets.zero,
-                    leading: ProfileAvatar(
-                      database: widget.database,
-                      onChanged: () => setState(() {}),
-                    ),
-                    title: Text(tr(context, 'Local profile', '本機個人資料')),
-                    subtitle: Text(tr(context, 'Offline workspace', '離線工作區')),
+                  _SettingsCard(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: InkWell(
+                          onTap: editAccount,
+                          child: Row(
+                            children: [
+                              ProfileAvatar(
+                                database: widget.database,
+                                onChanged: () => setState(() {}),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(context, 'Local profile', '本機個人資料'),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    Text(
+                                      tr(context, 'Offline workspace', '離線工作區'),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const Divider(),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 24),
                   ForgeSection(title: tr(context, 'Workspace', '工作區')),
-                  for (final item in [
-                    ShellDestination(
-                      label: tr(context, 'Nutrition', '營養'),
-                      icon: Icons.restaurant_outlined,
-                      page: NutritionPage(database: widget.database),
-                    ),
-                    ShellDestination(
-                      label: tr(context, 'Physique', '體態'),
-                      icon: Icons.monitor_weight_outlined,
-                      page: MetricsPage(
-                        database: widget.database,
-                        recovery: false,
-                      ),
-                    ),
-                    ShellDestination(
-                      label: tr(context, 'Recovery', '恢復'),
-                      icon: Icons.bedtime_outlined,
-                      page: MetricsPage(
-                        database: widget.database,
-                        recovery: true,
-                      ),
-                    ),
-                    ShellDestination(
-                      label: 'FORGE Connect',
-                      icon: Icons.hub_outlined,
-                      page: ConnectPage(database: widget.database),
-                    ),
-                  ])
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(item.icon),
-                      title: Text(item.label),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openTool(item),
-                    ),
-                  const Divider(),
-                  const SizedBox(height: 18),
+                  _SettingsCard(
+                    children: [
+                      for (final item in [
+                        ShellDestination(
+                          label: tr(context, 'Nutrition', '營養'),
+                          icon: Icons.restaurant_outlined,
+                          page: NutritionPage(database: widget.database),
+                        ),
+                        ShellDestination(
+                          label: tr(context, 'Physique', '體態'),
+                          icon: Icons.monitor_weight_outlined,
+                          page: MetricsPage(
+                            database: widget.database,
+                            recovery: false,
+                          ),
+                        ),
+                        ShellDestination(
+                          label: tr(context, 'Recovery', '恢復'),
+                          icon: Icons.bedtime_outlined,
+                          page: MetricsPage(
+                            database: widget.database,
+                            recovery: true,
+                          ),
+                        ),
+                        ShellDestination(
+                          label: 'FORGE Connect',
+                          icon: Icons.hub_outlined,
+                          page: ConnectPage(database: widget.database),
+                        ),
+                      ])
+                        _SettingsRow(
+                          icon: item.icon,
+                          title: item.label,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openTool(item),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                   ForgeSection(title: tr(context, 'General', '一般')),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.settings_outlined),
-                    title: Text(tr(context, 'Settings', '設定')),
-                    subtitle: Text(
-                      tr(context, 'Appearance, backup and privacy', '外觀、備份與隱私'),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: openSettings,
+                  _SettingsCard(
+                    children: [
+                      _SettingsRow(
+                        icon: Icons.settings_outlined,
+                        title: tr(context, 'Settings', '設定'),
+                        subtitle: tr(
+                          context,
+                          'Appearance, backup and privacy',
+                          '外觀、備份與隱私',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: openSettings,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1037,8 +1074,8 @@ class _ForgeAppState extends State<ForgeApp> {
   );
 }
 
-/// Grouped settings card in the style of modern music apps: one rounded
-/// surface, rows separated by hairline dividers.
+/// Flat grouped list (iOS Settings style): one plain surface, rows
+/// separated by hairline dividers, no border or gradient.
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({required this.children});
   final List<Widget> children;
@@ -1049,18 +1086,17 @@ class _SettingsCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         child: Column(
           children: [
             for (final (index, child) in children.indexed) ...[
               if (index > 0)
                 Divider(
                   height: 1,
-                  indent: 56,
+                  indent: 52,
                   color: colors.outlineVariant.withValues(alpha: .6),
                 ),
               child,
@@ -1096,7 +1132,7 @@ class _SettingsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Icon(icon, size: 24, color: colors.onSurface),
+            Icon(icon, size: 20, color: colors.onSurfaceVariant),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1123,7 +1159,11 @@ class _SettingsRow extends StatelessWidget {
                 ],
               ),
             ),
-            ?trailing,
+            if (trailing != null)
+              IconTheme(
+                data: IconThemeData(size: 20, color: colors.onSurfaceVariant),
+                child: trailing!,
+              ),
           ],
         ),
       ),
@@ -1131,7 +1171,8 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-/// One selectable font, previewed in its own typeface.
+/// One selectable font, previewed in its own typeface. Flat row inside
+/// the grouped list; selection is the lime label and a plain check.
 class _FontOptionCard extends StatelessWidget {
   const _FontOptionCard({
     required this.font,
@@ -1148,101 +1189,67 @@ class _FontOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? colors.primary : colors.outlineVariant,
-              width: selected ? 1.6 : 1,
-            ),
-            gradient: selected
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.primary.withValues(alpha: .14),
-                      colors.primary.withValues(alpha: .03),
-                    ],
-                  )
-                : null,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          font.label.toUpperCase(),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        font.label.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: selected
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          description,
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
-                            color: selected
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
+                            fontSize: 12.5,
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            description,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Today 今日訓練',
-                      style: font
-                          .previewStyle(fontSize: 22)
-                          .copyWith(color: colors.onSurface),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '1087.6 / 2044 kcal · P 60.1 g',
-                      style: font
-                          .previewStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                          )
-                          .copyWith(color: colors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected ? colors.primary : Colors.transparent,
-                  border: Border.all(
-                    color: selected ? colors.primary : colors.outlineVariant,
-                    width: 1.6,
+                      ),
+                    ],
                   ),
-                ),
-                child: selected
-                    ? Icon(Icons.check, size: 16, color: colors.onPrimary)
-                    : null,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Today 今日訓練',
+                    style: font
+                        .previewStyle(fontSize: 22)
+                        .copyWith(color: colors.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '1087.6 / 2044 kcal · P 60.1 g',
+                    style: font
+                        .previewStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        )
+                        .copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            if (selected)
+              Icon(Icons.check, size: 22, color: colors.primary)
+            else
+              const SizedBox(width: 22),
+          ],
         ),
       ),
     );

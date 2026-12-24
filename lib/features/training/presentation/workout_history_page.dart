@@ -94,7 +94,6 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
               itemBuilder: (context, index) {
                 final theme = Theme.of(context);
                 final colors = theme.colorScheme;
-                final dark = theme.brightness == Brightness.dark;
                 if (index == 0 && selected == null) {
                   Widget stat(String value, String label) => Expanded(
                     child: Column(
@@ -120,18 +119,8 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            colors.primary.withValues(alpha: dark ? .16 : .12),
-                            colors.primary.withValues(alpha: dark ? .05 : .04),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: colors.primary.withValues(alpha: .35),
-                        ),
-                        borderRadius: BorderRadius.circular(18),
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,10 +128,9 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                           Text(
                             s.thisWeek,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.6,
-                              color: colors.primary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -190,10 +178,9 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                   if (session.programName != null) session.programName!,
                 ].join('  ·  ');
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
-                    color: dark ? const Color(0xff151815) : colors.surface,
-                    border: Border.all(color: colors.outlineVariant),
+                    color: colors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: ListTile(
@@ -204,20 +191,15 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                       horizontal: 14,
                       vertical: 6,
                     ),
-                    leading: Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
+                    leading: SizedBox(
+                      width: 52,
                       child: Text(
-                        '${session.startedAt.toLocal().day}',
+                        MaterialLocalizations.of(context)
+                            .formatShortMonthDay(session.startedAt.toLocal()),
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: colors.primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurfaceVariant,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),

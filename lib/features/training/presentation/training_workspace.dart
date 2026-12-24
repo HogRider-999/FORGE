@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import '../../../core/today_art.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -265,24 +263,21 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
                     ],
                   ),
                   const SizedBox(height: 20),
-                  CustomPaint(
-                    painter: const RidgeArt(),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.activeProgram,
-                            style: theme.textTheme.bodySmall,
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.activeProgram,
+                          style: theme.textTheme.bodySmall,
                         ),
-                        if (program != null)
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => editProgram(program),
-                            tooltip: tr(context, 'Edit program', '編輯課表'),
-                          ),
-                      ],
-                    ),
+                      ),
+                      if (program != null)
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => editProgram(program),
+                          tooltip: tr(context, 'Edit program', '編輯課表'),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   if (program != null)
@@ -409,12 +404,18 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
                                 horizontal: 2,
                               ),
                               child: Material(
-                                color: i == day
-                                    ? c.primary
-                                    : c.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(14),
+                                color: i == day ? c.primary : c.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  side: BorderSide(
+                                    color: i == day
+                                        ? c.primary
+                                        : c.outlineVariant,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(10),
                                   onTap: () => setState(() {
                                     previewDay = i == now.weekday ? null : i;
                                     overrideTemplate = null;

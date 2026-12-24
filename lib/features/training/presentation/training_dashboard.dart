@@ -1,6 +1,5 @@
 import 'equipment_icon.dart';
 import '../../wellness/data/weekly_plan.dart';
-import '../../../core/today_art.dart';
 import 'exercise_picker.dart';
 
 import 'dart:async';
@@ -551,8 +550,6 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         ? t('Good afternoon', '午安')
         : t('Good evening', '晚安');
     final theme = Theme.of(context), c = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final purple = dark ? const Color(0xffc1acff) : const Color(0xff6746ab);
     final small = theme.textTheme.bodySmall;
     SleepLogState? log;
     try {
@@ -614,87 +611,40 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       }
     }
 
-    Widget card(
-      int bg,
-      VoidCallback tap,
-      List<Widget> children, {
-      bool ridge = false,
-    }) => Padding(
+    // Flat surface, hairline border: hierarchy from type and spacing.
+    Widget card(VoidCallback tap, List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.transparent,
+        color: c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: dark
-                ? Colors.white.withValues(alpha: .09)
-                : c.outlineVariant,
-          ),
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: dark
-                  ? [Color.lerp(Color(bg), Colors.white, .045)!, Color(bg)]
-                  : [c.surface, c.surfaceContainerLow],
-            ),
-          ),
-          child: InkWell(
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            onTap: tap,
-            child: Stack(
-              children: [
-                if (ridge)
-                  const Positioned(
-                    right: -22,
-                    top: 0,
-                    width: 224,
-                    height: 133,
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: RidgeArt()),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  ),
-                ),
-              ],
+        child: InkWell(
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
           ),
         ),
       ),
     );
-    Widget label(
-      IconData icon,
-      String title,
-      Color color, {
-      Widget? action,
-    }) => Row(
+    Widget label(String title, {Widget? action}) => Row(
       children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: dark ? .16 : .12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: color.withValues(alpha: dark ? .28 : .2)),
-          ),
-          child: Icon(icon, color: color, size: 17),
-        ),
-        const SizedBox(width: 10),
         Expanded(
           child: Text(
             title,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
-        action ?? const Icon(Icons.chevron_right, size: 19),
+        action ??
+            Icon(Icons.chevron_right, size: 19, color: c.onSurfaceVariant),
       ],
     );
     return SafeArea(
@@ -708,20 +658,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               _Entrance(
                 index: 0,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 4,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [c.primary, c.primary.withValues(alpha: .25)],
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -733,10 +671,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: c.primary,
+                              color: c.onSurfaceVariant,
                               fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .4,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
@@ -749,26 +686,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.primary.withValues(
-                                alpha: dark ? .13 : .1,
-                              ),
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(
-                                color: c.primary.withValues(alpha: .25),
-                              ),
-                            ),
-                            child: Text(
-                              local.formatMediumDate(now),
-                              style: small?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                          Text(
+                            local.formatMediumDate(now),
+                            style: small?.copyWith(color: c.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -789,12 +709,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               const SizedBox(height: 18),
               _Entrance(
                 index: 1,
-                child: card(0xff181918, () => weight(repo, day, kg), [
-                  label(
-                    Icons.monitor_weight_outlined,
-                    t('Body weight', '體重'),
-                    c.primary,
-                  ),
+                child: card(() => weight(repo, day, kg), [
+                  label(t('Body weight', '體重')),
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -828,32 +744,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
+                      FilledButton.icon(
+                        onPressed: () => weight(repo, day, kg),
+                        icon: Icon(
+                          kg == null ? Icons.add : Icons.edit_outlined,
+                          size: 16,
                         ),
-                        decoration: BoxDecoration(
-                          color: c.primary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              kg == null ? Icons.add : Icons.edit_outlined,
-                              size: 16,
-                              color: c.onPrimary,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              kg == null ? t('Log', '記錄') : t('Update', '修改'),
-                              style: TextStyle(
-                                color: c.onPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                        label: Text(
+                          kg == null ? t('Log', '記錄') : t('Update', '修改'),
                         ),
                       ),
                     ],
@@ -862,8 +760,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               ),
               _Entrance(
                 index: 2,
-                child: card(0xff191f15, choose, [
-                  label(Icons.fitness_center, s.training, c.primary),
+                child: card(choose, [
+                  label(s.training),
                   const SizedBox(height: 12),
                   if (programName.isNotEmpty || goal.isNotEmpty)
                     Text(
@@ -871,10 +769,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         programName,
                         goal,
                       ].where((x) => x.isNotEmpty).join(' · '),
-                      style: TextStyle(
-                        color: c.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: small?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   if (begin != null || account['weeks']!.isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -1042,31 +937,16 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       finishedToday == null &&
                       plan.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    for (final (i, x) in plan.take(3).indexed)
+                    for (final (i, x) in plan.take(3).indexed) ...[
+                      if (i > 0) const Divider(height: 1),
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            Container(
-                              width: 22,
-                              height: 22,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: c.primary.withValues(
-                                  alpha: dark ? .16 : .12,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '${i + 1}',
-                                style: TextStyle(
-                                  color: c.primary,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                            SizedBox(
+                              width: 20,
+                              child: Text('${i + 1}', style: small),
                             ),
-                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 movementLabel(context, x.exerciseId, x.name),
@@ -1090,9 +970,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           ],
                         ),
                       ),
+                    ],
                     if (plan.length > 3)
                       Padding(
-                        padding: const EdgeInsets.only(left: 32),
+                        padding: const EdgeInsets.only(left: 20, top: 2),
                         child: Text(
                           t(
                             '+${plan.length - 3} more exercises',
@@ -1144,15 +1025,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         child: Text(t('Choose workout', '選擇訓練')),
                       ),
                   ],
-                ], ridge: true),
+                ]),
               ),
               _Entrance(
                 index: 3,
-                child: card(0xff181918, () => nutrition(), [
+                child: card(() => nutrition(), [
                   label(
-                    Icons.restaurant_outlined,
                     t('Nutrition', '營養'),
-                    c.primary,
                     action: TextButton.icon(
                       onPressed: () => nutrition('manual'),
                       icon: const Icon(Icons.add, size: 16),
@@ -1189,43 +1068,22 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                       ),
                       if (target != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                (target.kcal - total.kcal >= 0
-                                        ? c.primary
-                                        : c.error)
-                                    .withValues(alpha: dark ? .17 : .12),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color:
-                                  (target.kcal - total.kcal >= 0
-                                          ? c.primary
-                                          : c.error)
-                                      .withValues(alpha: .35),
-                            ),
-                          ),
-                          child: Text(
-                            target.kcal - total.kcal >= 0
-                                ? t(
-                                    '${number(target.kcal - total.kcal)} kcal left',
-                                    '還可吃 ${number(target.kcal - total.kcal)} kcal',
-                                  )
-                                : t(
-                                    '${number(total.kcal - target.kcal)} kcal over',
-                                    '超出 ${number(total.kcal - target.kcal)} kcal',
-                                  ),
-                            style: TextStyle(
-                              color: target.kcal - total.kcal >= 0
-                                  ? c.primary
-                                  : c.error,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
+                        Text(
+                          target.kcal - total.kcal >= 0
+                              ? t(
+                                  '${number(target.kcal - total.kcal)} kcal left',
+                                  '還可吃 ${number(target.kcal - total.kcal)} kcal',
+                                )
+                              : t(
+                                  '${number(total.kcal - target.kcal)} kcal over',
+                                  '超出 ${number(total.kcal - target.kcal)} kcal',
+                                ),
+                          style: TextStyle(
+                            color: target.kcal - total.kcal >= 0
+                                ? c.primary
+                                : c.error,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                     ],
@@ -1245,7 +1103,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       curve: Curves.easeOutCubic,
                       builder: (_, v, _) => LinearProgressIndicator(
                         value: v,
-                        minHeight: 8,
+                        minHeight: 6,
                         color: total.kcal > target.kcal ? c.error : c.primary,
                         backgroundColor: c.outlineVariant.withValues(
                           alpha: .55,
@@ -1346,13 +1204,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               _Entrance(
                 index: 4,
                 child: card(
-                  0xff1b1b24,
                   () => visit(
                     MetricsPage(database: db, recovery: true),
                     t('Sleep', '睡眠'),
                   ),
                   [
-                    label(Icons.bedtime_outlined, t('Sleep', '睡眠'), purple),
+                    label(t('Sleep', '睡眠')),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -1402,7 +1259,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                                   .toDouble(),
                                         width: 9,
                                         decoration: BoxDecoration(
-                                          color: purple.withValues(
+                                          color: c.primary.withValues(
                                             alpha: i == 6 ? 1.0 : .45,
                                           ),
                                           borderRadius: BorderRadius.circular(

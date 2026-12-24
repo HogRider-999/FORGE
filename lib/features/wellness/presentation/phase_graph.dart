@@ -59,84 +59,70 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
         plans.where((p) => p.phase.start == selection).firstOrNull ??
         repo.planForDay(now) ??
         plans.last;
-    return ForgePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr(context, 'Weekly weight · kg', '每週體重 · kg'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            Text(
+              switch (p.phase.goal) {
+                PhaseGoal.bulk => tr(context, 'Bulk', '增肌'),
+                PhaseGoal.cut => tr(context, 'Cut', '減脂'),
+                PhaseGoal.maintain => tr(context, 'Maintain', '維持'),
+              },
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (plans.length > 1)
+          Wrap(
+            spacing: 16,
             children: [
-              Expanded(
-                child: Text(
-                  tr(context, 'Weekly weight · kg', '每週體重 · kg'),
-                  style: Theme.of(context).textTheme.titleMedium,
+              for (final x in plans)
+                _TextChoice(
+                  label: dayKey(x.phase.start),
+                  selected: x == p,
+                  onTap: () => setState(() => selection = x.phase.start),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  switch (p.phase.goal) {
-                    PhaseGoal.bulk => tr(context, 'Bulk', '增肌'),
-                    PhaseGoal.cut => tr(context, 'Cut', '減脂'),
-                    PhaseGoal.maintain => tr(context, 'Maintain', '維持'),
-                  },
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 6),
-          if (plans.length > 1)
-            Wrap(
-              children: [
-                for (final x in plans)
-                  ChoiceChip(
-                    label: Text(dayKey(x.phase.start)),
-                    selected: x == p,
-                    onSelected: (_) =>
-                        setState(() => selection = x.phase.start),
-                  ),
-              ],
-            ),
-          Text('${dayKey(p.phase.start)} – ${dayKey(p.end)}'),
-          PhaseGraph(
-            key: ValueKey(p.phase.start),
-            plan: p.phase,
-            today: now,
-            logs: repo.weights(now),
-            through: p.end,
-            targets: repo.targetsForDay,
-          ),
-          TextButton.icon(
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: Text(tr(context, 'Weight', '體重'))),
-                    body: MetricsPage(database: repo.database, recovery: false),
-                  ),
+        Text('${dayKey(p.phase.start)} – ${dayKey(p.end)}'),
+        PhaseGraph(
+          key: ValueKey(p.phase.start),
+          plan: p.phase,
+          today: now,
+          logs: repo.weights(now),
+          through: p.end,
+          targets: repo.targetsForDay,
+        ),
+        TextButton(
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: Text(tr(context, 'Weight', '體重'))),
+                  body: MetricsPage(database: repo.database, recovery: false),
                 ),
-              );
-              if (mounted) {
-                setState(() {});
-              }
-            },
-            icon: const Icon(Icons.add),
-            label: Text(tr(context, 'Log weight', '記錄體重')),
-          ),
-        ],
-      ),
+              ),
+            );
+            if (mounted) {
+              setState(() {});
+            }
+          },
+          child: Text(tr(context, 'Log weight', '記錄體重')),
+        ),
+      ],
     );
   }
 }
@@ -201,13 +187,13 @@ class _Graph extends State<PhaseGraph> {
       children: [
         if (widget.targets != null)
           Wrap(
-            spacing: 6,
+            spacing: 16,
             children: [
               for (final r in [4, 12, 0])
-                ChoiceChip(
-                  label: Text(r == 0 ? t('All', '全期') : t('$r weeks', '$r 週')),
+                _TextChoice(
+                  label: r == 0 ? t('All', '全期') : t('$r weeks', '$r 週'),
                   selected: range == r,
-                  onSelected: (_) => setState(() => range = r),
+                  onTap: () => setState(() => range = r),
                 ),
             ],
           ),
@@ -304,43 +290,16 @@ class _Graph extends State<PhaseGraph> {
           '${dayKey(w.start)} – ${dayKey(w.end.isAfter(end) ? end : w.end)} · ${w.targetKg.toStringAsFixed(2)} kg',
         ),
         const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: color.withValues(alpha: .35)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  w.averageKg == null
-                      ? Icons.hourglass_empty
-                      : (w.averageKg! - w.targetKg).abs() < .05
-                      ? Icons.check_circle_outline
-                      : w.averageKg! > w.targetKg
-                      ? Icons.arrow_upward
-                      : Icons.arrow_downward,
-                  size: 14,
-                  color: color,
+        Text(
+          w.averageKg == null
+              ? t('No actual average yet this week', '本週尚無實測平均')
+              : t(
+                  'Actual ${w.averageKg!.toStringAsFixed(2)} kg · Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg vs target',
+                  '實測 ${w.averageKg!.toStringAsFixed(2)} kg · 較目標 Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg',
                 ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    w.averageKg == null
-                        ? t('No actual average yet this week', '本週尚無實測平均')
-                        : t(
-                            'Actual ${w.averageKg!.toStringAsFixed(2)} kg · Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg vs target',
-                            '實測 ${w.averageKg!.toStringAsFixed(2)} kg · 較目標 Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg',
-                          ),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: w.averageKg == null ? c.onSurfaceVariant : color,
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (widget.targets != null) ...[
@@ -434,41 +393,6 @@ class _Lines extends CustomPainter {
         canvas.drawPath(m.extractPath(d, d + 5), pen);
       }
     }
-    // Soft area under the actual-average line (per contiguous run).
-    var run = <Offset>[];
-    void flushRun() {
-      if (run.length > 1) {
-        final fill = Path()..moveTo(run.first.dx, size.height - 4);
-        for (final pt in run) {
-          fill.lineTo(pt.dx, pt.dy);
-        }
-        fill
-          ..lineTo(run.last.dx, size.height - 4)
-          ..close();
-        canvas.drawPath(
-          fill,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                actual.withValues(alpha: .16),
-                actual.withValues(alpha: 0),
-              ],
-            ).createShader(Offset.zero & size),
-        );
-      }
-      run = [];
-    }
-
-    for (final (i, w) in rows.indexed) {
-      if (w.averageKg == null) {
-        flushRun();
-      } else {
-        run.add(xy(i + 1, w.averageKg!));
-      }
-    }
-    flushRun();
     pen
       ..color = actual
       ..style = PaintingStyle.fill;
@@ -482,9 +406,6 @@ class _Lines extends CustomPainter {
       if (prev != null) {
         canvas.drawLine(prev, pt, pen);
       }
-      if (i == selected) {
-        canvas.drawCircle(pt, 8, Paint()..color = goal.withValues(alpha: .28));
-      }
       canvas.drawCircle(pt, i == selected ? 4.5 : 3.5, pen);
       prev = pt;
     }
@@ -492,4 +413,39 @@ class _Lines extends CustomPainter {
 
   @override
   bool shouldRepaint(_Lines old) => true;
+}
+
+/// Plain text selector: bold + underline when selected, no pill.
+class _TextChoice extends StatelessWidget {
+  const _TextChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return InkWell(
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? c.primary : c.onSurfaceVariant,
+            decoration: selected ? TextDecoration.underline : null,
+            decorationColor: c.primary,
+            decorationThickness: 2,
+          ),
+        ),
+      ),
+    );
+  }
 }

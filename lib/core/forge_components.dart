@@ -14,34 +14,15 @@ class ForgePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Flat surface, hairline border: hierarchy comes from type and
+    // spacing, not gradients or shadows.
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        gradient: dark
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  colors.surfaceContainerHigh.withValues(alpha: .55),
-                  colors.surface,
-                ],
-                stops: const [0, .45],
-              )
-            : null,
-        color: dark ? null : colors.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.outlineVariant),
-        boxShadow: Theme.of(context).brightness == Brightness.light
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : null,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -98,15 +79,6 @@ class ForgeSection extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10, top: 4),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 18,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
@@ -171,34 +143,24 @@ class ForgeTrendCard extends StatelessWidget {
                 ),
               ),
               if (data.length > 1)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.primary.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        data.last.$2 >= data.first.$2
-                            ? Icons.trending_up
-                            : Icons.trending_down,
-                        size: 15,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      data.last.$2 >= data.first.$2
+                          ? Icons.trending_up
+                          : Icons.trending_down,
+                      size: 15,
+                      color: c.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${data.last.$2 >= data.first.$2 ? '+' : ''}${number(data.last.$2 - data.first.$2)} $unit',
+                      style: theme.textTheme.labelMedium?.copyWith(
                         color: c.primary,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${data.last.$2 >= data.first.$2 ? '+' : ''}${number(data.last.$2 - data.first.$2)} $unit',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: c.primary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -309,18 +271,7 @@ class _TrendPainter extends CustomPainter {
         ..lineTo(points.last.dx, size.height)
         ..lineTo(points.first.dx, size.height)
         ..close();
-      canvas.drawPath(
-        fill,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              accent.withValues(alpha: .22),
-              accent.withValues(alpha: 0),
-            ],
-          ).createShader(Offset.zero & size),
-      );
+      canvas.drawPath(fill, Paint()..color = accent.withValues(alpha: .08));
     }
     canvas.drawPath(path, paint);
     canvas.drawCircle(

@@ -216,10 +216,9 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                   const SizedBox(height: 16),
                   for (final program in catalog.programs) ...[
                     Material(
-                      color: colors.surface,
+                      color: colors.surfaceContainerLow,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: colors.outlineVariant),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -246,37 +245,25 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  _MetaBadge(
-                                    label: _presetFrequencyLabel(
-                                      context,
-                                      program.trainingDaysCount,
-                                    ),
-                                    accent: true,
+                              Text(
+                                [
+                                  _presetFrequencyLabel(
+                                    context,
+                                    program.trainingDaysCount,
                                   ),
-                                  _MetaBadge(
-                                    label: _presetLevelLabel(
-                                      context,
-                                      program.level,
-                                    ),
+                                  _presetLevelLabel(context, program.level),
+                                  ForgeStrings.of(context).exerciseCount(
+                                    _presetTotals(catalog, program).$1,
                                   ),
-                                  _MetaBadge(
-                                    label: ForgeStrings.of(context)
-                                        .exerciseCount(
-                                          _presetTotals(catalog, program).$1,
-                                        ),
+                                  tr(
+                                    context,
+                                    '≈${_presetTotals(catalog, program).$2} min / session',
+                                    '每堂約 ${_presetTotals(catalog, program).$2} 分鐘',
                                   ),
-                                  _MetaBadge(
-                                    label: tr(
-                                      context,
-                                      '≈${_presetTotals(catalog, program).$2} min / session',
-                                      '每堂約 ${_presetTotals(catalog, program).$2} 分鐘',
-                                    ),
-                                  ),
-                                ],
+                                ].join(' · '),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
                               const SizedBox(height: 10),
                               Text(
@@ -322,38 +309,6 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
       }
     }
     return labels.join(' · ');
-  }
-}
-
-class _MetaBadge extends StatelessWidget {
-  const _MetaBadge({required this.label, this.accent = false});
-  final String label;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: accent
-            ? colors.primary.withValues(alpha: 0.14)
-            : colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: accent
-              ? colors.primary.withValues(alpha: 0.45)
-              : colors.outlineVariant,
-        ),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: accent ? colors.primary : colors.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 }
 
@@ -617,24 +572,17 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        _MetaBadge(
-                          label: _presetFrequencyLabel(
-                            context,
-                            widget.program.trainingDaysCount,
-                          ),
-                          accent: true,
+                    Text(
+                      [
+                        _presetFrequencyLabel(
+                          context,
+                          widget.program.trainingDaysCount,
                         ),
-                        _MetaBadge(
-                          label: _presetLevelLabel(
-                            context,
-                            widget.program.level,
-                          ),
-                        ),
-                      ],
+                        _presetLevelLabel(context, widget.program.level),
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -833,7 +781,12 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                 Expanded(
                   child: Text(dayHeader, style: theme.textTheme.bodySmall),
                 ),
-                _MetaBadge(label: s.restDay),
+                Text(
+                  s.restDay,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 6),
@@ -865,9 +818,11 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
               Expanded(
                 child: Text(dayHeader, style: theme.textTheme.bodySmall),
               ),
-              _MetaBadge(
-                label: s.workingSetCount(variant.workingSets),
-                accent: true,
+              Text(
+                s.workingSetCount(variant.workingSets),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -879,7 +834,9 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
           const SizedBox(height: 4),
           Text(
             'Focus on ${variant.localizedFocus(zh)}',
-            style: theme.textTheme.bodyMedium?.copyWith(color: colors.primary),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
           SizedBox(

@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'theme.dart';
-
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -18,41 +16,17 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: Align(
         alignment: Alignment.topCenter,
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 680),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: ForgeTheme.radius,
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: .12),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: .35),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.colorScheme.primary.withValues(alpha: .18),
-                      blurRadius: 24,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: Icon(icon, size: 30, color: theme.colorScheme.primary),
-              ),
-              const SizedBox(height: 16),
+              Icon(icon, size: 36, color: muted),
+              const SizedBox(height: 14),
               if (title != null) ...[
                 Text(
                   title!,
@@ -64,13 +38,10 @@ class EmptyState extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
               ),
               if (action case final Widget action) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 action,
               ],
             ],

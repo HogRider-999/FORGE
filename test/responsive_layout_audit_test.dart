@@ -128,58 +128,27 @@ ForgeDatabase _seededDb() {
 
 void main() {
   group('Sleep Insight 3D verification', () {
-    testWidgets(
-      '3D owl switches images, breathes only while sleeping, and honors reduced motion',
-      (tester) async {
-        final db = ForgeDatabase.open(':memory:');
-        addTearDown(db.close);
-
-        await tester.pumpWidget(
-          _harness(
-            child: Scaffold(
-              body: SleepLogCard(
-                database: db,
-                onChanged: () {},
-                onSelectDay: (_) {},
-              ),
+    testWidgets('sleep toggle starts and stops timing without decorative art', (
+      tester,
+    ) async {
+      final db = ForgeDatabase.open(':memory:');
+      addTearDown(db.close);
+      await tester.pumpWidget(
+        _harness(
+          child: Scaffold(
+            body: SleepLogCard(
+              database: db,
+              onChanged: () {},
+              onSelectDay: (_) {},
             ),
           ),
-        );
-
-        final scaleFinder = find.descendant(
-          of: find.byKey(const ValueKey('sleep-owl')),
-          matching: find.byType(ScaleTransition),
-        );
-        expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
-
-        // Tap owl to sleep -> sleeping state & breathing starts
-        await tester.tap(find.byKey(const ValueKey('sleep-owl')));
-        await tester.pump();
-        expect(find.text('Sleeping'), findsOneWidget);
-        await tester.pump(const Duration(seconds: 1));
-        expect(
-          tester.widget<ScaleTransition>(scaleFinder).scale.value,
-          greaterThan(1.0),
-        );
-
-        // Reduced motion disables breathing animation
-        await tester.pumpWidget(
-          _harness(
-            disableAnimations: true,
-            child: Scaffold(
-              body: SleepLogCard(
-                database: db,
-                onChanged: () {},
-                onSelectDay: (_) {},
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        expect(tester.widget<ScaleTransition>(scaleFinder).scale.value, 1.0);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('sleep-owl')));
+      await tester.pump();
+      expect(find.text('Sleeping'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     test(
       'Weight logged in Recovery is shared with Physique on the same date',

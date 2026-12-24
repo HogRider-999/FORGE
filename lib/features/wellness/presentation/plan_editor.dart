@@ -634,29 +634,13 @@ class _PlanState extends State<PlanEditor> {
                           if (!p.phase.start
                               .add(Duration(days: i * 7))
                               .isAfter(p.end))
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 6),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    !today.isBefore(
-                                          p.phase.start.add(
-                                            Duration(days: i * 7),
-                                          ),
-                                        ) &&
-                                        today.isBefore(
-                                          p.phase.start.add(
-                                            Duration(days: i * 7 + 7),
-                                          ),
-                                        )
-                                    ? Theme.of(context).colorScheme.primary
-                                          .withValues(alpha: .12)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color:
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  '${i + 1} · ${dayKey(p.phase.start.add(Duration(days: 7 * i)))} – ${dayKey(p.phase.start.add(Duration(days: 7 * i + 6)).isAfter(p.end) ? p.end : p.phase.start.add(Duration(days: 7 * i + 6)))}',
+                                  style:
                                       !today.isBefore(
                                             p.phase.start.add(
                                               Duration(days: i * 7),
@@ -667,15 +651,13 @@ class _PlanState extends State<PlanEditor> {
                                               Duration(days: i * 7 + 7),
                                             ),
                                           )
-                                      ? Theme.of(context).colorScheme.primary
-                                            .withValues(alpha: .45)
-                                      : Colors.transparent,
-                                ),
-                              ),
-                              child: ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: Text(
-                                  '${i + 1} · ${dayKey(p.phase.start.add(Duration(days: 7 * i)))} – ${dayKey(p.phase.start.add(Duration(days: 7 * i + 6)).isAfter(p.end) ? p.end : p.phase.start.add(Duration(days: 7 * i + 6)))}',
+                                      ? TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                        )
+                                      : null,
                                 ),
                                 subtitle: Text(
                                   '${_n(p.phase.targetAt(i + 1))} kg · ${t("Maintenance", "維持熱量")} ${p.maintenance.length > i ? _n(p.maintenance[i]) : "—"} kcal\n${macroText(context, row)}',
