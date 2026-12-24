@@ -236,6 +236,12 @@ class _ForgeAppState extends State<ForgeApp> {
             onLanguage: language,
             onDone: () {
               setState(() {});
+              // Prompt for a known update right after login, even if the
+              // cold-launch check already ran behind the login flow.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final ctx = navigatorKey.currentContext;
+                if (ctx != null) updates.check(ctx, afterLogin: true);
+              });
             },
           );
         }
@@ -745,7 +751,7 @@ class _ForgeAppState extends State<ForgeApp> {
           key: ValueKey(restoreEpoch),
           liquidGlass: liquidGlass,
           reduceBlur: reduceBlur,
-          onHomeVisible: () => updates.check(context),
+          onHomeVisible: () => updates.check(context, afterLogin: true),
           destinations: [
             ShellDestination(
               label: strings.home,

@@ -162,6 +162,66 @@ void main() {
     expect(installs, ['/cache/updates/FORGE-22.apk']);
   });
 
+  testWidgets('Known update prompts after login, skip suppresses session', (
+    tester,
+  ) async {
+    var calls = 0;
+    final updates = AppUpdates(
+      fetch: () async {
+        calls++;
+        return release(22);
+      },
+      downloader: () => FakeDownload(),
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final context = await showTile(tester, updates);
+    // Cold-launch check completes behind the login route: no dialog yet.
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('login')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await updates.check(context);
+    await tester.pumpAndSettle();
+    expect(find.text('New update is available'), findsNothing);
+    expect(calls, 1);
+    // Login finishes and Home becomes current: prompt without refetching,
+    // despite the 6-hour automatic throttle.
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    final check = updates.check(context, afterLogin: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('New update is available'), findsOneWidget);
+    expect(calls, 1);
+    final updateSize = tester.getSize(
+      find.ancestor(
+        of: find.text('Update now'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    final skipSize = tester.getSize(
+      find.ancestor(
+        of: find.text('Skip this time'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(updateSize.height, skipSize.height);
+    expect(tester.widget<Text>(find.text('Skip this time')).maxLines, 1);
+    await tester.tap(find.text('Skip this time'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await check;
+    // Skipped this session: entering Home again does not re-prompt.
+    await updates.check(context, afterLogin: true);
+    await tester.pumpAndSettle();
+    expect(find.text('New update is available'), findsNothing);
+    expect(calls, 1);
+  });
+
   for (final code in [20, 21, 0]) {
     testWidgets('No automatic alert for build $code or offline', (
       tester,

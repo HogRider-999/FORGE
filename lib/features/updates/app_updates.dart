@@ -78,14 +78,35 @@ class AppUpdates {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   DateTime? _lastAutomatic;
   Future<AndroidRelease>? _pending;
+  AndroidRelease? _knownNext;
+  ({String version, int code})? _knownCurrent;
+  int? _shownCode;
+  bool _dialogOpen = false;
 
   Future<({String version, int code})> installed() async {
     final info = await channel.invokeMapMethod<String, Object?>('installed');
     return (version: info!['version'] as String, code: info['code'] as int);
   }
 
-  Future<void> check(BuildContext context, {bool manual = false}) async {
-    if (!supported) return;
+  Future<void> check(
+    BuildContext context, {
+    bool manual = false,
+    bool afterLogin = false,
+  }) async {
+    if (!supported || _dialogOpen) return;
+    // A known update that was fetched before login (or while another route
+    // was current) must still prompt once the user reaches Home, even
+    // though the automatic fetch itself is throttled for 6 hours.
+    final known = _knownNext;
+    final knownCurrent = _knownCurrent;
+    if (!manual &&
+        known != null &&
+        knownCurrent != null &&
+        known.code > knownCurrent.code &&
+        _shownCode != known.code) {
+      await _show(context, known, knownCurrent);
+      return;
+    }
     final now = DateTime.now();
     final elapsed = now.difference(_lastAutomatic ?? DateTime(1970));
     if (!manual && !elapsed.isNegative && elapsed < const Duration(hours: 6)) {
@@ -97,14 +118,49 @@ class AppUpdates {
       final next = await (_pending ??= fetch()
           .then(AndroidRelease.parse)
           .whenComplete(() => _pending = null));
-      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      _knownNext = next;
+      _knownCurrent = current;
+      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+        // Keep the known update cached; the post-login / Home check will
+        // prompt with it instead of losing it to the throttle.
+        return;
+      }
       if (next.code <= current.code) {
         if (manual) {
           _notice(context, tr(context, 'FORGE is up to date.', '已是最新版本。'));
         }
         return;
       }
-      final mb = (next.bytes / 1048576).toStringAsFixed(1);
+      if (!manual && _shownCode == next.code) return;
+      await _show(context, next, current);
+    } catch (_) {
+      if (manual && context.mounted) {
+        _notice(
+          context,
+          tr(
+            context,
+            'Cannot check for updates. Please try again later.',
+            '暫時無法檢查更新，請稍後再試。',
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _show(
+    BuildContext context,
+    AndroidRelease next,
+    ({String version, int code}) current,
+  ) async {
+    if (_dialogOpen ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _dialogOpen = true;
+    _shownCode = next.code;
+    final mb = (next.bytes / 1048576).toStringAsFixed(1);
+    try {
       await showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -152,17 +208,8 @@ class AppUpdates {
           },
         ),
       );
-    } catch (_) {
-      if (manual && context.mounted) {
-        _notice(
-          context,
-          tr(
-            context,
-            'Cannot check for updates. Please try again later.',
-            '暫時無法檢查更新，請稍後再試。',
-          ),
-        );
-      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
@@ -394,19 +441,43 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        tr(
-                                          context,
-                                          'New update is available',
-                                          '有新版本可用',
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          tr(
+                                            context,
+                                            'New update is available',
+                                            '有新版本可用',
+                                          ),
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: style(
+                                            20,
+                                            FontWeight.w700,
+                                            ink,
+                                          ),
                                         ),
-                                        style: style(20, FontWeight.w700, ink),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 3),
                                       Text(
-                                        'FORGE ${release.version} (#${release.code}) · $sizeMb MB · ${tr(context, 'Installed', '目前')} $currentVersion (#$currentCode)',
+                                        'FORGE ${release.version} (#${release.code}) · $sizeMb MB',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
                                         style: style(
-                                          12,
+                                          12.5,
+                                          FontWeight.w500,
+                                          muted,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${tr(context, 'Installed', '目前版本')} $currentVersion (#$currentCode)',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: style(
+                                          12.5,
                                           FontWeight.w400,
                                           muted,
                                         ),
@@ -520,74 +591,100 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
                             ],
                             const SizedBox(height: 16),
                             // Section 3: actions
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: FilledButton(
-                                    onPressed:
-                                        phase == _UpdatePhase.downloading ||
-                                            phase == _UpdatePhase.installing
-                                        ? null
-                                        : start,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: lime,
-                                      foregroundColor: const Color(0xff0a0a0a),
-                                      minimumSize: const Size.fromHeight(50),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: FilledButton(
+                                      onPressed:
+                                          phase == _UpdatePhase.downloading ||
+                                              phase == _UpdatePhase.installing
+                                          ? null
+                                          : start,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: lime,
+                                        foregroundColor: const Color(
+                                          0xff0a0a0a,
+                                        ),
+                                        minimumSize: const Size.fromHeight(52),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        textStyle: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          decoration: TextDecoration.none,
                                         ),
                                       ),
-                                      textStyle: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        decoration: TextDecoration.none,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      phase == _UpdatePhase.error
-                                          ? tr(context, 'Retry', '再試一次')
-                                          : tr(context, 'Update now', '立即更新'),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: phase == _UpdatePhase.installing
-                                        ? null
-                                        : phase == _UpdatePhase.downloading
-                                        ? cancelDownload
-                                        : () => Navigator.pop(context),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: ink,
-                                      side: BorderSide(
-                                        color: ink.withValues(alpha: .35),
-                                      ),
-                                      minimumSize: const Size.fromHeight(50),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          phase == _UpdatePhase.error
+                                              ? tr(context, 'Retry', '再試一次')
+                                              : tr(
+                                                  context,
+                                                  'Update now',
+                                                  '立即更新',
+                                                ),
+                                          maxLines: 1,
+                                          softWrap: false,
                                         ),
                                       ),
-                                      textStyle: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        decoration: TextDecoration.none,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      phase == _UpdatePhase.downloading
-                                          ? tr(context, 'Cancel', '取消')
-                                          : tr(
-                                              context,
-                                              'Skip this time',
-                                              '跳過這次',
-                                            ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed:
+                                          phase == _UpdatePhase.installing
+                                          ? null
+                                          : phase == _UpdatePhase.downloading
+                                          ? cancelDownload
+                                          : () => Navigator.pop(context),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: ink,
+                                        side: BorderSide(
+                                          color: ink.withValues(alpha: .35),
+                                        ),
+                                        minimumSize: const Size.fromHeight(52),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        textStyle: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          decoration: TextDecoration.none,
+                                        ),
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          phase == _UpdatePhase.downloading
+                                              ? tr(context, 'Cancel', '取消')
+                                              : tr(
+                                                  context,
+                                                  'Skip this time',
+                                                  '跳過這次',
+                                                ),
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
