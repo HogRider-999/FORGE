@@ -122,11 +122,34 @@ abstract class BarcodeCache {
   Future<void> put(CachedFood food);
 }
 
+/// 線上搜尋找到的候選商品。exactBarcode=false 代表品名搜尋的相似商品，
+/// 營養素不保證跟手上這包一樣，UI 必須讓使用者確認/編輯後才能存。
+class BarcodeCandidate {
+  BarcodeCandidate(
+    this.food, {
+    required this.source,
+    this.exactBarcode = false,
+  });
+  final CachedFood food;
+  final String source;
+  final bool exactBarcode;
+}
+
 class BarcodeResult {
-  BarcodeResult(this.status, {this.food, this.fromCache = false});
+  BarcodeResult(
+    this.status, {
+    this.food,
+    this.fromCache = false,
+    this.candidates = const [],
+    this.tried = const [],
+  });
   final BarcodeStatus status;
   final CachedFood? food;
   final bool fromCache;
+  final List<BarcodeCandidate> candidates;
+
+  /// 實際嘗試過的來源 key（cache/off/offSearch/upc/web/nameSearch），UI 顯示用。
+  final List<String> tried;
 }
 
 class BarcodeLookup {
@@ -143,33 +166,170 @@ class BarcodeLookup {
   /// 上架前把聯絡方式補上，例如 'FORGE/1.0 (you@example.com)'。
   final String userAgent;
 
-  Future<BarcodeResult> lookup(String rawBarcode) async {
+  Future<BarcodeResult> lookup(
+    String rawBarcode, {
+    void Function(String source)? onProgress,
+  }) async {
     final barcode = rawBarcode.trim();
     if (!validBarcode(barcode)) {
       return BarcodeResult(BarcodeStatus.notFound);
     }
+    final tried = <String>[];
+    void progress(String source) {
+      tried.add(source);
+      onProgress?.call(source);
+    }
 
-    // 1. 先查本地快取：有就直接用，離線也行，不浪費一次網路請求。
+    progress('cache');
     final cached = await cache.get(barcode);
-    if (cached != null) {
+    if (cached != null && cached.hasCore) {
       return BarcodeResult(
-        cached.hasCore ? BarcodeStatus.found : BarcodeStatus.incomplete,
+        BarcodeStatus.found,
         food: cached,
         fromCache: true,
+        tried: tried,
       );
     }
 
-    // 2. 快取沒有才上網抓。只要求需要的欄位，回傳比較小、也比較快。
-    final uri = Uri.https(
-      'world.openfoodfacts.org',
-      '/api/v2/product/$barcode.json',
-      {
-        'fields': 'product_name,product_name_zh,brands,serving_quantity,serving_quantity_unit,nutriments',
-      },
-    );
-
     final transport = client ?? http.Client();
-    late final Map<String, dynamic> json;
+    var sawNetwork = false;
+    CachedFood? partial = cached;
+    final candidates = <BarcodeCandidate>[];
+    final names = <String>[];
+    try {
+      // 2. Open Food Facts 商品端點（精確條碼）。
+      progress('off');
+      final product = await _getJson(
+        transport,
+        Uri.https('world.openfoodfacts.org', '/api/v2/product/$barcode.json', {
+          'fields': 'product_name,product_name_zh,brands,serving_quantity,serving_quantity_unit,nutriments',
+        }),
+      );
+      if (product != null) {
+        sawNetwork = true;
+        if (product['status'] == 1 && product['product'] is Map) {
+          final food = parseOffProduct(
+            barcode,
+            (product['product'] as Map).cast<String, dynamic>(),
+          );
+          await cache.put(food);
+          if (food.hasCore) {
+            return BarcodeResult(BarcodeStatus.found, food: food, tried: tried);
+          }
+          partial = food;
+          if (food.name.isNotEmpty) names.add(food.name);
+        }
+      }
+
+      // 3. OFF 搜尋端點以條碼再查一次（商品端點偶爾漏掉已索引商品）。
+      progress('offSearch');
+      final hits = await _offSearch(transport, 'code:$barcode');
+      if (hits != null) {
+        sawNetwork = true;
+        for (final hit in hits) {
+          final food = parseOffProduct(barcode, hit);
+          if (hit['code']?.toString() == barcode && food.hasCore) {
+            await cache.put(food);
+            return BarcodeResult(BarcodeStatus.found, food: food, tried: tried);
+          }
+          if (food.name.isNotEmpty) names.add(food.name);
+        }
+      }
+
+      // 4. UPCitemdb trial（免 key、限流嚴，失敗就跳過）：多半只有品名。
+      progress('upc');
+      final upc = await _getJson(
+        transport,
+        Uri.https('api.upcitemdb.com', '/prod/trial/lookup', {'upc': barcode}),
+      );
+      if (upc != null) {
+        sawNetwork = true;
+        final items = upc['items'];
+        if (items is List && items.isNotEmpty && items.first is Map) {
+          final item = (items.first as Map).cast<String, dynamic>();
+          final title = (item['title'] as String?)?.trim() ?? '';
+          if (title.isNotEmpty) {
+            names.add(title);
+            candidates.add(
+              BarcodeCandidate(
+                CachedFood(
+                  barcode: barcode,
+                  name: title,
+                  brand: (item['brand'] as String?)?.trim(),
+                  source: 'upcitemdb',
+                ),
+                source: 'UPCitemdb',
+                exactBarcode: true,
+              ),
+            );
+          }
+        }
+      }
+
+      // 5. 網頁搜尋條碼數字找品名（Bing HTML；DDG 會擋 bot，實測 202）。
+      // Web 版受 CORS 限制會失敗，自動跳過。
+      if (names.isEmpty) {
+        progress('web');
+        final titles = await _webSearchTitles(transport, barcode);
+        if (titles != null) {
+          sawNetwork = true;
+          names.addAll(titles);
+        }
+      }
+
+      // 6. 用找到的品名搜 OFF 營養素，當候選給使用者確認（不自動存）。
+      if (names.isNotEmpty) {
+        progress('nameSearch');
+        for (final name in names.toSet().take(2)) {
+          final found = await _offSearch(transport, name);
+          if (found == null) continue;
+          sawNetwork = true;
+          for (final hit in found.take(3)) {
+            final food = parseOffProduct(barcode, hit);
+            if (food.name.isEmpty || !food.hasCore) continue;
+            candidates.removeWhere(
+              (c) => c.food.name == food.name && !c.food.hasCore,
+            );
+            if (candidates.any((c) => c.food.name == food.name)) continue;
+            candidates.add(BarcodeCandidate(food, source: 'Open Food Facts'));
+          }
+        }
+        // 只有品名、沒有營養素候選時，也把品名給 UI 預填。
+        if (candidates.isEmpty) {
+          candidates.add(
+            BarcodeCandidate(
+              CachedFood(barcode: barcode, name: names.first, source: 'web'),
+              source: 'Web',
+            ),
+          );
+        }
+      }
+    } finally {
+      if (client == null) transport.close();
+    }
+
+    if (partial != null) {
+      return BarcodeResult(
+        BarcodeStatus.incomplete,
+        food: partial,
+        candidates: candidates,
+        tried: tried,
+      );
+    }
+    if (candidates.isNotEmpty) {
+      return BarcodeResult(
+        BarcodeStatus.incomplete,
+        candidates: candidates,
+        tried: tried,
+      );
+    }
+    return BarcodeResult(
+      sawNetwork ? BarcodeStatus.notFound : BarcodeStatus.offline,
+      tried: tried,
+    );
+  }
+
+  Future<Map<String, dynamic>?> _getJson(http.Client transport, Uri uri) async {
     try {
       final response = await transport
           .get(
@@ -180,34 +340,56 @@ class BarcodeLookup {
             },
           )
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 404) {
-        return BarcodeResult(BarcodeStatus.notFound);
-      }
-      if (response.statusCode != 200) {
-        return BarcodeResult(BarcodeStatus.offline);
-      }
-      json =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      if (response.statusCode == 404) return {}; // 連得到、只是沒有
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      return decoded is Map ? decoded.cast<String, dynamic>() : null;
     } catch (_) {
-      return BarcodeResult(BarcodeStatus.offline);
-    } finally {
-      if (client == null) transport.close();
+      return null;
     }
-    if (json['status'] != 1 || json['product'] is! Map) {
-      return BarcodeResult(BarcodeStatus.notFound);
+  }
+
+  Future<List<Map<String, dynamic>>?> _offSearch(
+    http.Client transport,
+    String query,
+  ) async {
+    final json = await _getJson(
+      transport,
+      Uri.https('search.openfoodfacts.org', '/search', {
+        'q': query,
+        'page_size': '5',
+        'fields': 'code,product_name,product_name_zh,brands,serving_quantity,serving_quantity_unit,nutriments',
+      }),
+    );
+    final hits = json?['hits'];
+    if (hits is! List) return null;
+    return [
+      for (final h in hits)
+        if (h is Map) h.cast<String, dynamic>(),
+    ];
+  }
+
+  Future<List<String>?> _webSearchTitles(
+    http.Client transport,
+    String barcode,
+  ) async {
+    try {
+      final response = await transport
+          .get(
+            Uri.https('www.bing.com', '/search', {'q': '"$barcode"'}),
+            headers: const {
+              'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      return parseWebSearchTitles(
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+        barcode,
+      );
+    } catch (_) {
+      return null;
     }
-
-    final food = parseOffProduct(
-      barcode,
-      (json['product'] as Map).cast<String, dynamic>(),
-    );
-
-    // 4. 抓到就存進快取（就算營養素不全也存品名，下次不用再抓一次）。
-    await cache.put(food);
-    return BarcodeResult(
-      food.hasCore ? BarcodeStatus.found : BarcodeStatus.incomplete,
-      food: food,
-    );
   }
 }
 
@@ -256,7 +438,9 @@ CachedFood parseOffProduct(String barcode, Map<String, dynamic> product) {
   return CachedFood(
     barcode: barcode,
     name: (nameZh != null && nameZh.isNotEmpty) ? nameZh : (name ?? ''),
-    brand: (product['brands'] as String?)?.trim(),
+    brand: product['brands'] is List
+        ? (product['brands'] as List).join(', ')
+        : (product['brands'] as String?)?.trim(),
     kcal100g: kcal,
     protein100g: per100('proteins'),
     carbs100g: per100('carbohydrates'),
@@ -306,3 +490,29 @@ double? _asDouble(Object? v) {
 //   assert(food.hasCore);
 //   assert((food.sodiumMg100g! - 42).abs() < 0.001); // 0.042 g = 42 mg
 // ---------------------------------------------------------------------------
+
+/// 從 Bing 搜尋結果 HTML 抽標題當品名候選。純函式方便測試。
+List<String> parseWebSearchTitles(String html, String barcode) {
+  final titles = <String>[];
+  for (final m in RegExp(
+    r'<h2[^>]*><a[^>]*>(.*?)</a>',
+    dotAll: true,
+  ).allMatches(html)) {
+    var title = m.group(1) ?? '';
+    title = title.replaceAll(RegExp(r'<[^>]+>'), '');
+    title = title
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .trim();
+    // 去掉站名後綴與只剩條碼數字的標題。
+    title = title.split(RegExp(r'\s[-|–]\s')).first.trim();
+    final digitsOnly = title.replaceAll(RegExp(r'[^0-9]'), '');
+    if (title.length < 3 || digitsOnly == barcode) continue;
+    if (!titles.contains(title)) titles.add(title);
+    if (titles.length >= 5) break;
+  }
+  return titles;
+}

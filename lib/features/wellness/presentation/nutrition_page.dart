@@ -1319,27 +1319,138 @@ class _NutritionPageState extends State<NutritionPage>
     }
     if (!mounted || value == null) return null;
     var food = db.library.byCode(value);
-    BarcodeStatus status = BarcodeStatus.incomplete;
-    if (food == null) {
-      message(t('Checking product…', '正在查詢商品…'));
-      final result = await BarcodeLookup(cache: db).lookup(value);
+    BarcodeResult? result;
+    if (food == null || !food.hasCore) {
+      // 線上搜尋進度面板：依序顯示正在查的來源，找到候選讓使用者確認。
+      result = await panel<BarcodeResult>(t('Searching online', '線上搜尋中'), (
+        c,
+        update,
+      ) {
+        var started = false;
+        var stage = '';
+        return StatefulBuilder(
+          builder: (c2, setStage) {
+            if (!started) {
+              started = true;
+              BarcodeLookup(cache: db)
+                  .lookup(
+                    value!,
+                    onProgress: (source) {
+                      if (c2.mounted) setStage(() => stage = source);
+                    },
+                  )
+                  .then((r) {
+                    if (c2.mounted) Navigator.pop(c2, r);
+                  });
+            }
+            String label(String key) => switch (key) {
+              'cache' => t('Local library', '本機資料'),
+              'off' => 'Open Food Facts',
+              'offSearch' => t('Open Food Facts search', 'Open Food Facts 搜尋'),
+              'upc' => 'UPCitemdb',
+              'web' => t('Web search', '網頁搜尋'),
+              'nameSearch' => t('Nutrition by name', '以品名查營養素'),
+              _ => key,
+            };
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+                Text(
+                  stage.isEmpty
+                      ? t('Checking product…', '正在查詢商品…')
+                      : '${t('Checking', '查詢中')} ${label(stage)}…',
+                ),
+                Text(
+                  t(
+                    'Not in the database? FORGE searches online by itself.',
+                    '資料庫沒有時，FORGE 會自己上網搜尋。',
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      });
       if (!mounted) return null;
-      status = result.status;
-      food = db.library.byCode(value);
+      food = db.library.byCode(value) ?? food;
     }
     if (food != null && food.hasCore && food.name.trim().isNotEmpty) {
       return food;
     }
-    final choice = await menu(
+    // 本機台灣 FDA 以候選品名再找一次（台灣優先）。
+    final candidates = <(String, ForgeFood)>[
+      for (final cand in result?.candidates ?? const <BarcodeCandidate>[])
+        (
+          cand.source,
+          ForgeFood.fromBarcodeMap({...cand.food.toMap(), 'barcode': value}),
+        ),
+    ];
+    final seenNames = candidates.map((c) => c.$2.name).toSet();
+    for (final cand in result?.candidates ?? const <BarcodeCandidate>[]) {
+      for (final hit in FoodSearch.search(db.all(), cand.food.name, limit: 3)) {
+        if (hit.food.hasCore && seenNames.add(hit.food.name)) {
+          candidates.add((t('Taiwan FDA', '台灣食藥署'), hit.food));
+        }
+      }
+    }
+    final triedText = (result?.tried ?? const <String>[])
+        .where((k) => k != 'cache')
+        .join(' · ');
+    final choice = await panel<int>(
       food != null
           ? t('Incomplete product', '商品資料不完整')
-          : status == BarcodeStatus.offline
+          : result?.status == BarcodeStatus.offline
           ? t('Network unavailable', '網路連線失敗')
+          : candidates.isNotEmpty
+          ? t('Found online — pick one', '線上找到了，選一個')
           : t('Product not found', '查無商品'),
-      [t('Manual entry', '手動輸入'), if (canScan) t('Label OCR', '標示辨識')],
+      (c, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (triedText.isNotEmpty) Text('${t('Searched', '已搜尋')}: $triedText'),
+          if (candidates.isNotEmpty)
+            Text(
+              t(
+                'Check the values before saving — similar products may differ.',
+                '存之前請確認數值，相似商品可能不同。',
+              ),
+            ),
+          for (final (i, cand) in candidates.indexed)
+            ListTile(
+              title: Text(cand.$2.name),
+              subtitle: Text(
+                [
+                  cand.$1,
+                  if (cand.$2.brand != null) cand.$2.brand!,
+                  if (cand.$2.kcal100g != null)
+                    '${_n(cand.$2.kcal100g!)} kcal/100${cand.$2.unit}',
+                ].join(' · '),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(c, i),
+            ),
+          ListTile(
+            title: Text(t('Manual entry', '手動輸入')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(c, candidates.length),
+          ),
+          if (canScan)
+            ListTile(
+              title: Text(t('Label OCR', '標示辨識')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(c, candidates.length + 1),
+            ),
+        ],
+      ),
     );
     if (!mounted || choice == null) return null;
-    return choice == 0
+    if (choice < candidates.length) {
+      // 候選一律進確認/編輯畫面，綁定這個條碼後才存。
+      return review(db, code: value, initial: candidates[choice].$2);
+    }
+    return choice == candidates.length
         ? review(db, code: value, initial: food)
         : scanLabel(db, code: value, initial: food);
   }
