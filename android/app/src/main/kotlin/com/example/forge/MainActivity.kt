@@ -38,6 +38,26 @@ class MainActivity : FlutterActivity() {
                     result.error("unavailable", "Android download service unavailable", null)
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "forge/display")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "setHighRefreshRate" -> {
+                            val enabled = call.arguments as Boolean
+                            val attrs = window.attributes
+                            @Suppress("DEPRECATION")
+                            val maxRate = windowManager.defaultDisplay.supportedModes
+                                .maxOfOrNull { it.refreshRate } ?: 60f
+                            attrs.preferredRefreshRate = if (enabled) maxRate else 0f
+                            window.attributes = attrs
+                            result.success(maxRate)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("unavailable", "Display mode unavailable", null)
+                }
+            }
     }
 
     private fun download(uri: Uri, code: Int): Boolean {

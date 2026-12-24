@@ -12,6 +12,12 @@ import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
 import 'core/forge_components.dart';
+import 'core/profile_avatar.dart';
+
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart' show MethodChannel;
+
 import 'features/training/presentation/progress_page.dart';
 import 'core/strings.dart';
 import 'app/app_shell.dart';
@@ -120,6 +126,31 @@ class _ForgeAppState extends State<ForgeApp> {
   final updates = AppUpdates();
   var navigatorKey = GlobalKey<NavigatorState>();
   late ThemeMode mode;
+  bool liquidGlass = true;
+  bool reduceBlur = false;
+  bool reduceAnimation = false;
+  bool highRefreshRate = false;
+
+  bool prefBool(String key, bool fallback) =>
+      switch (widget.database.preference(key)) {
+        'true' => true,
+        'false' => false,
+        _ => fallback,
+      };
+
+  void setAppearance(String key, bool value, void Function(bool) apply) {
+    widget.database.setPreference(key, value.toString());
+    setState(() => apply(value));
+  }
+
+  Future<void> applyHighRefreshRate() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await const MethodChannel('forge/display')
+          .invokeMethod('setHighRefreshRate', highRefreshRate);
+    } catch (_) {}
+  }
+
   int restoreEpoch = 0;
   int accountEpoch = 0;
   LocalAccount get account => LocalAccount(widget.database);
@@ -153,6 +184,11 @@ class _ForgeAppState extends State<ForgeApp> {
             .where((m) => m.name == widget.database.preference('theme'))
             .firstOrNull ??
         ThemeMode.dark;
+    liquidGlass = prefBool('liquid_glass', true);
+    reduceBlur = prefBool('reduce_blur', false);
+    reduceAnimation = prefBool('reduce_animation', false);
+    highRefreshRate = prefBool('high_refresh_rate', false);
+    applyHighRefreshRate();
     // Check for a newer Android release as soon as the app opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = navigatorKey.currentContext;
@@ -176,6 +212,13 @@ class _ForgeAppState extends State<ForgeApp> {
     theme: ForgeTheme.make(Brightness.light),
     darkTheme: ForgeTheme.make(Brightness.dark),
     themeMode: mode,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations:
+            reduceAnimation || MediaQuery.of(context).disableAnimations,
+      ),
+      child: child ?? const SizedBox.shrink(),
+    ),
     supportedLocales: const [
       Locale('en'),
       Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
@@ -281,26 +324,25 @@ class _ForgeAppState extends State<ForgeApp> {
                           strings.appearance,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<ThemeMode>(
-                          initialValue: mode,
-                          decoration: InputDecoration(labelText: strings.theme),
-                          items: [
-                            DropdownMenuItem(
+                        const SizedBox(height: 16),
+                        SegmentedButton<ThemeMode>(
+                          segments: [
+                            ButtonSegment(
                               value: ThemeMode.system,
-                              child: Text(strings.system),
+                              label: Text(strings.system),
                             ),
-                            DropdownMenuItem(
+                            ButtonSegment(
                               value: ThemeMode.light,
-                              child: Text(strings.light),
+                              label: Text(strings.light),
                             ),
-                            DropdownMenuItem(
+                            ButtonSegment(
                               value: ThemeMode.dark,
-                              child: Text(strings.dark),
+                              label: Text(strings.dark),
                             ),
                           ],
-                          onChanged: (value) {
-                            if (value == null) return;
+                          selected: {mode},
+                          onSelectionChanged: (selection) {
+                            final value = selection.first;
                             try {
                               widget.database.setPreference(
                                 'theme',
@@ -313,6 +355,97 @@ class _ForgeAppState extends State<ForgeApp> {
                               );
                             }
                           },
+                        ),
+                        const SizedBox(height: 20),
+                        _SettingsCard(
+                          children: [
+                            _SettingsRow(
+                              icon: Icons.auto_awesome_outlined,
+                              title: tr(
+                                ctx,
+                                'Liquid Glass',
+                                'Liquid Glass 玻璃導覽',
+                              ),
+                              subtitle: tr(
+                                ctx,
+                                'Frosted glass on the floating navigation bar',
+                                '浮動底部導覽列使用毛玻璃效果',
+                              ),
+                              trailing: Switch(
+                                value: liquidGlass,
+                                onChanged: (v) => setAppearance(
+                                  'liquid_glass',
+                                  v,
+                                  (x) => liquidGlass = x,
+                                ),
+                              ),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.water_drop_outlined,
+                              title: tr(ctx, 'Reduce blur', '減少模糊'),
+                              subtitle: tr(
+                                ctx,
+                                'Use solid fills instead of frosted glass',
+                                '以實色填滿取代毛玻璃',
+                              ),
+                              trailing: Switch(
+                                value: reduceBlur,
+                                onChanged: (v) => setAppearance(
+                                  'reduce_blur',
+                                  v,
+                                  (x) => reduceBlur = x,
+                                ),
+                              ),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.animation_outlined,
+                              title: tr(ctx, 'Reduce animation', '減少動畫'),
+                              subtitle: tr(
+                                ctx,
+                                'Minimize motion across the app',
+                                '減少整個 App 的動態效果',
+                              ),
+                              trailing: Switch(
+                                value: reduceAnimation,
+                                onChanged: (v) => setAppearance(
+                                  'reduce_animation',
+                                  v,
+                                  (x) => reduceAnimation = x,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        ForgeSection(title: tr(ctx, 'Performance', '效能')),
+                        _SettingsCard(
+                          children: [
+                            _SettingsRow(
+                              icon: Icons.speed_outlined,
+                              title: tr(ctx, 'High refresh rate', '高更新率'),
+                              subtitle: tr(
+                                ctx,
+                                'Request the display\'s highest refresh rate (Android)',
+                                '要求螢幕以最高更新率顯示（Android）',
+                              ),
+                              trailing: Switch(
+                                value: highRefreshRate,
+                                onChanged:
+                                    !kIsWeb &&
+                                        defaultTargetPlatform ==
+                                            TargetPlatform.android
+                                    ? (v) {
+                                        setAppearance(
+                                          'high_refresh_rate',
+                                          v,
+                                          (x) => highRefreshRate = x,
+                                        );
+                                        applyHighRefreshRate();
+                                      }
+                                    : null,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -352,37 +485,103 @@ class _ForgeAppState extends State<ForgeApp> {
                     ForgeSection(
                       title: tr(settingsContext, 'Local account', '本機帳號'),
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.manage_accounts_outlined),
-                      title: Text(
-                        tr(settingsContext, 'Profile and plan', '個人資料與計畫'),
-                      ),
-                      onTap: editAccount,
-                      trailing: const Icon(Icons.chevron_right),
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.language),
-                      title: Text(tr(settingsContext, 'Language', '語言')),
-                      subtitle: Text(
-                        tr(settingsContext, 'Tap to switch language', '點選切換語言'),
-                      ),
-                      trailing: AccountLanguage(onLanguage: language),
-                      onTap: () =>
-                          toggleAccountLanguage(settingsContext, language),
+                    _SettingsCard(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              ProfileAvatar(
+                                database: widget.database,
+                                radius: 26,
+                                onChanged: () => setState(() {}),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(
+                                        settingsContext,
+                                        'Profile picture',
+                                        '個人頭像',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    Text(
+                                      tr(
+                                        settingsContext,
+                                        'Tap the picture to change it',
+                                        '點一下頭像即可更換',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Theme.of(settingsContext)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _SettingsRow(
+                          icon: Icons.manage_accounts_outlined,
+                          title: tr(
+                            settingsContext,
+                            'Profile and plan',
+                            '個人資料與計畫',
+                          ),
+                          subtitle: tr(
+                            settingsContext,
+                            'Nickname, goal and program dates',
+                            '暱稱、目標與課表日期',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: editAccount,
+                        ),
+                        _SettingsRow(
+                          icon: Icons.language,
+                          title: tr(settingsContext, 'Language', '語言'),
+                          subtitle: tr(
+                            settingsContext,
+                            'Tap to switch language',
+                            '點選切換語言',
+                          ),
+                          trailing: AccountLanguage(onLanguage: language),
+                          onTap: () =>
+                              toggleAccountLanguage(settingsContext, language),
+                        ),
+                      ],
                     ),
                     if (AppUpdates.supported) UpdateTile(updates),
                     const Divider(),
                     ForgeSection(
                       title: tr(settingsContext, 'Preferences', '偏好設定'),
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(tools[3].icon),
-                      title: Text(ForgeStrings.of(settingsContext).appearance),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openTool(tools[3]),
+                    _SettingsCard(
+                      children: [
+                        _SettingsRow(
+                          icon: tools[3].icon,
+                          title: ForgeStrings.of(settingsContext).appearance,
+                          subtitle: tr(
+                            settingsContext,
+                            'Theme, Liquid Glass, animation and performance',
+                            '主題、玻璃效果、動畫與效能',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openTool(tools[3]),
+                        ),
+                      ],
                     ),
                     const Divider(),
                     const SizedBox(height: 24),
@@ -408,11 +607,12 @@ class _ForgeAppState extends State<ForgeApp> {
                     ),
                     ForgeSection(title: tr(settingsContext, 'Training', '訓練')),
                     StatefulBuilder(
-                      builder: (ctx, refresh) => Column(
+                      builder: (ctx, refresh) => _SettingsCard(
                         children: [
                           for (final item in [
                             (
                               'prefill_previous',
+                              Icons.history,
                               tr(
                                 ctx,
                                 'Prefill previous set values',
@@ -426,6 +626,7 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                             (
                               'auto_rest',
+                              Icons.timer_outlined,
                               tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
                               tr(
                                 ctx,
@@ -435,6 +636,7 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                             (
                               'auto_advance_focus',
+                              Icons.skip_next_outlined,
                               tr(
                                 ctx,
                                 'Auto-advance in Focus mode',
@@ -448,6 +650,7 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                             (
                               'haptic_enabled',
+                              Icons.vibration,
                               tr(ctx, 'Haptic feedback', '觸覺回饋'),
                               tr(
                                 ctx,
@@ -457,6 +660,7 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                             (
                               'auto_advance_rotation',
+                              Icons.autorenew,
                               tr(ctx, 'Advance completed rotation', '完成後推進循環'),
                               tr(
                                 ctx,
@@ -465,22 +669,22 @@ class _ForgeAppState extends State<ForgeApp> {
                               ),
                             ),
                           ])
-                            SwitchListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(item.$2),
-                              subtitle: Text(item.$3),
-                              value:
-                                  widget.database.preference(item.$1) !=
-                                  'false',
-                              onChanged: (v) {
-                                widget.database.setPreference(
-                                  item.$1,
-                                  v.toString(),
-                                );
-                                refresh(() {});
-                              },
+                            _SettingsRow(
+                              icon: item.$2,
+                              title: item.$3,
+                              subtitle: item.$4,
+                              trailing: Switch(
+                                value:
+                                    widget.database.preference(item.$1) !=
+                                    'false',
+                                onChanged: (v) {
+                                  widget.database.setPreference(
+                                    item.$1,
+                                    v.toString(),
+                                  );
+                                  refresh(() {});
+                                },
+                              ),
                             ),
                         ],
                       ),
@@ -528,6 +732,8 @@ class _ForgeAppState extends State<ForgeApp> {
         );
         return AppShell(
           key: ValueKey(restoreEpoch),
+          liquidGlass: liquidGlass,
+          reduceBlur: reduceBlur,
           onHomeVisible: () => updates.check(context),
           destinations: [
             ShellDestination(
@@ -563,8 +769,9 @@ class _ForgeAppState extends State<ForgeApp> {
                   ListTile(
                     onTap: editAccount,
                     contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.person_outline),
+                    leading: ProfileAvatar(
+                      database: widget.database,
+                      onChanged: () => setState(() {}),
                     ),
                     title: Text(tr(context, 'Local profile', '本機個人資料')),
                     subtitle: Text(tr(context, 'Offline workspace', '離線工作區')),
@@ -628,4 +835,97 @@ class _ForgeAppState extends State<ForgeApp> {
       },
     ),
   );
+}
+
+/// Grouped settings card in the style of modern music apps: one rounded
+/// surface, rows separated by hairline dividers.
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  indent: 56,
+                  color: colors.outlineVariant.withValues(alpha: .6),
+                ),
+              child,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings row: icon, title, description, trailing control.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 24, color: colors.onSurface),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
 }

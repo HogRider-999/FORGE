@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/strings.dart';
 import '../../../core/forge_components.dart';
+import '../../../core/profile_avatar.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
@@ -637,6 +638,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                   ),
+                  ProfileAvatar(database: widget.database, radius: 20),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: t('Settings', '設定'),
                     icon: const Icon(Icons.settings_outlined),

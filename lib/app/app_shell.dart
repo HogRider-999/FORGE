@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 class ShellDestination {
@@ -12,8 +14,20 @@ class ShellDestination {
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.destinations, this.onHomeVisible});
+  const AppShell({
+    super.key,
+    required this.destinations,
+    this.onHomeVisible,
+    this.liquidGlass = true,
+    this.reduceBlur = false,
+  });
   final VoidCallback? onHomeVisible;
+
+  /// Frosted-glass floating navigation bar.
+  final bool liquidGlass;
+
+  /// Solid fills instead of frosted glass.
+  final bool reduceBlur;
 
   final List<ShellDestination> destinations;
 
@@ -108,7 +122,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           constraints: const BoxConstraints(maxWidth: 400),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.surface,
+              color: widget.liquidGlass && !widget.reduceBlur
+                  ? colors.surface.withValues(alpha: .55)
+                  : colors.surface,
               borderRadius: radius,
               border: Border.all(color: colors.outlineVariant),
               boxShadow: [
@@ -121,107 +137,115 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
             child: ClipRRect(
               borderRadius: radius,
-              child: SizedBox(
-                height: height,
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final slotWidth =
-                          constraints.maxWidth / destinations.length;
-                      return Stack(
-                        fit: StackFit.expand,
-                        clipBehavior: Clip.hardEdge,
-                        children: [
-                          AnimatedPositionedDirectional(
-                            key: const ValueKey('forge-nav-indicator'),
-                            duration: reducedMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 240),
-                            curve: _motionCurve,
-                            start: slotWidth * selected,
-                            width: slotWidth,
-                            top: 0,
-                            bottom: 0,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: .16),
-                                  borderRadius: radius,
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: widget.liquidGlass && !widget.reduceBlur ? 18 : 0,
+                  sigmaY: widget.liquidGlass && !widget.reduceBlur ? 18 : 0,
+                ),
+                child: SizedBox(
+                  height: height,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final slotWidth =
+                            constraints.maxWidth / destinations.length;
+                        return Stack(
+                          fit: StackFit.expand,
+                          clipBehavior: Clip.hardEdge,
+                          children: [
+                            AnimatedPositionedDirectional(
+                              key: const ValueKey('forge-nav-indicator'),
+                              duration: reducedMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 240),
+                              curve: _motionCurve,
+                              start: slotWidth * selected,
+                              width: slotWidth,
+                              top: 0,
+                              bottom: 0,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: colors.primary.withValues(
+                                      alpha: .16,
+                                    ),
+                                    borderRadius: radius,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          Row(
-                            children: [
-                              for (final (index, item) in destinations.indexed)
-                                Expanded(
-                                  child: Semantics(
-                                    selected: index == selected,
-                                    label: item.label,
-                                    button: true,
-                                    child: Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        borderRadius: radius,
-                                        onTap: () => _select(index),
-                                        splashFactory: NoSplash.splashFactory,
-                                        splashColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-                                        hoverColor: Colors.transparent,
-                                        focusColor: colors.onSurface.withValues(
-                                          alpha: 0.07,
-                                        ),
-                                        child: ExcludeSemantics(
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                item.icon,
-                                                size: 24,
-                                                color: index == selected
-                                                    ? colors.primary
-                                                    : colors.onSurfaceVariant,
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 3,
+                            Row(
+                              children: [
+                                for (final (index, item)
+                                    in destinations.indexed)
+                                  Expanded(
+                                    child: Semantics(
+                                      selected: index == selected,
+                                      label: item.label,
+                                      button: true,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          borderRadius: radius,
+                                          onTap: () => _select(index),
+                                          splashFactory: NoSplash.splashFactory,
+                                          splashColor: Colors.transparent,
+                                          highlightColor: Colors.transparent,
+                                          hoverColor: Colors.transparent,
+                                          focusColor: colors.onSurface
+                                              .withValues(alpha: 0.07),
+                                          child: ExcludeSemantics(
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  item.icon,
+                                                  size: 24,
+                                                  color: index == selected
+                                                      ? colors.primary
+                                                      : colors.onSurfaceVariant,
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 3,
+                                                      ),
+                                                  child: Text(
+                                                    item.label,
+                                                    textAlign: TextAlign.center,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      height: 1.2,
+                                                      fontWeight:
+                                                          index == selected
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w400,
+                                                      color: index == selected
+                                                          ? colors.onSurface
+                                                          : colors
+                                                                .onSurfaceVariant,
                                                     ),
-                                                child: Text(
-                                                  item.label,
-                                                  textAlign: TextAlign.center,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    height: 1.2,
-                                                    fontWeight:
-                                                        index == selected
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w400,
-                                                    color: index == selected
-                                                        ? colors.onSurface
-                                                        : colors
-                                                              .onSurfaceVariant,
                                                   ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
