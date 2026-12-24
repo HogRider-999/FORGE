@@ -42,11 +42,13 @@ class ForgeTheme {
     final type = base.textTheme.apply(bodyColor: ink, displayColor: ink);
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
-      splashFactory: InkRipple.splashFactory,
-      splashColor: accent.withValues(alpha: .10),
-      highlightColor: accent.withValues(alpha: .05),
-      hoverColor: accent.withValues(alpha: .04),
-      focusColor: accent.withValues(alpha: .08),
+      // Press feedback is flash-free app-wide: no ripple/highlight band
+      // on any surface (intentional press-scale animations remain).
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       dividerColor: line,
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium?.copyWith(
@@ -109,6 +111,7 @@ class ForgeTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
           shape: buttonShape,
+          overlayColor: Colors.transparent,
           backgroundColor: lime,
           foregroundColor: const Color(0xff0a0a0a),
           disabledBackgroundColor: elevated,
@@ -119,6 +122,7 @@ class ForgeTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
+          overlayColor: Colors.transparent,
           foregroundColor: ink,
           shape: buttonShape,
           side: BorderSide(color: line),
@@ -126,13 +130,17 @@ class ForgeTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          overlayColor: Colors.transparent,
           shape: buttonShape,
           foregroundColor: accent,
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: muted),
+        style: IconButton.styleFrom(
+          foregroundColor: muted,
+          overlayColor: Colors.transparent,
+        ),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
@@ -186,6 +194,7 @@ class ForgeTheme {
         borderRadius: BorderRadius.circular(999),
       ),
       switchTheme: SwitchThemeData(
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? const Color(0xff0a0a0a)
@@ -202,10 +211,21 @@ class ForgeTheme {
         activeTrackColor: accent,
         inactiveTrackColor: line,
         thumbColor: accent,
-        overlayColor: accent.withValues(alpha: .16),
+        overlayColor: Colors.transparent,
         trackHeight: 4,
       ),
+      // Expansion headers (plan week, calorie trend, program sections)
+      // sit on cards/panels: never paint a tinted band behind the
+      // header when expanded or collapsed.
+      expansionTileTheme: const ExpansionTileThemeData(
+        backgroundColor: Colors.transparent,
+        collapsedBackgroundColor: Colors.transparent,
+        shape: Border(),
+        collapsedShape: Border(),
+      ),
       listTileTheme: ListTileThemeData(
+        tileColor: Colors.transparent,
+        selectedTileColor: Colors.transparent,
         iconColor: muted,
         textColor: ink,
         titleTextStyle: type.bodyLarge?.copyWith(
@@ -236,6 +256,7 @@ class ForgeTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
+          overlayColor: Colors.transparent,
           backgroundColor: elevated,
           foregroundColor: muted,
           selectedBackgroundColor: accent.withValues(alpha: dark ? .22 : .18),
@@ -256,6 +277,7 @@ class ForgeTheme {
         labelStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
       checkboxTheme: CheckboxThemeData(
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? lime : null,
         ),
@@ -264,6 +286,7 @@ class ForgeTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       radioTheme: RadioThemeData(
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? accent : muted,
         ),

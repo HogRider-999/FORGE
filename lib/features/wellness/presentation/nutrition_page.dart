@@ -1920,14 +1920,22 @@ class _NutritionPageState extends State<NutritionPage>
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
+                            // Uniform card background: no tinted header
+                            // band and no press rectangle. The tap area
+                            // only covers the left half, so any splash /
+                            // highlight showed as a grey-green block.
                             Material(
-                              color: c.onSurface.withValues(alpha: .035),
+                              color: Colors.transparent,
                               child: Padding(
                                 padding: const EdgeInsets.only(left: 12),
                                 child: Row(
                                   children: [
                                     Expanded(
                                       child: InkWell(
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        hoverColor: Colors.transparent,
+                                        focusColor: Colors.transparent,
                                         onTap: busy
                                             ? null
                                             : () {

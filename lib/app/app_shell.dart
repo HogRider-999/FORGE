@@ -193,8 +193,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                           splashColor: Colors.transparent,
                                           highlightColor: Colors.transparent,
                                           hoverColor: Colors.transparent,
-                                          focusColor: colors.onSurface
-                                              .withValues(alpha: 0.07),
+                                          focusColor: Colors.transparent,
                                           child: ExcludeSemantics(
                                             child: Column(
                                               mainAxisAlignment:
