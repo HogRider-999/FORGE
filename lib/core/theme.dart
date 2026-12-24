@@ -130,6 +130,20 @@ class ForgeTheme {
         shape: shape.copyWith(side: BorderSide(color: line)),
       ),
       dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        // Dark surface in both modes, like the bottom navigation capsule.
+        backgroundColor: dark ? elevated : ink,
+        contentTextStyle: TextStyle(color: dark ? ink : canvas),
+        actionTextColor: lime,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: line),
+        ),
+        // Float above the bottom navigation / primary action button.
+        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      ),
     );
   }
 }

@@ -55,6 +55,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (index == selected || index < 0 || index >= widget.destinations.length) {
       return;
     }
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     setState(() {
       selected = index;
       _hasSwitched = true;

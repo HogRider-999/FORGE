@@ -145,32 +145,36 @@ class AppUpdates {
   }
 
   void _notice(BuildContext context, String message, {bool downloads = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: downloads
-            ? SnackBarAction(
-                label: tr(context, 'Downloads', '查看下載'),
-                onPressed: () async {
-                  try {
-                    await channel.invokeMethod<void>('downloads');
-                  } catch (_) {
-                    if (context.mounted) {
-                      _notice(
-                        context,
-                        tr(
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text(message),
+          action: downloads
+              ? SnackBarAction(
+                  label: tr(context, 'Downloads', '查看下載'),
+                  onPressed: () async {
+                    try {
+                      await channel.invokeMethod<void>('downloads');
+                    } catch (_) {
+                      if (context.mounted) {
+                        _notice(
                           context,
-                          'Open Downloads in your file manager.',
-                          '請在檔案管理員開啟下載資料夾。',
-                        ),
-                      );
+                          tr(
+                            context,
+                            'Open Downloads in your file manager.',
+                            '請在檔案管理員開啟下載資料夾。',
+                          ),
+                        );
+                      }
                     }
-                  }
-                },
-              )
-            : null,
-      ),
-    );
+                  },
+                )
+              : null,
+        ),
+      );
   }
 }
 

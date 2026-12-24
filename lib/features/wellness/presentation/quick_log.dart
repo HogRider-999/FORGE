@@ -6,7 +6,15 @@ extension _QuickLog on _NutritionPageState {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('${food.name} · +${_n(food.kcal)} kcal'),
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_outline, color: Color(0xffa3e635)),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${food.name} · +${_n(food.kcal)} kcal')),
+            ],
+          ),
           action: SnackBarAction(
             label: t('Undo', '復原'),
             onPressed: () {

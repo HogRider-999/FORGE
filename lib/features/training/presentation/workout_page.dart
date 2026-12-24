@@ -1472,6 +1472,37 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  tr(context, 'Set rest', '設定休息'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                for (final preset in const [60, 90, 120, 180])
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
+                    ),
+                    onPressed: () => act(
+                      () => controller.adjustRest(
+                        id,
+                        preset - (ms + 999) ~/ 1000,
+                      ),
+                    ),
+                  ),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text('−10s'),
+                  onPressed: () => act(() => controller.adjustRest(id, -10)),
+                ),
+              ],
+            ),
+          ),
           if (target > 0)
             LinearProgressIndicator(
               value: (ms / target).clamp(0.0, 1.0).toDouble(),

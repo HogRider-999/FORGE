@@ -21,6 +21,21 @@ class _ExercisePageState extends State<ExercisePage> {
   String query = '';
   String muscleFilter = 'All', equipmentFilter = 'All';
   bool favoritesOnly = false;
+  final searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() => setState(() {
+    query = '';
+    searchController.clear();
+    muscleFilter = 'All';
+    equipmentFilter = 'All';
+    favoritesOnly = false;
+  });
 
   @override
   void initState() {
@@ -164,9 +179,21 @@ class _ExercisePageState extends State<ExercisePage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
+                controller: searchController,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   labelText: strings.searchExercises,
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: tr(context, 'Clear search', '清除搜尋'),
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() {
+                            query = '';
+                            searchController.clear();
+                          }),
+                        ),
                 ),
                 onChanged: (value) => setState(() => query = value),
               ),
@@ -257,7 +284,29 @@ class _ExercisePageState extends State<ExercisePage> {
             ),
             Expanded(
               child: filtered.isEmpty
-                  ? Center(child: Text(strings.noMatchingExercises))
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.search_off,
+                            size: 40,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(strings.noMatchingExercises),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _clearFilters,
+                            child: Text(
+                              tr(context, 'Clear search & filters', '清除搜尋與篩選'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {

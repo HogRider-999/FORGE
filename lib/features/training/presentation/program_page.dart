@@ -1245,26 +1245,38 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
       try {
         repository.removeTemplateExercise(widget.templateId, item.id);
         setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr(context, 'Exercise removed', '已移除動作')),
-            action: SnackBarAction(
-              label: tr(context, 'Undo', '復原'),
-              onPressed: () {
-                if (!mounted) {
-                  return;
-                }
-                _run(
-                  () => repository.restoreExercise(
-                    widget.templateId,
-                    item,
-                    index,
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              persist: false,
+              duration: const Duration(seconds: 4),
+              content: Row(
+                children: [
+                  const Icon(Icons.delete_outline, color: Color(0xffa3e635)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(tr(context, 'Exercise removed', '已移除動作')),
                   ),
-                );
-              },
+                ],
+              ),
+              action: SnackBarAction(
+                label: tr(context, 'Undo', '復原'),
+                onPressed: () {
+                  if (!mounted) {
+                    return;
+                  }
+                  _run(
+                    () => repository.restoreExercise(
+                      widget.templateId,
+                      item,
+                      index,
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        );
+          );
       } catch (_) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(ForgeStrings.of(context).saveError)),
@@ -1368,7 +1380,8 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                     child: Text(template.note),
                   ),
                 Text(
-                  '${s.exerciseCount(items.length)} · ${s.workingSetCount(items.fold<int>(0, (n, e) => n + e.targetSets))}',
+                  '${s.exerciseCount(items.length)} · ${s.workingSetCount(items.fold<int>(0, (n, e) => n + e.targetSets))}'
+                  '${items.isEmpty ? '' : ' · ${tr(context, 'about ${(items.fold<int>(0, (n, e) => n + e.targetSets) * 2.5).round()} min', '約 ${(items.fold<int>(0, (n, e) => n + e.targetSets) * 2.5).round()} 分鐘')}'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (items.isNotEmpty)

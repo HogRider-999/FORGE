@@ -615,7 +615,7 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
                                 tr(context, 'View exercises', '查看動作'),
                               ),
                               children: [
-                                for (final e in target)
+                                for (final (index, e) in target.indexed)
                                   ListTile(
                                     contentPadding: EdgeInsets.zero,
                                     leading: EquipmentIcon(
@@ -632,6 +632,92 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
                                     subtitle: Text(
                                       '${s.targetSetsValue(e.targetSets)}${e.repsLabel == "—" ? "" : " · ${e.repsLabel}"}',
                                     ),
+                                    trailing: scheduled == null
+                                        ? null
+                                        : IconButton(
+                                            tooltip: tr(
+                                              context,
+                                              'Remove from this day',
+                                              '從這天移除',
+                                            ),
+                                            icon: const Icon(
+                                              Icons.remove_circle_outline,
+                                            ),
+                                            onPressed: () async {
+                                              final day = scheduled;
+                                              try {
+                                                repository
+                                                    .removeTemplateExercise(
+                                                      day.id,
+                                                      e.id,
+                                                    );
+                                              } catch (_) {
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                            s.saveError,
+                                                          ),
+                                                        ),
+                                                      );
+                                                }
+                                                return;
+                                              }
+                                              if (!context.mounted) return;
+                                              setState(() {});
+                                              ScaffoldMessenger.of(context)
+                                                ..clearSnackBars()
+                                                ..showSnackBar(
+                                                  SnackBar(
+                                                    persist: false,
+                                                    duration: const Duration(
+                                                      seconds: 4,
+                                                    ),
+                                                    content: Row(
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.delete_outline,
+                                                          color: Color(
+                                                            0xffa3e635,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 10,
+                                                        ),
+                                                        Expanded(
+                                                          child: Text(
+                                                            tr(
+                                                              context,
+                                                              'Exercise removed',
+                                                              '已移除動作',
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    action: SnackBarAction(
+                                                      label: tr(
+                                                        context,
+                                                        'Undo',
+                                                        '復原',
+                                                      ),
+                                                      onPressed: () {
+                                                        repository
+                                                            .restoreExercise(
+                                                              day.id,
+                                                              e,
+                                                              index,
+                                                            );
+                                                        if (mounted) {
+                                                          setState(() {});
+                                                        }
+                                                      },
+                                                    ),
+                                                  ),
+                                                );
+                                            },
+                                          ),
                                   ),
                               ],
                             ),

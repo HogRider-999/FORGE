@@ -60,6 +60,27 @@ Future<void> main() async {
   }
 }
 
+/// SnackBars belong to the page that showed them: clear them on navigation
+/// so e.g. an Undo bar does not follow the user to another page.
+class _SnackBarDismissObserver extends NavigatorObserver {
+  void _clear() {
+    final context = navigator?.context;
+    if (context != null) {
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _clear();
+}
+
 class StartupError extends StatelessWidget {
   const StartupError({super.key, this.newerDatabase = false});
   final bool newerDatabase;
@@ -148,6 +169,7 @@ class _ForgeAppState extends State<ForgeApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: navigatorKey,
+    navigatorObservers: [_SnackBarDismissObserver()],
     key: ValueKey(accountEpoch),
     locale: locale,
     title: 'FORGE',
@@ -396,10 +418,20 @@ class _ForgeAppState extends State<ForgeApp> {
                                 'Prefill previous set values',
                                 '帶入上次組別數據',
                               ),
+                              tr(
+                                ctx,
+                                'Start each set with last time\'s weight and reps',
+                                '每組先帶入上次的重量與次數',
+                              ),
                             ),
                             (
                               'auto_rest',
                               tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
+                              tr(
+                                ctx,
+                                'Start resting as soon as a set is done',
+                                '完成一組後自動開始休息計時',
+                              ),
                             ),
                             (
                               'auto_advance_focus',
@@ -408,19 +440,37 @@ class _ForgeAppState extends State<ForgeApp> {
                                 'Auto-advance in Focus mode',
                                 '專注模式自動進至下一組',
                               ),
+                              tr(
+                                ctx,
+                                'Move to the next set after completing one',
+                                '完成一組後自動跳到下一組',
+                              ),
                             ),
                             (
                               'haptic_enabled',
                               tr(ctx, 'Haptic feedback', '觸覺回饋'),
+                              tr(
+                                ctx,
+                                'Vibrate when rest ends and on key taps',
+                                '休息結束與重要操作時震動提示',
+                              ),
                             ),
                             (
                               'auto_advance_rotation',
                               tr(ctx, 'Advance completed rotation', '完成後推進循環'),
+                              tr(
+                                ctx,
+                                'Move rotating programs to the next day after a workout',
+                                '完成訓練後，循環課表自動進到下一天',
+                              ),
                             ),
                           ])
                             SwitchListTile(
+                              dense: true,
+                              visualDensity: VisualDensity.compact,
                               contentPadding: EdgeInsets.zero,
                               title: Text(item.$2),
+                              subtitle: Text(item.$3),
                               value:
                                   widget.database.preference(item.$1) !=
                                   'false',
