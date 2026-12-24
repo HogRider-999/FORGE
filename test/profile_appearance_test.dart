@@ -20,8 +20,7 @@ void main() {
         home: Scaffold(body: ProfileAvatar(database: db)),
       ),
     );
-    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
-    expect(avatar.backgroundImage, isA<MemoryImage>());
+    expect(find.byType(ProfilePicView), findsOneWidget);
 
     await tester.tap(find.byType(ProfileAvatar));
     await tester.pumpAndSettle();
@@ -63,7 +62,7 @@ void main() {
         .map((s) => s.value)
         .toList();
     // Defaults: Liquid Glass on, the rest off.
-    expect(switchValues(), [true, false, false, false]);
+    expect(switchValues(), [true, false, false]);
 
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
@@ -77,26 +76,104 @@ void main() {
     final heading = tester.widget<Text>(find.text('Appearance').last);
     expect(heading.style?.color, isNot(Colors.white));
 
+    await tester.scrollUntilVisible(find.text('Liquid Glass'), 200);
+    await tester.pumpAndSettle();
     final switches = find.byType(Switch);
     await tester.tap(switches.at(0)); // Liquid Glass off
     await tester.pumpAndSettle();
     expect(db.preference('liquid_glass'), 'false');
-    expect(switchValues(), [false, false, false, false]);
+    expect(switchValues(), [false, false, false]);
     await tester.tap(switches.at(0)); // and back on
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false, false]);
+    expect(switchValues(), [true, false, false]);
     await tester.tap(switches.at(1)); // Reduce blur on only
     await tester.pumpAndSettle();
     expect(db.preference('reduce_blur'), 'true');
-    expect(switchValues(), [true, true, false, false]);
+    expect(switchValues(), [true, true, false]);
     await tester.tap(switches.at(1)); // Reduce blur off again
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false, false]);
+    expect(switchValues(), [true, false, false]);
     await tester.tap(switches.at(2)); // Reduce animation on
     await tester.pumpAndSettle();
     expect(db.preference('reduce_animation'), 'true');
-    expect(switchValues(), [true, false, true, false]);
-    expect(find.text('Performance'), findsOneWidget);
-    expect(find.text('High refresh rate'), findsOneWidget);
+    expect(switchValues(), [true, false, true]);
+    await tester.scrollUntilVisible(find.text('Performance'), 200);
+    expect(find.text('Refresh rate'), findsOneWidget);
+    expect(find.text('60 Hz'), findsOneWidget);
+    expect(find.text('90 Hz'), findsOneWidget);
+    expect(find.text('120 Hz'), findsOneWidget);
+    expect(find.textContaining('drain more battery'), findsOneWidget);
+  });
+
+  testWidgets('font picker previews and persists choice', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    LocalAccount(db).complete({
+      ...LocalAccount.defaults,
+      'plan': LocalAccount.free,
+    }, zh: false);
+    await tester.pumpWidget(ForgeApp(database: db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Appearance'), 200);
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('INTER'), findsOneWidget);
+    expect(find.text('MANROPE'), findsOneWidget);
+    expect(find.text('SPACE GROTESK'), findsOneWidget);
+    // Each preview renders in its own typeface.
+    final previews = tester
+        .widgetList<Text>(find.text('Today 今日訓練'))
+        .map((t) => t.style?.fontFamily)
+        .toSet();
+    expect(previews.length, 3);
+
+    await tester.tap(find.text('MANROPE'));
+    await tester.pumpAndSettle();
+    expect(db.preference('font_choice'), 'manrope');
+    await tester.tap(find.text('SPACE GROTESK'));
+    await tester.pumpAndSettle();
+    expect(db.preference('font_choice'), 'space_grotesk');
+  });
+
+  testWidgets('profile pic position can be adjusted and saved', (tester) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    db.setPreference(profilePicKey, base64Encode(base64Decode(_png)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ProfileAvatar(database: db)),
+      ),
+    );
+    await tester.tap(find.byType(ProfileAvatar));
+    await tester.pumpAndSettle();
+    expect(find.text('Adjust position'), findsOneWidget);
+    await tester.tap(find.text('Adjust position'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-pic-editor-preview')), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('profile-pic-editor-preview')),
+      const Offset(60, 30),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final transform = profilePicTransform(db);
+    expect(transform.dx, greaterThan(0.1));
+    expect(transform.dy, greaterThan(0.05));
+    // Removing clears the framing too.
+    await tester.tap(find.byType(ProfileAvatar));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove picture'));
+    await tester.pumpAndSettle();
+    expect(db.preference(profilePicTransformKey), '');
   });
 }

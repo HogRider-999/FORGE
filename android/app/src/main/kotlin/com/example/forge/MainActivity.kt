@@ -51,12 +51,27 @@ class MainActivity : FlutterActivity() {
                         "setHighRefreshRate" -> {
                             val enabled = call.arguments as Boolean
                             val attrs = window.attributes
-                            @Suppress("DEPRECATION")
-                            val maxRate = windowManager.defaultDisplay.supportedModes
-                                .maxOfOrNull { it.refreshRate } ?: 60f
+                            val maxRate = maxRefreshRate()
                             attrs.preferredRefreshRate = if (enabled) maxRate else 0f
                             window.attributes = attrs
                             result.success(maxRate)
+                        }
+                        "setRefreshRate" -> {
+                            // User-chosen target (60/90/120 Hz), capped by
+                            // what this display actually supports. Battery
+                            // saver may still override it system-side.
+                            val requested = (call.arguments as Number).toFloat()
+                            val maxRate = maxRefreshRate()
+                            val applied = requested.coerceIn(60f, maxRate)
+                            val attrs = window.attributes
+                            attrs.preferredRefreshRate = applied
+                            window.attributes = attrs
+                            result.success(
+                                mapOf("max" to maxRate, "applied" to applied)
+                            )
+                        }
+                        "displayInfo" -> {
+                            result.success(mapOf("max" to maxRefreshRate()))
                         }
                         else -> result.notImplemented()
                     }
@@ -64,6 +79,12 @@ class MainActivity : FlutterActivity() {
                     result.error("unavailable", "Display mode unavailable", null)
                 }
             }
+    }
+
+    private fun maxRefreshRate(): Float {
+        @Suppress("DEPRECATION")
+        return windowManager.defaultDisplay.supportedModes
+            .maxOfOrNull { it.refreshRate } ?: 60f
     }
 
     private fun installApk(path: String): Boolean {

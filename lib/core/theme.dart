@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'font_choice.dart';
+
 class ForgeTheme {
   static const lime = Color(0xffa3e635);
   static const radius = BorderRadius.all(Radius.circular(16));
 
-  static ThemeData make(Brightness brightness) {
+  static ThemeData make(
+    Brightness brightness, {
+    ForgeFont font = ForgeFont.inter,
+  }) {
     final dark = brightness == Brightness.dark;
     final canvas = dark ? const Color(0xff0a0a0a) : const Color(0xfff7f7f5);
     final panel = dark ? const Color(0xff171717) : const Color(0xffffffff);
@@ -39,7 +44,11 @@ class ForgeTheme {
       borderSide: BorderSide(color: line),
     );
     final base = ThemeData(colorScheme: scheme);
-    final type = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    final type = font.textTheme(
+      base.textTheme.apply(bodyColor: ink, displayColor: ink),
+    );
+    final family = font.family;
+    final fallback = font.fallback;
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
       // Press feedback is flash-free app-wide: no ripple/highlight band
@@ -133,6 +142,8 @@ class ForgeTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
+            fontFamily: family,
+            fontFamilyFallback: fallback,
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
@@ -157,7 +168,12 @@ class ForgeTheme {
           foregroundColor: const Color(0xff0a0a0a),
           disabledBackgroundColor: elevated,
           disabledForegroundColor: muted,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: TextStyle(
+            fontFamily: family,
+            fontFamilyFallback: fallback,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -174,7 +190,12 @@ class ForgeTheme {
           overlayColor: Colors.transparent,
           shape: buttonShape,
           foregroundColor: accent,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: TextStyle(
+            fontFamily: family,
+            fontFamilyFallback: fallback,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -219,8 +240,15 @@ class ForgeTheme {
         checkmarkColor: accent,
         side: BorderSide(color: line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        labelStyle: TextStyle(color: ink, fontWeight: FontWeight.w500),
+        labelStyle: TextStyle(
+          fontFamily: family,
+          fontFamilyFallback: fallback,
+          color: ink,
+          fontWeight: FontWeight.w500,
+        ),
         secondaryLabelStyle: TextStyle(
+          fontFamily: family,
+          fontFamilyFallback: fallback,
           color: accent,
           fontWeight: FontWeight.w600,
         ),
@@ -293,7 +321,11 @@ class ForgeTheme {
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: line),
         ),
-        textStyle: TextStyle(color: ink),
+        textStyle: TextStyle(
+          fontFamily: family,
+          fontFamilyFallback: fallback,
+          color: ink,
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
@@ -306,7 +338,11 @@ class ForgeTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: TextStyle(
+            fontFamily: family,
+            fontFamilyFallback: fallback,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -315,7 +351,11 @@ class ForgeTheme {
         indicatorColor: accent,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: line,
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        labelStyle: TextStyle(
+          fontFamily: family,
+          fontFamilyFallback: fallback,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       checkboxTheme: CheckboxThemeData(
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -336,7 +376,11 @@ class ForgeTheme {
         behavior: SnackBarBehavior.floating,
         // Dark surface in both modes, like the bottom navigation capsule.
         backgroundColor: dark ? elevated : ink,
-        contentTextStyle: TextStyle(color: dark ? ink : canvas),
+        contentTextStyle: TextStyle(
+          fontFamily: family,
+          fontFamilyFallback: fallback,
+          color: dark ? ink : canvas,
+        ),
         actionTextColor: lime,
         elevation: 6,
         shape: RoundedRectangleBorder(

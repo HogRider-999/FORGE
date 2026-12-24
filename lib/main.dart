@@ -13,6 +13,7 @@ import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
 import 'core/forge_components.dart';
 import 'core/profile_avatar.dart';
+import 'core/font_choice.dart';
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -129,7 +130,9 @@ class _ForgeAppState extends State<ForgeApp> {
   bool liquidGlass = true;
   bool reduceBlur = false;
   bool reduceAnimation = false;
-  bool highRefreshRate = false;
+  ForgeFont font = ForgeFont.inter;
+  int refreshRate = 60;
+  double? displayMaxHz;
 
   bool prefBool(String key, bool fallback) =>
       switch (widget.database.preference(key)) {
@@ -143,11 +146,15 @@ class _ForgeAppState extends State<ForgeApp> {
     setState(() => apply(value));
   }
 
-  Future<void> applyHighRefreshRate() async {
+  Future<void> applyRefreshRate() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
-      await const MethodChannel('forge/display')
-          .invokeMethod('setHighRefreshRate', highRefreshRate);
+      final result = await const MethodChannel('forge/display')
+          .invokeMethod<Map<Object?, Object?>>('setRefreshRate', refreshRate);
+      final max = (result?['max'] as num?)?.toDouble();
+      if (max != null && mounted && max != displayMaxHz) {
+        setState(() => displayMaxHz = max);
+      }
     } catch (_) {}
   }
 
@@ -187,8 +194,13 @@ class _ForgeAppState extends State<ForgeApp> {
     liquidGlass = prefBool('liquid_glass', true);
     reduceBlur = prefBool('reduce_blur', false);
     reduceAnimation = prefBool('reduce_animation', false);
-    highRefreshRate = prefBool('high_refresh_rate', false);
-    applyHighRefreshRate();
+    font = ForgeFont.fromKey(widget.database.preference('font_choice'));
+    // Migrate the old high-refresh toggle: on meant "as fast as possible".
+    refreshRate =
+        int.tryParse(widget.database.preference('refresh_rate_hz') ?? '') ??
+        (prefBool('high_refresh_rate', false) ? 120 : 60);
+    if (![60, 90, 120].contains(refreshRate)) refreshRate = 60;
+    applyRefreshRate();
     // Check for a newer Android release as soon as the app opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = navigatorKey.currentContext;
@@ -209,8 +221,8 @@ class _ForgeAppState extends State<ForgeApp> {
     key: ValueKey(accountEpoch),
     locale: locale,
     title: 'FORGE',
-    theme: ForgeTheme.make(Brightness.light),
-    darkTheme: ForgeTheme.make(Brightness.dark),
+    theme: ForgeTheme.make(Brightness.light, font: font),
+    darkTheme: ForgeTheme.make(Brightness.dark, font: font),
     themeMode: mode,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
@@ -326,9 +338,30 @@ class _ForgeAppState extends State<ForgeApp> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
-                        Text(
-                          strings.appearance,
-                          style: Theme.of(ctx).textTheme.titleLarge,
+                        Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Theme.of(ctx).colorScheme.primary,
+                                    Theme.of(ctx).colorScheme.primary
+                                        .withValues(alpha: .3),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              strings.appearance,
+                              style: Theme.of(ctx).textTheme.titleLarge,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         SegmentedButton<ThemeMode>(
@@ -362,6 +395,51 @@ class _ForgeAppState extends State<ForgeApp> {
                               );
                             }
                           },
+                        ),
+                        const SizedBox(height: 24),
+                        ForgeSection(title: tr(ctx, 'Font', '字體')),
+                        for (final option in ForgeFont.values) ...[
+                          _FontOptionCard(
+                            font: option,
+                            selected: font == option,
+                            description: switch (option) {
+                              ForgeFont.inter => tr(
+                                ctx,
+                                'Clean and modern, clearest numbers',
+                                '乾淨現代，數字最清楚',
+                              ),
+                              ForgeFont.manrope => tr(
+                                ctx,
+                                'Rounded and friendly, fitness feel',
+                                '圓潤友善，有健身感',
+                              ),
+                              ForgeFont.spaceGrotesk => tr(
+                                ctx,
+                                'Techy and bold, sporty edge',
+                                '科技運動感最強',
+                              ),
+                            },
+                            onTap: () {
+                              widget.database.setPreference(
+                                'font_choice',
+                                option.key,
+                              );
+                              setState(() => font = option);
+                              refresh(() {});
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Text(
+                          tr(
+                            ctx,
+                            'Chinese text uses Noto Sans TC. Fonts download once and are cached; offline, the system font is used until then.',
+                            '中文使用思源黑體。字體會下載一次並快取；離線時先以系統字體顯示。',
+                          ),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                         const SizedBox(height: 20),
                         _SettingsCard(
@@ -436,30 +514,135 @@ class _ForgeAppState extends State<ForgeApp> {
                         ForgeSection(title: tr(ctx, 'Performance', '效能')),
                         _SettingsCard(
                           children: [
-                            _SettingsRow(
-                              icon: Icons.speed_outlined,
-                              title: tr(ctx, 'High refresh rate', '高更新率'),
-                              subtitle: tr(
-                                ctx,
-                                'Request the display\'s highest refresh rate (Android)',
-                                '要求螢幕以最高更新率顯示（Android）',
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                14,
+                                16,
+                                16,
                               ),
-                              trailing: Switch(
-                                value: highRefreshRate,
-                                onChanged:
-                                    !kIsWeb &&
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.android
-                                    ? (v) {
-                                        setAppearance(
-                                          'high_refresh_rate',
-                                          v,
-                                          (x) => highRefreshRate = x,
-                                        );
-                                        refresh(() {});
-                                        applyHighRefreshRate();
-                                      }
-                                    : null,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.speed_outlined,
+                                        size: 24,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onSurface,
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              tr(ctx, 'Refresh rate', '螢幕更新率'),
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: Theme.of(ctx)
+                                                    .colorScheme
+                                                    .onSurface,
+                                              ),
+                                            ),
+                                            Text(
+                                              displayMaxHz == null
+                                                  ? tr(
+                                                      ctx,
+                                                      'How often the display redraws (Android)',
+                                                      '螢幕每秒重新整理的次數（Android）',
+                                                    )
+                                                  : tr(
+                                                      ctx,
+                                                      'This display supports up to ${displayMaxHz!.round()} Hz',
+                                                      '這台螢幕最高支援 ${displayMaxHz!.round()} Hz',
+                                                    ),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Theme.of(ctx)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: SegmentedButton<int>(
+                                      segments: const [
+                                        ButtonSegment(
+                                          value: 60,
+                                          label: Text('60 Hz'),
+                                        ),
+                                        ButtonSegment(
+                                          value: 90,
+                                          label: Text('90 Hz'),
+                                        ),
+                                        ButtonSegment(
+                                          value: 120,
+                                          label: Text('120 Hz'),
+                                        ),
+                                      ],
+                                      selected: {refreshRate},
+                                      onSelectionChanged:
+                                          !kIsWeb &&
+                                              defaultTargetPlatform ==
+                                                  TargetPlatform.android
+                                          ? (selection) {
+                                              final value = selection.first;
+                                              widget.database.setPreference(
+                                                'refresh_rate_hz',
+                                                value.toString(),
+                                              );
+                                              setState(
+                                                () => refreshRate = value,
+                                              );
+                                              refresh(() {});
+                                              applyRefreshRate();
+                                            }
+                                          : null,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.battery_alert_outlined,
+                                        size: 18,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          tr(
+                                            ctx,
+                                            'Higher refresh rates feel smoother but drain more battery and can warm the phone. Battery saver may cap the display at 60 Hz.',
+                                            '更新率越高越滑順，但更耗電、手機也可能發熱。省電模式可能會把螢幕限制在 60 Hz。',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            height: 1.35,
+                                            color: Theme.of(ctx)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -535,8 +718,8 @@ class _ForgeAppState extends State<ForgeApp> {
                                     Text(
                                       tr(
                                         settingsContext,
-                                        'Tap the picture to change it',
-                                        '點一下頭像即可更換',
+                                        'Tap to change or adjust its position',
+                                        '點一下更換或調整位置',
                                       ),
                                       style: TextStyle(
                                         fontSize: 13,
@@ -942,6 +1125,124 @@ class _SettingsRow extends StatelessWidget {
             ),
             ?trailing,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One selectable font, previewed in its own typeface.
+class _FontOptionCard extends StatelessWidget {
+  const _FontOptionCard({
+    required this.font,
+    required this.selected,
+    required this.description,
+    required this.onTap,
+  });
+
+  final ForgeFont font;
+  final bool selected;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? colors.primary : colors.outlineVariant,
+              width: selected ? 1.6 : 1,
+            ),
+            gradient: selected
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      colors.primary.withValues(alpha: .14),
+                      colors.primary.withValues(alpha: .03),
+                    ],
+                  )
+                : null,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          font.label.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                            color: selected
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            description,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Today 今日訓練',
+                      style: font
+                          .previewStyle(fontSize: 22)
+                          .copyWith(color: colors.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '1087.6 / 2044 kcal · P 60.1 g',
+                      style: font
+                          .previewStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          )
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? colors.primary : Colors.transparent,
+                  border: Border.all(
+                    color: selected ? colors.primary : colors.outlineVariant,
+                    width: 1.6,
+                  ),
+                ),
+                child: selected
+                    ? Icon(Icons.check, size: 16, color: colors.onPrimary)
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
