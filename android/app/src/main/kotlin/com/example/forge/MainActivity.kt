@@ -5,7 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
+import java.io.File
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -27,6 +29,10 @@ class MainActivity : FlutterActivity() {
                             require(code > 0)
                             val uri = Uri.parse("https://github.com/HogRider-999/FORGE/releases/download/android-$code/FORGE.apk")
                             result.success(download(uri, code))
+                        }
+                        "install" -> {
+                            val path = call.arguments as String
+                            result.success(installApk(path))
                         }
                         "downloads" -> {
                             startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
@@ -58,6 +64,19 @@ class MainActivity : FlutterActivity() {
                     result.error("unavailable", "Display mode unavailable", null)
                 }
             }
+    }
+
+    private fun installApk(path: String): Boolean {
+        val file = File(path).canonicalFile
+        val updatesDir = File(cacheDir, "updates").canonicalFile
+        require(file.parentFile == updatesDir && file.isFile && file.name.endsWith(".apk"))
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        return true
     }
 
     private fun download(uri: Uri, code: Int): Boolean {

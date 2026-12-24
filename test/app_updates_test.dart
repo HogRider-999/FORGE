@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/updates/app_updates.dart';
+import 'package:forge/features/updates/update_downloader.dart';
 import 'package:material_ui/material_ui.dart';
 
 Map<String, Object> release(int code) => {
@@ -18,6 +19,28 @@ Map<String, Object> release(int code) => {
     },
   ],
 };
+
+class FakeDownload implements UpdateDownloader {
+  @override
+  void cancel() {}
+  FakeDownload({this.failFirst = false});
+  final bool failFirst;
+  int attempts = 0;
+  @override
+  Future<String> run({
+    required String url,
+    required int code,
+    required int expectedBytes,
+    required void Function(int received, int total) onProgress,
+  }) async {
+    attempts++;
+    onProgress(expectedBytes ~/ 2, expectedBytes);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (failFirst && attempts == 1) throw Exception('network');
+    onProgress(expectedBytes, expectedBytes);
+    return '/cache/updates/FORGE-$code.apk';
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -46,14 +69,17 @@ void main() {
   });
 
   final downloads = <Object?>[];
+  final installs = <Object?>[];
   setUp(() {
     downloads.clear();
+    installs.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(AppUpdates.channel, (call) async {
           if (call.method == 'installed') {
             return {'version': '0.5.2', 'code': 21};
           }
           if (call.method == 'download') downloads.add(call.arguments);
+          if (call.method == 'install') installs.add(call.arguments);
           return true;
         });
   });
@@ -78,6 +104,7 @@ void main() {
         calls++;
         return release(22);
       },
+      downloader: () => FakeDownload(),
     );
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
@@ -101,9 +128,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Update now'));
     await tester.pump();
+    expect(find.textContaining('Downloading 50%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(downloads, [22]);
-    expect(find.text('Downloads'), findsOneWidget);
+    expect(installs, ['/cache/updates/FORGE-22.apk']);
+    expect(downloads, isEmpty);
+    expect(find.text('New update is available'), findsNothing);
+  });
+
+  testWidgets('Download error shows retry, then installs', (tester) async {
+    final fake = FakeDownload(failFirst: true);
+    final updates = AppUpdates(
+      fetch: () async => release(22),
+      downloader: () => fake,
+    );
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final context = await showTile(tester, updates);
+    final check = updates.check(context, manual: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Update now'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('Download failed'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 400));
+    await check;
+    expect(fake.attempts, 2);
+    expect(installs, ['/cache/updates/FORGE-22.apk']);
   });
 
   for (final code in [20, 21, 0]) {

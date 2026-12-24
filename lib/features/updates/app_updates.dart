@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/forge_components.dart';
 import 'github_stub.dart' if (dart.library.io) 'github_io.dart';
+import 'update_downloader.dart';
+import 'update_download_stub.dart'
+    if (dart.library.io) 'update_download_io.dart';
 
 class AndroidRelease {
   const AndroidRelease(this.code, this.version, this.bytes, [this.notes = '']);
@@ -13,6 +16,9 @@ class AndroidRelease {
   final String version;
   final int bytes;
   final String notes;
+
+  String get downloadUrl =>
+      'https://github.com/HogRider-999/FORGE/releases/download/android-$code/FORGE.apk';
 
   List<String> get changes => notes
       .split('\n')
@@ -61,8 +67,12 @@ class AndroidRelease {
 }
 
 class AppUpdates {
-  AppUpdates({this.fetch = latestRelease});
+  AppUpdates({
+    this.fetch = latestRelease,
+    UpdateDownloader Function()? downloader,
+  }) : downloader = downloader ?? createUpdateDownloader;
   final Future<Object?> Function() fetch;
+  final UpdateDownloader Function() downloader;
   static const channel = MethodChannel('forge/updates');
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -95,7 +105,7 @@ class AppUpdates {
         return;
       }
       final mb = (next.bytes / 1048576).toStringAsFixed(1);
-      final accepted = await showGeneralDialog<bool>(
+      await showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
         barrierLabel: tr(context, 'Skip this time', '跳過這次'),
@@ -108,34 +118,40 @@ class AppUpdates {
           currentVersion: current.version,
           currentCode: current.code,
           sizeMb: mb,
+          downloader: downloader,
+          install: (path) => channel.invokeMethod<bool>('install', path),
+          fallback: () async {
+            try {
+              final queued = await channel.invokeMethod<bool>(
+                'download',
+                next.code,
+              );
+              if (context.mounted && queued == true) {
+                _notice(
+                  context,
+                  tr(
+                    context,
+                    'Downloading FORGE in the background.',
+                    '已開始在背景下載 FORGE。',
+                  ),
+                  downloads: true,
+                );
+              }
+            } catch (_) {
+              if (context.mounted) {
+                _notice(
+                  context,
+                  tr(
+                    context,
+                    'Cannot start download. Check your browser or download manager.',
+                    '無法下載，請檢查瀏覽器或下載管理員。',
+                  ),
+                );
+              }
+            }
+          },
         ),
       );
-      if (!context.mounted || accepted != true) return;
-      try {
-        final queued = await channel.invokeMethod<bool>('download', next.code);
-        if (context.mounted && queued == true) {
-          _notice(
-            context,
-            tr(
-              context,
-              'Downloading FORGE in the background.',
-              '已開始在背景下載 FORGE。',
-            ),
-            downloads: true,
-          );
-        }
-      } catch (_) {
-        if (context.mounted) {
-          _notice(
-            context,
-            tr(
-              context,
-              'Cannot start download. Check your browser or download manager.',
-              '無法下載，請檢查瀏覽器或下載管理員。',
-            ),
-          );
-        }
-      }
     } catch (_) {
       if (manual && context.mounted) {
         _notice(
@@ -184,17 +200,91 @@ class AppUpdates {
   }
 }
 
-class _UpdateGlassDialog extends StatelessWidget {
+enum _UpdatePhase { idle, downloading, installing, error }
+
+class _UpdateGlassDialog extends StatefulWidget {
   const _UpdateGlassDialog({
     required this.release,
     required this.currentVersion,
     required this.currentCode,
     required this.sizeMb,
+    required this.downloader,
+    required this.install,
+    required this.fallback,
   });
   final AndroidRelease release;
   final String currentVersion;
   final int currentCode;
   final String sizeMb;
+  final UpdateDownloader Function() downloader;
+  final Future<bool?> Function(String path) install;
+  final Future<void> Function() fallback;
+
+  @override
+  State<_UpdateGlassDialog> createState() => _UpdateGlassDialogState();
+}
+
+class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
+  _UpdatePhase phase = _UpdatePhase.idle;
+  UpdateDownloader? active;
+  int received = 0;
+  int total = 0;
+  bool cancelled = false;
+
+  AndroidRelease get release => widget.release;
+  String get sizeMb => widget.sizeMb;
+  int get currentCode => widget.currentCode;
+  String get currentVersion => widget.currentVersion;
+  double get progress => total > 0 ? (received / total).clamp(0, 1) : 0;
+
+  Future<void> start() async {
+    final download = active = widget.downloader();
+    cancelled = false;
+    setState(() {
+      phase = _UpdatePhase.downloading;
+      received = 0;
+      total = release.bytes;
+    });
+    try {
+      final path = await download.run(
+        url: release.downloadUrl,
+        code: release.code,
+        expectedBytes: release.bytes,
+        onProgress: (r, t) {
+          if (mounted) {
+            setState(() {
+              received = r;
+              total = t;
+            });
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() => phase = _UpdatePhase.installing);
+      final launched = await widget.install(path);
+      if (!mounted) return;
+      if (launched == true) {
+        Navigator.pop(context);
+      } else {
+        Navigator.pop(context);
+        await widget.fallback();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      if (cancelled) {
+        setState(() => phase = _UpdatePhase.idle);
+      } else {
+        setState(() => phase = _UpdatePhase.error);
+      }
+    } finally {
+      active = null;
+    }
+  }
+
+  void cancelDownload() {
+    cancelled = true;
+    active?.cancel();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,222 +310,294 @@ class _UpdateGlassDialog extends StatelessWidget {
           height: 1.35,
           decoration: TextDecoration.none,
         );
-    return Material(
-      type: MaterialType.transparency,
-      child: DefaultTextStyle(
-        style: style(14, FontWeight.w400, ink),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: const SizedBox.expand(),
-              ),
-            ),
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: size.width * .88 > 420 ? 420 : size.width * .88,
-                  maxHeight: size.height * .66,
+    return PopScope(
+      canPop: phase != _UpdatePhase.downloading,
+      child: Material(
+        type: MaterialType.transparency,
+        child: DefaultTextStyle(
+          style: style(14, FontWeight.w400, ink),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: const SizedBox.expand(),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: dark
-                              ? [
-                                  Colors.white.withValues(alpha: .16),
-                                  Colors.white.withValues(alpha: .07),
-                                ]
-                              : [
-                                  Colors.white.withValues(alpha: .72),
-                                  Colors.white.withValues(alpha: .48),
-                                ],
-                        ),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: dark ? .28 : .65,
+              ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: size.width * .88 > 420 ? 420 : size.width * .88,
+                    maxHeight: size.height * .66,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: dark
+                                ? [
+                                    Colors.white.withValues(alpha: .16),
+                                    Colors.white.withValues(alpha: .07),
+                                  ]
+                                : [
+                                    Colors.white.withValues(alpha: .72),
+                                    Colors.white.withValues(alpha: .48),
+                                  ],
                           ),
-                          width: .8,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .28),
-                            blurRadius: 36,
-                            offset: const Offset(0, 16),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: Colors.white.withValues(
+                              alpha: dark ? .28 : .65,
+                            ),
+                            width: .8,
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Section 1: heading
-                          Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: lime.withValues(alpha: .18),
-                                  border: Border.all(
-                                    color: lime.withValues(alpha: .45),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .28),
+                              blurRadius: 36,
+                              offset: const Offset(0, 16),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Section 1: heading
+                            Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: lime.withValues(alpha: .18),
+                                    border: Border.all(
+                                      color: lime.withValues(alpha: .45),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.system_update,
+                                    color: lime,
+                                    size: 20,
                                   ),
                                 ),
-                                child: const Icon(
-                                  Icons.system_update,
-                                  color: lime,
-                                  size: 20,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr(
+                                          context,
+                                          'New update is available',
+                                          '有新版本可用',
+                                        ),
+                                        style: style(20, FontWeight.w700, ink),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'FORGE ${release.version} (#${release.code}) · $sizeMb MB · ${tr(context, 'Installed', '目前')} $currentVersion (#$currentCode)',
+                                        style: style(
+                                          12,
+                                          FontWeight.w400,
+                                          muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            // Section 2: what's changed
+                            Text(
+                              tr(context, "What's changed", '更新內容'),
+                              style: style(15, FontWeight.w600, ink),
+                            ),
+                            const SizedBox(height: 8),
+                            Flexible(
+                              child: SingleChildScrollView(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    for (final change in changes)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 6,
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              margin: const EdgeInsets.only(
+                                                top: 7,
+                                              ),
+                                              width: 6,
+                                              height: 6,
+                                              decoration: const BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: lime,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                change,
+                                                style: style(
+                                                  14,
+                                                  FontWeight.w400,
+                                                  ink.withValues(alpha: .88),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    const SizedBox(height: 4),
                                     Text(
                                       tr(
                                         context,
-                                        'New update is available',
-                                        '有新版本可用',
+                                        'Update directly without uninstalling FORGE.',
+                                        '請直接更新，勿解除安裝。',
                                       ),
-                                      style: style(20, FontWeight.w700, ink),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'FORGE ${release.version} (#${release.code}) · $sizeMb MB · ${tr(context, 'Installed', '目前')} $currentVersion (#$currentCode)',
                                       style: style(12, FontWeight.w400, muted),
                                     ),
                                   ],
                                 ),
                               ),
+                            ),
+                            if (phase == _UpdatePhase.downloading ||
+                                phase == _UpdatePhase.installing) ...[
+                              const SizedBox(height: 16),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: phase == _UpdatePhase.installing
+                                      ? 1
+                                      : progress,
+                                  minHeight: 8,
+                                  backgroundColor: ink.withValues(alpha: .15),
+                                  valueColor: const AlwaysStoppedAnimation(
+                                    lime,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                phase == _UpdatePhase.installing
+                                    ? tr(
+                                        context,
+                                        'Opening installer… please confirm the install.',
+                                        '正在開啟安裝程式…請確認安裝。',
+                                      )
+                                    : '${tr(context, 'Downloading', '下載中')} ${(progress * 100).toStringAsFixed(0)}% · ${(received / 1048576).toStringAsFixed(1)} / $sizeMb MB',
+                                style: style(13, FontWeight.w500, ink),
+                              ),
                             ],
-                          ),
-                          const SizedBox(height: 16),
-                          // Section 2: what's changed
-                          Text(
-                            tr(context, "What's changed", '更新內容'),
-                            style: style(15, FontWeight.w600, ink),
-                          ),
-                          const SizedBox(height: 8),
-                          Flexible(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (final change in changes)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 6),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            margin: const EdgeInsets.only(
-                                              top: 7,
-                                            ),
-                                            width: 6,
-                                            height: 6,
-                                            decoration: const BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: lime,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              change,
-                                              style: style(
-                                                14,
-                                                FontWeight.w400,
-                                                ink.withValues(alpha: .88),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                            if (phase == _UpdatePhase.error) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                tr(
+                                  context,
+                                  'Download failed. Check your connection and try again.',
+                                  '下載失敗，請檢查網路後再試一次。',
+                                ),
+                                style: style(
+                                  13,
+                                  FontWeight.w500,
+                                  const Color(0xfff87171),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            // Section 3: actions
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton(
+                                    onPressed:
+                                        phase == _UpdatePhase.downloading ||
+                                            phase == _UpdatePhase.installing
+                                        ? null
+                                        : start,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: lime,
+                                      foregroundColor: const Color(0xff0a0a0a),
+                                      minimumSize: const Size.fromHeight(50),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        decoration: TextDecoration.none,
                                       ),
                                     ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    tr(
-                                      context,
-                                      'Update directly without uninstalling FORGE.',
-                                      '請直接更新，勿解除安裝。',
+                                    child: Text(
+                                      phase == _UpdatePhase.error
+                                          ? tr(context, 'Retry', '再試一次')
+                                          : tr(context, 'Update now', '立即更新'),
                                     ),
-                                    style: style(12, FontWeight.w400, muted),
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: phase == _UpdatePhase.installing
+                                        ? null
+                                        : phase == _UpdatePhase.downloading
+                                        ? cancelDownload
+                                        : () => Navigator.pop(context),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: ink,
+                                      side: BorderSide(
+                                        color: ink.withValues(alpha: .35),
+                                      ),
+                                      minimumSize: const Size.fromHeight(50),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      phase == _UpdatePhase.downloading
+                                          ? tr(context, 'Cancel', '取消')
+                                          : tr(
+                                              context,
+                                              'Skip this time',
+                                              '跳過這次',
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          // Section 3: actions
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton(
-                                  onPressed: () => Navigator.pop(context, true),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: lime,
-                                    foregroundColor: const Color(0xff0a0a0a),
-                                    minimumSize: const Size.fromHeight(50),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      decoration: TextDecoration.none,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    tr(context, 'Update now', '立即更新'),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () =>
-                                      Navigator.pop(context, false),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: ink,
-                                    side: BorderSide(
-                                      color: ink.withValues(alpha: .35),
-                                    ),
-                                    minimumSize: const Size.fromHeight(50),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      decoration: TextDecoration.none,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    tr(context, 'Skip this time', '跳過這次'),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
