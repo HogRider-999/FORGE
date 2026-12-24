@@ -515,6 +515,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     String time(DateTime d) =>
         local.formatTimeOfDay(TimeOfDay.fromDateTime(d.toLocal()));
     String number(num n) => n.toStringAsFixed(n.roundToDouble() == n ? 0 : 1);
+    // Most recent weight before today, for the weight card's delta.
+    num? previousKg;
+    for (var back = 1; back <= 60 && previousKg == null; back++) {
+      final past = DateTime(now.year, now.month, now.day - back);
+      previousKg =
+          repo.metrics(WellnessRepository.dateKey(past))['weight'] as num?;
+    }
     void nutrition([String? action]) {
       visit(
         NutritionPage(database: db, initialAction: action),
@@ -522,8 +529,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       );
     }
 
-    // Shared by the training card's main button and the quick-action row:
-    // resume/choose when there is no scheduled session to start directly.
+    // Training card main button: resume/choose when there is no scheduled
+    // session to start directly.
     void startWorkout() {
       if (opening) return;
       if (active != null || scheduled == null || finishedToday != null) {
@@ -542,27 +549,6 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         );
       }
     }
-
-    Widget quickAction(IconData icon, String title, VoidCallback? tap) =>
-        Expanded(
-          child: OutlinedButton(
-            onPressed: tap,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20),
-                const SizedBox(height: 4),
-                Text(title, textAlign: TextAlign.center),
-              ],
-            ),
-          ),
-        );
 
     Widget card(
       int bg,
@@ -651,16 +637,6 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => weight(repo, day, kg),
-                    icon: const Icon(Icons.monitor_weight_outlined, size: 17),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    label: Text(
-                      kg == null ? t('Weight', '體重') : '${number(kg)} kg',
-                    ),
-                  ),
                   IconButton(
                     tooltip: t('Settings', '設定'),
                     icon: const Icon(Icons.settings_outlined),
@@ -672,31 +648,76 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 ],
               ),
               const SizedBox(height: 16),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              card(0xff181918, () => weight(repo, day, kg), [
+                label(
+                  Icons.monitor_weight_outlined,
+                  t('Body weight', '體重'),
+                  c.primary,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    quickAction(
-                      Icons.monitor_weight_outlined,
-                      t('Log weight', '記錄體重'),
-                      () => weight(repo, day, kg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            kg == null
+                                ? t('Log weight', '記錄體重')
+                                : '${number(kg)} kg',
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.8,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            kg == null
+                                ? t("Tap to log today's weight", '點一下記錄今天的體重')
+                                : previousKg == null
+                                ? t(
+                                    'Logged today · Tap to update',
+                                    '今天已記錄 · 點一下修改',
+                                  )
+                                : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last log', '較上次')} · ${t('Tap to update', '點一下修改')}',
+                            style: small,
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    quickAction(
-                      Icons.restaurant_outlined,
-                      t('Log food', '記錄飲食'),
-                      () => nutrition('manual'),
-                    ),
-                    const SizedBox(width: 8),
-                    quickAction(
-                      Icons.play_arrow_rounded,
-                      t('Start workout', '開始訓練'),
-                      opening ? null : startWorkout,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            kg == null ? Icons.add : Icons.edit_outlined,
+                            size: 16,
+                            color: c.onPrimary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            kg == null ? t('Log', '記錄') : t('Update', '修改'),
+                            style: TextStyle(
+                              color: c.onPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
+              ]),
               card(0xff191f15, choose, [
                 label(Icons.fitness_center, s.training, c.primary),
                 const SizedBox(height: 12),

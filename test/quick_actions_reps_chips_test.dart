@@ -30,7 +30,7 @@ TrainingDashboard _dashboard(ForgeDatabase db) => TrainingDashboard(
 );
 
 void main() {
-  testWidgets('Today quick actions open weight, food and workout flows', (
+  testWidgets('Today weight card logs weight, no quick-action row', (
     tester,
   ) async {
     final db = ForgeDatabase.open(':memory:');
@@ -39,29 +39,31 @@ void main() {
 
     await tester.pumpWidget(_harness(_dashboard(db)));
     await tester.pump();
+    // Standalone weight block; the old 3-button row is gone.
+    expect(find.text('Body weight'), findsOneWidget);
     expect(find.text('Log weight'), findsOneWidget);
-    expect(find.text('Log food'), findsWidgets);
-    expect(find.text('Start workout'), findsOneWidget);
+    expect(find.text("Tap to log today's weight"), findsOneWidget);
+    expect(find.text('Start workout'), findsNothing);
+    expect(find.text('Weight'), findsNothing);
 
     await tester.tap(find.text('Log weight'));
     await tester.pumpAndSettle();
-    expect(find.text('Body weight'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    // The quick-action row sits above the nutrition card's own Log food.
-    await tester.tap(find.text('Log food').first);
+    expect(find.text('Body weight'), findsWidgets);
+    await tester.enterText(find.byType(TextFormField), '59.3');
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Add food'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('59.3 kg'), findsOneWidget);
+    expect(find.textContaining('Logged today'), findsOneWidget);
   });
 
-  testWidgets('Today quick actions are bilingual and start a workout', (
-    tester,
-  ) async {
+  testWidgets('Today weight card is bilingual', (tester) async {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
     ExerciseRepository(db).ensureBuiltInExercises(traditionalChinese: true);
+    final today = DateTime.now();
+    WellnessRepository(db)
+        .saveMetrics(WellnessRepository.dateKey(today), {'weight': 59.3});
 
     await tester.pumpWidget(
       _harness(
@@ -73,14 +75,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('記錄體重'), findsOneWidget);
-    expect(find.text('記錄飲食'), findsOneWidget);
-    expect(find.text('開始訓練'), findsOneWidget);
-
-    await tester.tap(find.text('開始訓練'));
-    await tester.pumpAndSettle();
-    expect(find.text('自由訓練'), findsWidgets);
-    expect(find.text('直接開始空白訓練'), findsOneWidget);
+    expect(find.text('體重'), findsOneWidget);
+    expect(find.text('59.3 kg'), findsOneWidget);
+    expect(find.text('修改'), findsOneWidget);
+    expect(find.text('開始訓練'), findsNothing);
   });
 
   testWidgets('Target reps chips set a single reps target', (tester) async {
