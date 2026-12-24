@@ -198,6 +198,19 @@ class _ExercisePickerState extends State<ExercisePicker> {
     ];
     final filtered =
         query.isNotEmpty || muscle != null || equipment != null || scope != 0;
+    // Most-populated muscle groups first, so the chips beginners reach for
+    // are visible without scrolling (or opening a dialog at all).
+    final muscleCounts = <String, int>{};
+    for (final e in available) {
+      if (e.muscle.isNotEmpty) {
+        muscleCounts.update(e.muscle, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    final muscles = muscleCounts.keys.toList()
+      ..sort((a, b) {
+        final byCount = muscleCounts[b]!.compareTo(muscleCounts[a]!);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       resizeToAvoidBottomInset: true,
@@ -249,19 +262,38 @@ class _ExercisePickerState extends State<ExercisePicker> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(tr(context, 'All muscles', '所有肌群')),
+                                selected: muscle == null,
+                                onSelected: (_) =>
+                                    setState(() => muscle = null),
+                              ),
+                            ),
+                            for (final value in muscles)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(gearLabel(context, value)),
+                                  selected: muscle == value,
+                                  onSelected: (on) => setState(
+                                    () => muscle = on ? value : null,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          ActionChip(
-                            avatar: const Icon(Icons.filter_list, size: 18),
-                            label: Text(
-                              muscle != null
-                                  ? gearLabel(context, muscle!)
-                                  : tr(context, 'All muscles', '所有肌群'),
-                            ),
-                            onPressed: () => filter(true),
-                          ),
                           ActionChip(
                             avatar: EquipmentIcon(equipment ?? '', size: 18),
                             label: Text(

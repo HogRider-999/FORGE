@@ -681,8 +681,10 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
     WorkoutTemplate template,
     int index,
     List<WorkoutTemplate> visible,
-    List<WorkoutTemplate> all,
-  ) {
+    List<WorkoutTemplate> all, {
+    String? highlightLabel,
+  }) {
+    final isToday = highlightLabel != null;
     final items = repository.templateExercises(template.id);
     final workingSets = items.fold<int>(0, (n, e) => n + e.targetSets);
     final muscles = {
@@ -703,11 +705,49 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
             .map((e) => gearLabel(context, e.key))
             .join(' · ');
     final estMinutes = (workingSets * 2.5 / 5).round() * 5;
+    final colors = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
+      shape: isToday
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: colors.primary, width: 1.6),
+            )
+          : null,
       child: ListTile(
-        leading: const Icon(Icons.edit_outlined),
-        title: Text(labels.day(template)),
+        leading: Icon(
+          isToday ? Icons.today_outlined : Icons.edit_outlined,
+          color: isToday ? colors.primary : null,
+        ),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                labels.day(template),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (highlightLabel != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  highlightLabel,
+                  style: TextStyle(
+                    color: colors.onPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
         subtitle: Text(
           [
             s.exerciseCount(items.length),
@@ -750,6 +790,20 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
       includeArchived: true,
     );
     final slots = repository.slots(program.id);
+    // Which training day is "today" (weekly) or up next (rotating), so its
+    // card can be highlighted instead of making beginners work it out.
+    final todayTemplateId = switch (program.schedule) {
+      ProgramSchedule.weekly =>
+        slots
+            .where((x) => x.weekday == DateTime.now().weekday)
+            .firstOrNull
+            ?.templateId,
+      ProgramSchedule.rotating =>
+        program.cyclePosition >= 0 && program.cyclePosition < slots.length
+            ? slots[program.cyclePosition].templateId
+            : null,
+      ProgramSchedule.flexible => null,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Text(labels.program(program)),
@@ -807,7 +861,18 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
               const SizedBox(height: 12),
               if (templates.isEmpty) Text(s.noTemplates),
               for (final (index, template) in templates.indexed)
-                _templateCard(s, template, index, templates, allTemplates),
+                _templateCard(
+                  s,
+                  template,
+                  index,
+                  templates,
+                  allTemplates,
+                  highlightLabel: template.id == todayTemplateId
+                      ? (program.schedule == ProgramSchedule.rotating
+                            ? tr(context, 'Up next', '下一個')
+                            : tr(context, 'Today', '今天'))
+                      : null,
+                ),
               OutlinedButton.icon(
                 onPressed: _addTemplate,
                 icon: const Icon(Icons.add),
@@ -910,7 +975,15 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
                       ),
                       for (var day = 1; day <= 7; day++)
                         ListTile(
-                          title: Text(s.weekdayName(day)),
+                          selected: DateTime.now().weekday == day,
+                          title: Text(
+                            DateTime.now().weekday == day
+                                ? '${s.weekdayName(day)} · ${tr(context, 'Today', '今天')}'
+                                : s.weekdayName(day),
+                            style: DateTime.now().weekday == day
+                                ? const TextStyle(fontWeight: FontWeight.w700)
+                                : null,
+                          ),
                           subtitle: Text(
                             _slotName(
                               s,

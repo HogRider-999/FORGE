@@ -1,26 +1,35 @@
 import 'dart:convert';
 import 'dart:io';
 
-Future<Object?> latestRelease() async {
+Future<Object?> _getJson(Uri uri) async {
   const timeout = Duration(seconds: 10);
   final client = HttpClient()
     ..userAgent = 'FORGE-Android'
     ..connectionTimeout = timeout;
-  Future<Object?> fetch() async {
-    final request = await client.getUrl(
-      Uri.https('api.github.com', '/repos/HogRider-999/FORGE/releases/latest'),
-    );
+  try {
+    final request = await client.getUrl(uri);
     request.followRedirects = false;
     final response = await request.close();
     if (response.statusCode != 200) {
-      throw const HttpException('Release unavailable');
+      throw const HttpException('GitHub unavailable');
     }
-    return jsonDecode(await response.transform(utf8.decoder).join());
-  }
-
-  try {
-    return await fetch().timeout(timeout);
+    final body = await response.transform(utf8.decoder).join().timeout(timeout);
+    return jsonDecode(body);
   } finally {
     client.close(force: true);
   }
 }
+
+Future<Object?> latestRelease() => _getJson(
+  Uri.https('api.github.com', '/repos/HogRider-999/FORGE/releases/latest'),
+);
+
+/// Commits between the installed build's tag and the new build's tag, so
+/// "What's changed" shows the real changes of this update instead of the
+/// static release-notes text.
+Future<Object?> compareCommits(int fromCode, int toCode) => _getJson(
+  Uri.https(
+    'api.github.com',
+    '/repos/HogRider-999/FORGE/compare/android-$fromCode...android-$toCode',
+  ),
+);

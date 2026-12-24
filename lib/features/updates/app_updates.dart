@@ -11,21 +11,69 @@ import 'update_download_stub.dart'
     if (dart.library.io) 'update_download_io.dart';
 
 class AndroidRelease {
-  const AndroidRelease(this.code, this.version, this.bytes, [this.notes = '']);
+  const AndroidRelease(
+    this.code,
+    this.version,
+    this.bytes, [
+    this.notes = '',
+    this.commitChanges = const [],
+  ]);
   final int code;
   final String version;
   final int bytes;
   final String notes;
 
+  /// Real change lines for this update, from the commits between the
+  /// installed build's tag and this build's tag. Empty until fetched.
+  final List<String> commitChanges;
+
   String get downloadUrl =>
       'https://github.com/HogRider-999/FORGE/releases/download/android-$code/FORGE.apk';
 
-  List<String> get changes => notes
-      .split('\n')
-      .map((line) => line.trim().replaceFirst(RegExp(r'^[-*•#]+\s*'), ''))
-      .where((line) => line.isNotEmpty)
-      .take(6)
-      .toList();
+  AndroidRelease withCommitChanges(List<String> changes) =>
+      AndroidRelease(code, version, bytes, notes, changes);
+
+  /// What's changed for this specific update: commit subjects when we
+  /// could fetch them, otherwise the release-notes body lines.
+  List<String> get changes => commitChanges.isNotEmpty
+      ? commitChanges
+      : notes
+            .split('\n')
+            .map((line) => line.trim().replaceFirst(RegExp(r'^[-*•#]+\s*'), ''))
+            .where((line) => line.isNotEmpty)
+            .take(6)
+            .toList();
+
+  /// Extract change lines from a GitHub compare response
+  /// (`compare/android-<from>...android-<to>`): commit subject lines,
+  /// newest first, deduplicated, conventional-commit prefixes stripped,
+  /// merge commits skipped, at most 6.
+  static List<String> parseCompare(Object? data) {
+    if (data is! Map || data['commits'] is! List) return const [];
+    final seen = <String>{};
+    final changes = <String>[];
+    // Compare returns oldest first; newest changes matter most.
+    for (final entry in (data['commits'] as List).reversed) {
+      if (entry is! Map) continue;
+      final commit = entry['commit'];
+      if (commit is! Map || commit['message'] is! String) continue;
+      var subject = (commit['message'] as String).split('\n').first.trim();
+      if (subject.toLowerCase().startsWith('merge ')) continue;
+      subject = subject.replaceFirst(
+        RegExp(
+          r'^(feat|fix|chore|docs|style|refactor|perf|test|build|ci)(\([^)]*\))?!?:\s*',
+          caseSensitive: false,
+        ),
+        '',
+      );
+      if (subject.isEmpty) continue;
+      subject = subject[0].toUpperCase() + subject.substring(1);
+      if (!seen.add(subject.toLowerCase())) continue;
+      changes.add(subject);
+      if (changes.length >= 6) break;
+    }
+    return changes;
+  }
 
   static AndroidRelease parse(Object? data) {
     if (data case {
@@ -69,9 +117,11 @@ class AndroidRelease {
 class AppUpdates {
   AppUpdates({
     this.fetch = latestRelease,
+    this.fetchChanges = compareCommits,
     UpdateDownloader Function()? downloader,
   }) : downloader = downloader ?? createUpdateDownloader;
   final Future<Object?> Function() fetch;
+  final Future<Object?> Function(int fromCode, int toCode) fetchChanges;
   final UpdateDownloader Function() downloader;
   static const channel = MethodChannel('forge/updates');
   static bool get supported =>
@@ -115,9 +165,19 @@ class AppUpdates {
     _lastAutomatic = now;
     try {
       final current = await installed();
-      final next = await (_pending ??= fetch()
+      var next = await (_pending ??= fetch()
           .then(AndroidRelease.parse)
           .whenComplete(() => _pending = null));
+      if (next.code > current.code && next.commitChanges.isEmpty) {
+        // Real per-update "What's changed": commits between the two
+        // build tags. Any failure falls back to the release notes.
+        try {
+          final changes = AndroidRelease.parseCompare(
+            await fetchChanges(current.code, next.code),
+          );
+          if (changes.isNotEmpty) next = next.withCommitChanges(changes);
+        } catch (_) {}
+      }
       _knownNext = next;
       _knownCurrent = current;
       if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {

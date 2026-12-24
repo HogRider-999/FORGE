@@ -133,14 +133,64 @@ class NutritionCard extends StatelessWidget {
                       target == null ? '—' : '${_n(target.kcal)} kcal',
                       style: theme.textTheme.titleLarge,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      remaining == null
-                          ? tr(context, 'Set your target', '設定目標')
-                          : remaining >= 0
-                          ? '${_n(remaining)} ${tr(context, 'kcal left', 'kcal 剩餘')}'
-                          : '${_n(-remaining)} ${tr(context, 'kcal over', 'kcal 超出')}',
-                      style: TextStyle(color: c.primary),
+                    const SizedBox(height: 8),
+                    // The number beginners actually plan the next meal
+                    // around, so it reads as a pill, not a footnote.
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              (remaining != null && remaining < 0
+                                      ? c.error
+                                      : c.primary)
+                                  .withValues(alpha: .14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color:
+                                (remaining != null && remaining < 0
+                                        ? c.error
+                                        : c.primary)
+                                    .withValues(alpha: .45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              remaining == null
+                                  ? Icons.flag_outlined
+                                  : remaining >= 0
+                                  ? Icons.restaurant_outlined
+                                  : Icons.warning_amber_outlined,
+                              size: 16,
+                              color: remaining != null && remaining < 0
+                                  ? c.error
+                                  : c.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                remaining == null
+                                    ? tr(context, 'Set your target', '設定目標')
+                                    : remaining >= 0
+                                    ? '${_n(remaining)} ${tr(context, 'kcal left today', 'kcal 今日剩餘')}'
+                                    : '${_n(-remaining)} ${tr(context, 'kcal over today', 'kcal 今日超出')}',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: remaining != null && remaining < 0
+                                      ? c.error
+                                      : c.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1107,9 +1157,23 @@ class _NutritionPageState extends State<NutritionPage>
     final catalog = await FoodCatalog.open(widget.database);
     if (!mounted) return;
     String weight = catalog.library.amount(f).toString();
+    // Bumped only when a quick chip sets the amount, so the text field
+    // re-reads its initial value without losing the cursor while typing.
+    var amountRevision = 0;
     final entry = await panel<FoodEntry>(f.name, (c, update) {
       final grams = valid(weight) ?? 0.0;
       final n = f.nutrientsForGrams(grams);
+      final serving = f.servingGrams;
+      final quickAmounts = <double>[
+        50,
+        100,
+        150,
+        200,
+        if (serving != null &&
+            serving > 0 &&
+            ![50.0, 100.0, 150.0, 200.0].contains(serving))
+          serving,
+      ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1117,6 +1181,30 @@ class _NutritionPageState extends State<NutritionPage>
             '${t('Amount', '份量')} (${f.unit})',
             weight,
             (v) => update(() => weight = v),
+            key: ValueKey('amount-$amountRevision'),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final amount in quickAmounts)
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      amount == serving
+                          ? '${t('1 serving', '1 份')} · ${_n(amount)} ${f.unit}'
+                          : '${_n(amount)} ${f.unit}',
+                    ),
+                    selected: grams == amount,
+                    onSelected: (_) => update(() {
+                      weight = _n(amount);
+                      amountRevision++;
+                    }),
+                  ),
+              ],
+            ),
           ),
           DropdownButtonFormField<String>(
             initialValue: meal,

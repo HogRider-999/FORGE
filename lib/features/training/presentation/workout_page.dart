@@ -1514,6 +1514,21 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   label: const Text('−10s'),
                   onPressed: () => act(() => controller.adjustRest(id, -10)),
                 ),
+                // The end-of-rest buzz toggle lives here, where beginners
+                // actually look for it, not only buried in Settings.
+                FilterChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.vibration, size: 16),
+                  label: Text(tr(context, 'Vibrate', '震動提醒')),
+                  selected:
+                      widget.database.preference('haptic_enabled') != 'false',
+                  onSelected: (on) => setState(
+                    () => widget.database.setPreference(
+                      'haptic_enabled',
+                      on ? 'true' : 'false',
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1711,6 +1726,54 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
                     children: [
+                      if (widget.database.preference(
+                                'first_workout_hint_dismissed',
+                              ) !=
+                              'true' &&
+                          controller.workouts.history().isEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: .10),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: c.primary.withValues(alpha: .35),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.lightbulb_outline,
+                                color: c.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr(
+                                    context,
+                                    'First workout? Add an exercise below, tap a set to enter weight and reps, then check it off — the rest timer starts by itself.',
+                                    '第一次訓練？在下方新增動作，點選一組輸入重量與次數，再打勾完成，休息計時會自動開始。',
+                                  ),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr(context, 'Got it', '知道了'),
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () => setState(
+                                  () => widget.database.setPreference(
+                                    'first_workout_hint_dismissed',
+                                    'true',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (session.programName != null)
                         Text(session.programName!, style: small),
                       Row(

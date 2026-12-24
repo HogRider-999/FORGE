@@ -68,6 +68,36 @@ void main() {
     }
   });
 
+  test('Compare commits become per-update change lines', () {
+    final changes = AndroidRelease.parseCompare({
+      'commits': [
+        {
+          'commit': {'message': 'feat: glass update dialog\n\nbody'},
+        },
+        {
+          'commit': {'message': 'Merge branch master'},
+        },
+        {
+          'commit': {'message': 'Fix toggles not updating'},
+        },
+        {
+          'commit': {'message': 'fix(ui): fix toggles not updating'},
+        },
+        {
+          'commit': {'message': 'chore: bump version'},
+        },
+      ],
+    });
+    // Newest first, prefixes stripped, merge + duplicates removed.
+    expect(changes, [
+      'Bump version',
+      'Fix toggles not updating',
+      'Glass update dialog',
+    ]);
+    expect(AndroidRelease.parseCompare(null), isEmpty);
+    expect(AndroidRelease.parseCompare({'commits': 'nope'}), isEmpty);
+  });
+
   final downloads = <Object?>[];
   final installs = <Object?>[];
   setUp(() {
@@ -220,6 +250,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New update is available'), findsNothing);
     expect(calls, 1);
+  });
+
+  testWidgets("What's changed shows commits, falls back to notes", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Commits fetched: they replace the static release-notes body.
+    final withCommits = AppUpdates(
+      fetch: () async => release(22),
+      fetchChanges: (from, to) async {
+        if (from != 21 || to != 22) throw StateError('$from $to');
+        return {
+          'commits': [
+            {
+              'commit': {'message': 'Profile picture support'},
+            },
+            {
+              'commit': {'message': 'Liquid glass nav'},
+            },
+          ],
+        };
+      },
+      downloader: () => FakeDownload(),
+    );
+    var context = await showTile(tester, withCommits);
+    var check = withCommits.check(context, manual: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Liquid glass nav'), findsOneWidget);
+    expect(find.text('Profile picture support'), findsOneWidget);
+    expect(find.text('Faster sync'), findsNothing);
+    await tester.tap(find.text('Skip this time'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await check;
+    // Compare fails: release-notes body is the fallback.
+    final fallback = AppUpdates(
+      fetch: () async => release(22),
+      fetchChanges: (from, to) async => throw Exception('offline'),
+      downloader: () => FakeDownload(),
+    );
+    context = await showTile(tester, fallback);
+    check = fallback.check(context, manual: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Faster sync'), findsOneWidget);
+    await tester.tap(find.text('Skip this time'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await check;
   });
 
   for (final code in [20, 21, 0]) {

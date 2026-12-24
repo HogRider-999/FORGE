@@ -58,7 +58,36 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
         ],
       ),
       body: sessions.isEmpty
-          ? EmptyState(message: s.noHistory, icon: Icons.history)
+          ? EmptyState(
+              message: history.isEmpty
+                  ? tr(
+                      context,
+                      'No completed workouts yet. Your first one will show up here.',
+                      '尚無已完成的訓練，完成第一次訓練後會顯示在這裡。',
+                    )
+                  : s.noHistory,
+              icon: Icons.history,
+              action: history.isEmpty
+                  ? FilledButton.icon(
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                WorkoutPage(database: widget.database),
+                          ),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(
+                        tr(context, 'Start your first workout', '開始第一次訓練'),
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: () => setState(() => selected = null),
+                      child: Text(s.allDates),
+                    ),
+            )
           : ListView.builder(
               itemCount: sessions.length + (selected == null ? 1 : 0),
               itemBuilder: (context, index) {
