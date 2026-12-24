@@ -230,35 +230,58 @@ class _BackupPageState extends State<BackupPage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   child: ForgePanel(
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          stale
-                              ? Icons.warning_amber_outlined
-                              : Icons.check_circle_outline,
-                          color: stale
-                              ? Theme.of(ctx).colorScheme.error
-                              : Theme.of(ctx).colorScheme.primary,
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color:
+                                (stale
+                                        ? Theme.of(ctx).colorScheme.error
+                                        : Theme.of(ctx).colorScheme.primary)
+                                    .withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            stale
+                                ? Icons.warning_amber_outlined
+                                : Icons.check_circle_outline,
+                            color: stale
+                                ? Theme.of(ctx).colorScheme.error
+                                : Theme.of(ctx).colorScheme.primary,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            last == null
-                                ? tr(
-                                    ctx,
-                                    'No backup exported yet. Export one now to keep your data safe.',
-                                    '尚未匯出過備份，建議現在匯出一份保護資料。',
-                                  )
-                                : stale
-                                ? tr(
-                                    ctx,
-                                    'Last backup was over 30 days ago (${last.year}/${last.month}/${last.day}). Time for a new one.',
-                                    '上次備份已超過 30 天（${last.year}/${last.month}/${last.day}），建議重新匯出。',
-                                  )
-                                : tr(
-                                    ctx,
-                                    'Last backup: ${last.year}/${last.month}/${last.day}',
-                                    '上次備份：${last.year}/${last.month}/${last.day}',
-                                  ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr(ctx, 'Backup status', '備份狀態'),
+                                style: Theme.of(ctx).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                last == null
+                                    ? tr(
+                                        ctx,
+                                        'No backup exported yet. Export one now to keep your data safe.',
+                                        '尚未匯出過備份，建議現在匯出一份保護資料。',
+                                      )
+                                    : stale
+                                    ? tr(
+                                        ctx,
+                                        'Last backup was over 30 days ago (${last.year}/${last.month}/${last.day}). Time for a new one.',
+                                        '上次備份已超過 30 天（${last.year}/${last.month}/${last.day}），建議重新匯出。',
+                                      )
+                                    : tr(
+                                        ctx,
+                                        'Last backup: ${last.year}/${last.month}/${last.day}',
+                                        '上次備份：${last.year}/${last.month}/${last.day}',
+                                      ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -267,40 +290,90 @@ class _BackupPageState extends State<BackupPage> {
                 );
               },
             ),
-            Text(s.backupNotice),
-            if (kIsWeb)
-              Text(
-                tr(
-                  context,
-                  'Safari can remove website data. Keep a backup outside the browser, especially before clearing storage.',
-                  'Safari 可能清除網站資料，請定期將備份存到瀏覽器之外。',
-                ),
+            ForgePanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            context,
+                            'Your data stays on this device',
+                            '資料只留在這台裝置',
+                          ),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(s.backupNotice),
+                  if (kIsWeb) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(
+                        context,
+                        'Safari can remove website data. Keep a backup outside the browser, especially before clearing storage.',
+                        'Safari 可能清除網站資料，請定期將備份存到瀏覽器之外。',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  // One clear primary action; the readable-JSON variant
+                  // is a quiet secondary, not a competing first choice.
+                  FilledButton.icon(
+                    onPressed: busy ? null : _export,
+                    icon: const Icon(Icons.file_upload_outlined, size: 18),
+                    label: Text(s.exportData),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : _import,
+                    icon: const Icon(Icons.file_download_outlined, size: 18),
+                    label: Text(s.importData),
+                  ),
+                  if (safetyAvailable) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : _exportSafety,
+                      icon: const Icon(Icons.shield_outlined, size: 18),
+                      label: Text(s.exportSafety),
+                    ),
+                  ],
+                  TextButton(
+                    onPressed: busy ? null : () => _export(json: true),
+                    child: Text(
+                      tr(
+                        context,
+                        'Export JSON (readable copy)',
+                        '匯出 JSON（可讀副本）',
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            TextButton(
-              onPressed: busy ? null : () => _export(json: true),
-              child: Text(tr(context, 'Export JSON', '匯出 JSON')),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: busy ? null : _export,
-              child: Text(s.exportData),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: busy ? null : _import,
-              child: Text(s.importData),
-            ),
-            if (safetyAvailable) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: busy ? null : _exportSafety,
-                child: Text(s.exportSafety),
-              ),
-            ],
             if (busy)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Center(child: Text(s.working)),
+                child: Column(
+                  children: [
+                    // Indeterminate motion only when the user allows it.
+                    if (!MediaQuery.disableAnimationsOf(context)) ...[
+                      const LinearProgressIndicator(minHeight: 5),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(s.working),
+                  ],
+                ),
               ),
           ],
         ),

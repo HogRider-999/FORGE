@@ -968,11 +968,22 @@ class _WorkoutPageState extends State<WorkoutPage> {
             width: isCurrent ? 1.6 : 1,
           ),
           borderRadius: BorderRadius.circular(18),
+          boxShadow: isCurrent && dark
+              ? [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: .12),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             InkWell(
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
               onTap: view == WorkoutView.table
                   ? null
                   : () => setState(() {
@@ -1408,136 +1419,210 @@ class _WorkoutPageState extends State<WorkoutPage> {
       }
     }
 
-    return Material(
-      color: colors.primary.withValues(alpha: .09),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  key: const ValueKey('rest_extend'),
-                  onTap: () => act(() => controller.adjustRest(id, 10)),
-                  onLongPress: () => act(() => controller.adjustRest(id, 60)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // The rest timer is the one thing read at arm's length between sets,
+    // so it gets a raised glass card and a clock big enough to glance at.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              colors.primary.withValues(alpha: dark ? .16 : .12),
+              colors.primary.withValues(alpha: dark ? .05 : .04),
+            ],
+          ),
+          border: Border.all(color: colors.primary.withValues(alpha: .38)),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: dark
+              ? [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: .10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        key: const ValueKey('rest_extend'),
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        onTap: () => act(() => controller.adjustRest(id, 10)),
+                        onLongPress: () =>
+                            act(() => controller.adjustRest(id, 60)),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Icons.timer_outlined,
-                                color: colors.primary,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 6),
                               Text(
-                                clock,
+                                paused
+                                    ? tr(context, 'PAUSED', '已暫停')
+                                    : tr(context, 'RESTING', '休息中'),
                                 style: TextStyle(
-                                  fontSize: 23,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.6,
                                   color: colors.primary,
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.timer_outlined,
+                                      color: colors.primary,
+                                      size: 24,
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      clock,
+                                      style: TextStyle(
+                                        fontSize: 36,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -1,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                        color: colors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colors.primary.withValues(
+                                          alpha: .14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '+10s',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                               Text(
-                                '+10s',
-                                style: TextStyle(color: colors.primary),
+                                tr(context, 'Hold +1 min', '長按 +1 分鐘'),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                           ),
                         ),
-                        Text(
-                          tr(context, 'Hold +1 min', '長按 +1 分鐘'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: paused
-                    ? tr(context, 'Resume', '繼續')
-                    : tr(context, 'Pause', '暫停'),
-                onPressed: () => act(
-                  () => paused
-                      ? controller.resumeRest(id)
-                      : controller.pauseRest(id),
-                ),
-                icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause),
-              ),
-              IconButton(
-                tooltip: tr(context, 'Reset', '重設'),
-                onPressed: () => act(() => controller.resetRest(id)),
-                icon: const Icon(Icons.replay),
-              ),
-              IconButton(
-                tooltip: ForgeStrings.of(context).cancelRest,
-                onPressed: () => act(controller.dismissRest),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: Wrap(
-              spacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  tr(context, 'Set rest', '設定休息'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                for (final preset in const [60, 90, 120, 180])
-                  ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
-                    ),
-                    onPressed: () => act(
-                      () => controller.adjustRest(
-                        id,
-                        preset - (ms + 999) ~/ 1000,
                       ),
                     ),
-                  ),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  label: const Text('−10s'),
-                  onPressed: () => act(() => controller.adjustRest(id, -10)),
+                    IconButton(
+                      tooltip: paused
+                          ? tr(context, 'Resume', '繼續')
+                          : tr(context, 'Pause', '暫停'),
+                      onPressed: () => act(
+                        () => paused
+                            ? controller.resumeRest(id)
+                            : controller.pauseRest(id),
+                      ),
+                      icon: Icon(
+                        paused ? Icons.play_arrow_rounded : Icons.pause,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr(context, 'Reset', '重設'),
+                      onPressed: () => act(() => controller.resetRest(id)),
+                      icon: const Icon(Icons.replay),
+                    ),
+                    IconButton(
+                      tooltip: ForgeStrings.of(context).cancelRest,
+                      onPressed: () => act(controller.dismissRest),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
-                // The end-of-rest buzz toggle lives here, where beginners
-                // actually look for it, not only buried in Settings.
-                FilterChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.vibration, size: 16),
-                  label: Text(tr(context, 'Vibrate', '震動提醒')),
-                  selected:
-                      widget.database.preference('haptic_enabled') != 'false',
-                  onSelected: (on) => setState(
-                    () => widget.database.setPreference(
-                      'haptic_enabled',
-                      on ? 'true' : 'false',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        tr(context, 'Set rest', '設定休息'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      for (final preset in const [60, 90, 120, 180])
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(
+                            preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
+                          ),
+                          onPressed: () => act(
+                            () => controller.adjustRest(
+                              id,
+                              preset - (ms + 999) ~/ 1000,
+                            ),
+                          ),
+                        ),
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: const Text('−10s'),
+                        onPressed: () =>
+                            act(() => controller.adjustRest(id, -10)),
+                      ),
+                      // The end-of-rest buzz toggle lives here, where beginners
+                      // actually look for it, not only buried in Settings.
+                      FilterChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(Icons.vibration, size: 16),
+                        label: Text(tr(context, 'Vibrate', '震動提醒')),
+                        selected:
+                            widget.database.preference('haptic_enabled') !=
+                            'false',
+                        onSelected: (on) => setState(
+                          () => widget.database.setPreference(
+                            'haptic_enabled',
+                            on ? 'true' : 'false',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (target > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
+                    child: LinearProgressIndicator(
+                      value: (ms / target).clamp(0.0, 1.0).toDouble(),
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                ),
               ],
             ),
           ),
-          if (target > 0)
-            LinearProgressIndicator(
-              value: (ms / target).clamp(0.0, 1.0).toDouble(),
-              minHeight: 3,
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -1673,30 +1758,33 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             ),
                           ),
                           if (all.isNotEmpty) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.primary.withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                setsLeft == 0
-                                    ? tr(context, 'All sets done', '全部完成')
-                                    : tr(
-                                        context,
-                                        setsLeft == 1
-                                            ? '1 set left'
-                                            : '$setsLeft sets left',
-                                        '還剩 $setsLeft 組',
-                                      ),
-                                style: small?.copyWith(
-                                  color: c.primary,
-                                  fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                                maxLines: 1,
+                                decoration: BoxDecoration(
+                                  color: c.primary.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  setsLeft == 0
+                                      ? tr(context, 'All sets done', '全部完成')
+                                      : tr(
+                                          context,
+                                          setsLeft == 1
+                                              ? '1 set left'
+                                              : '$setsLeft sets left',
+                                          '還剩 $setsLeft 組',
+                                        ),
+                                  style: small?.copyWith(
+                                    color: c.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),

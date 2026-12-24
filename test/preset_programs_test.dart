@@ -458,6 +458,11 @@ void main() {
 
           expect(find.text('Yates-inspired HIT · 4 Days'), findsOneWidget);
           expect(find.text('Upper / Lower · 4 Days'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Push / Pull / Legs · 3 Days'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
           expect(find.text('Push / Pull / Legs · 3 Days'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.text('Full Body · 3 Days'),

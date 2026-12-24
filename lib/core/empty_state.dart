@@ -6,10 +6,12 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.message,
+    this.title,
     this.action,
     this.icon = Icons.inbox_outlined,
   });
   final String message;
+  final String? title;
   final Widget? action;
   final IconData icon;
 
@@ -32,15 +34,33 @@ class EmptyState extends StatelessWidget {
           child: Column(
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: .12),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: .35),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: theme.colorScheme.primary.withValues(alpha: .18),
+                      blurRadius: 24,
+                      spreadRadius: 2,
+                    ),
+                  ],
                 ),
-                child: Icon(icon, size: 28, color: theme.colorScheme.primary),
+                child: Icon(icon, size: 30, color: theme.colorScheme.primary),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+              if (title != null) ...[
+                Text(
+                  title!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+              ],
               Text(
                 message,
                 textAlign: TextAlign.center,

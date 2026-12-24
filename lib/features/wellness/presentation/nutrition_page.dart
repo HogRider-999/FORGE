@@ -1733,6 +1733,67 @@ class _NutritionPageState extends State<NutritionPage>
                                       : '/ ${_n(goal.kcal)} kcal',
                                   style: theme.textTheme.bodySmall,
                                 ),
+                                // The number the next meal is planned
+                                // around: no mental subtraction needed.
+                                if (goal != null) ...[
+                                  const SizedBox(height: 8),
+                                  Builder(
+                                    builder: (_) {
+                                      final left = goal.kcal - total.kcal;
+                                      final over = left < 0;
+                                      final tint = over ? c.error : c.primary;
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          // Glassy lime wash over the hero
+                                          // gradient; solid enough to read.
+                                          color: tint.withValues(
+                                            alpha: dark ? .16 : .12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: tint.withValues(alpha: .45),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              over
+                                                  ? Icons.warning_amber_outlined
+                                                  : Icons.restaurant_outlined,
+                                              size: 15,
+                                              color: tint,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Flexible(
+                                              child: Text(
+                                                over
+                                                    ? '${_n(-left)} ${t('kcal over today', 'kcal 今日超出')}'
+                                                    : '${_n(left)} ${t('kcal left today', 'kcal 今日剩餘')}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: tint,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1825,9 +1886,23 @@ class _NutritionPageState extends State<NutritionPage>
                                     ),
                                   ),
                                   if (m.$4 != null)
-                                    Text(
-                                      '/ ${_n(m.$4!)} g',
-                                      style: theme.textTheme.bodySmall,
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        m.$4! - m.$2 >= 0
+                                            ? '${_n(m.$4! - m.$2)} ${t('g left', 'g 剩餘')} · / ${_n(m.$4!)} g'
+                                            : '${_n(m.$2 - m.$4!)} ${t('g over', 'g 超出')} · / ${_n(m.$4!)} g',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: m.$2 > m.$4!
+                                                  ? c.error
+                                                  : null,
+                                              fontWeight: m.$2 > m.$4!
+                                                  ? FontWeight.w700
+                                                  : null,
+                                            ),
+                                      ),
                                     ),
                                   Padding(
                                     padding: const EdgeInsets.only(
@@ -1957,13 +2032,84 @@ class _NutritionPageState extends State<NutritionPage>
                                           ),
                                           child: Row(
                                             children: [
+                                              // Meal glyph for fast scanning;
+                                              // lime once the meal has food,
+                                              // quiet while it is empty.
+                                              Container(
+                                                width: 34,
+                                                height: 34,
+                                                decoration: BoxDecoration(
+                                                  color: list.isEmpty
+                                                      ? c.surfaceContainerHigh
+                                                      : c.primary.withValues(
+                                                          alpha: .16,
+                                                        ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                child: Icon(
+                                                  switch (m) {
+                                                    'Breakfast' =>
+                                                      Icons.egg_alt_outlined,
+                                                    'Lunch' =>
+                                                      Icons
+                                                          .lunch_dining_outlined,
+                                                    'Dinner' =>
+                                                      Icons
+                                                          .dinner_dining_outlined,
+                                                    'Snack' =>
+                                                      Icons.cookie_outlined,
+                                                    'Pre-workout' =>
+                                                      Icons.bolt_outlined,
+                                                    'Post-workout' =>
+                                                      Icons
+                                                          .fitness_center_outlined,
+                                                    _ =>
+                                                      Icons.restaurant_outlined,
+                                                  },
+                                                  size: 18,
+                                                  color: list.isEmpty
+                                                      ? c.onSurfaceVariant
+                                                      : c.primary,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
                                               Flexible(
-                                                child: Text(
-                                                  _mealLabel(context, m),
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 14,
-                                                  ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      _mealLabel(context, m),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 14,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      list.isEmpty
+                                                          ? t(
+                                                              'Nothing yet · tap to add',
+                                                              '尚未記錄 · 點按新增',
+                                                            )
+                                                          : t(
+                                                              '${list.length} ${list.length == 1 ? 'item' : 'items'}',
+                                                              '${list.length} 筆',
+                                                            ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodySmall,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                               if (list.isNotEmpty)
@@ -1995,7 +2141,13 @@ class _NutritionPageState extends State<NutritionPage>
                                       children: [
                                         Text(
                                           '${_n(sum((x) => x.kcal))} kcal',
-                                          style: theme.textTheme.bodySmall,
+                                          style: list.isEmpty
+                                              ? theme.textTheme.bodySmall
+                                              : theme.textTheme.titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
                                         ),
                                         if (list.isNotEmpty)
                                           Text(

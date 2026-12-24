@@ -63,10 +63,39 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr(context, 'Weekly weight · kg', '每週體重 · kg'),
-            style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr(context, 'Weekly weight · kg', '每週體重 · kg'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  switch (p.phase.goal) {
+                    PhaseGoal.bulk => tr(context, 'Bulk', '增肌'),
+                    PhaseGoal.cut => tr(context, 'Cut', '減脂'),
+                    PhaseGoal.maintain => tr(context, 'Maintain', '維持'),
+                  },
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 6),
           if (plans.length > 1)
             Wrap(
               children: [
@@ -182,7 +211,55 @@ class _Graph extends State<PhaseGraph> {
                 ),
             ],
           ),
-        Text(t('– – Target   ● Actual average', '– – 目標   ● 實測平均')),
+        Builder(
+          builder: (context) {
+            final visible = weeks.sublist(start, start + n);
+            final values = [
+              p.targetAt(start),
+              for (final w in visible) ...[w.targetKg, ?w.averageKg],
+            ];
+            final lo = values.reduce(math.min), hi = values.reduce(math.max);
+            Widget legend(Widget sample, String label) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                sample,
+                const SizedBox(width: 6),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            );
+            return Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                legend(
+                  SizedBox(
+                    width: 22,
+                    height: 2,
+                    child: CustomPaint(painter: _DashSample(color)),
+                  ),
+                  t('Target', '目標'),
+                ),
+                legend(
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c.onSurface,
+                    ),
+                  ),
+                  t('Actual average', '實測平均'),
+                ),
+                Text(
+                  '${t('Range', '範圍')} ${lo.toStringAsFixed(1)}–${hi.toStringAsFixed(1)} kg',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 4),
         LayoutBuilder(
           builder: (context, b) => GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -201,6 +278,8 @@ class _Graph extends State<PhaseGraph> {
                 weeks.sublist(start, start + n),
                 color,
                 c.onSurface,
+                grid: c.outlineVariant,
+                selected: i - start,
               ),
             ),
           ),
@@ -224,6 +303,46 @@ class _Graph extends State<PhaseGraph> {
         Text(
           '${dayKey(w.start)} – ${dayKey(w.end.isAfter(end) ? end : w.end)} · ${w.targetKg.toStringAsFixed(2)} kg',
         ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: color.withValues(alpha: .35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  w.averageKg == null
+                      ? Icons.hourglass_empty
+                      : (w.averageKg! - w.targetKg).abs() < .05
+                      ? Icons.check_circle_outline
+                      : w.averageKg! > w.targetKg
+                      ? Icons.arrow_upward
+                      : Icons.arrow_downward,
+                  size: 14,
+                  color: color,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    w.averageKg == null
+                        ? t('No actual average yet this week', '本週尚無實測平均')
+                        : t(
+                            'Actual ${w.averageKg!.toStringAsFixed(2)} kg · Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg vs target',
+                            '實測 ${w.averageKg!.toStringAsFixed(2)} kg · 較目標 Δ ${(w.averageKg! - w.targetKg) >= 0 ? '+' : '−'}${(w.averageKg! - w.targetKg).abs().toStringAsFixed(2)} kg',
+                          ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         if (widget.targets != null) ...[
           Text(
             '${w.current && !calendarDay(widget.today).isAfter(end) ? t("Provisional · ", "暫定 · ") : ""}${w.samples} ${t("days", "天")} · ${w.averageKg == null ? "—" : "${w.averageKg!.toStringAsFixed(2)} kg (Δ ${(w.averageKg! - w.targetKg).toStringAsFixed(2)} kg)"}',
@@ -238,11 +357,40 @@ class _Graph extends State<PhaseGraph> {
   }
 }
 
+class _DashSample extends CustomPainter {
+  const _DashSample(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2;
+    for (double x = 0; x < size.width; x += 7) {
+      canvas.drawLine(
+        Offset(x, size.height / 2),
+        Offset(math.min(x + 4, size.width), size.height / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashSample old) => old.color != color;
+}
+
 class _Lines extends CustomPainter {
-  _Lines(this.first, this.rows, this.goal, this.actual);
+  _Lines(
+    this.first,
+    this.rows,
+    this.goal,
+    this.actual, {
+    required this.grid,
+    required this.selected,
+  });
   final double first;
   final List<PhaseWeek> rows;
-  final Color goal, actual;
+  final Color goal, actual, grid;
+  final int selected;
   @override
   void paint(Canvas canvas, Size size) {
     final values = [
@@ -254,6 +402,23 @@ class _Lines extends CustomPainter {
       8 + i * (size.width - 16) / rows.length,
       8 + (hi - v) / (hi - lo) * (size.height - 16),
     );
+    final gridPaint = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = 8.0 + (size.height - 16) * i / 3;
+      canvas.drawLine(Offset(8, y), Offset(size.width - 8, y), gridPaint);
+    }
+    if (selected >= 0 && selected < rows.length) {
+      final x = xy(selected + 1, rows[selected].targetKg).dx;
+      canvas.drawLine(
+        Offset(x, 4),
+        Offset(x, size.height - 4),
+        Paint()
+          ..color = goal.withValues(alpha: .35)
+          ..strokeWidth = 1,
+      );
+    }
     final pen = Paint()
       ..strokeWidth = 2
       ..color = goal;
@@ -269,6 +434,41 @@ class _Lines extends CustomPainter {
         canvas.drawPath(m.extractPath(d, d + 5), pen);
       }
     }
+    // Soft area under the actual-average line (per contiguous run).
+    var run = <Offset>[];
+    void flushRun() {
+      if (run.length > 1) {
+        final fill = Path()..moveTo(run.first.dx, size.height - 4);
+        for (final pt in run) {
+          fill.lineTo(pt.dx, pt.dy);
+        }
+        fill
+          ..lineTo(run.last.dx, size.height - 4)
+          ..close();
+        canvas.drawPath(
+          fill,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                actual.withValues(alpha: .16),
+                actual.withValues(alpha: 0),
+              ],
+            ).createShader(Offset.zero & size),
+        );
+      }
+      run = [];
+    }
+
+    for (final (i, w) in rows.indexed) {
+      if (w.averageKg == null) {
+        flushRun();
+      } else {
+        run.add(xy(i + 1, w.averageKg!));
+      }
+    }
+    flushRun();
     pen
       ..color = actual
       ..style = PaintingStyle.fill;
@@ -282,7 +482,10 @@ class _Lines extends CustomPainter {
       if (prev != null) {
         canvas.drawLine(prev, pt, pen);
       }
-      canvas.drawCircle(pt, 3.5, pen);
+      if (i == selected) {
+        canvas.drawCircle(pt, 8, Paint()..color = goal.withValues(alpha: .28));
+      }
+      canvas.drawCircle(pt, i == selected ? 4.5 : 3.5, pen);
       prev = pt;
     }
   }

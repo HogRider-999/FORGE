@@ -244,11 +244,30 @@ class _AccountFlowState extends State<AccountFlow> {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           key: id == null ? null : ValueKey(id),
+          splashColor: Colors.transparent,
+          hoverColor: Colors.transparent,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 4,
           ),
-          leading: icon,
+          leading: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.primary.withValues(
+                alpha: Theme.of(context).brightness == Brightness.dark
+                    ? .15
+                    : .1,
+              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: c.primary.withValues(alpha: .25)),
+            ),
+            child: IconTheme(
+              data: IconThemeData(color: c.primary, size: 22),
+              child: icon,
+            ),
+          ),
           title: Text(
             label,
             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -268,26 +287,114 @@ class _AccountFlowState extends State<AccountFlow> {
     void enter() => jump(-1);
     return [
       ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: ColoredBox(
-          color: const Color(0xff192016),
+        borderRadius: BorderRadius.circular(28),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xff22301a), Color(0xff141a10)],
+            ),
+          ),
           child: CustomPaint(
             painter: const RidgeArt(),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 14, 24),
-              child: Text(
-                t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.1,
-                  height: 1.15,
-                ),
+              padding: const EdgeInsets.fromLTRB(22, 24, 18, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('Train. Fuel.\nRecover.', '訓練、營養\n與恢復。'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.1,
+                      height: 1.12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    t(
+                      'Your whole day on one screen — workout, food and sleep, no account needed.',
+                      '訓練、飲食與睡眠都在同一個畫面，免帳號就能開始。',
+                    ),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .78),
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final chip in [
+                        (Icons.fitness_center, t('Training', '訓練')),
+                        (Icons.restaurant_outlined, t('Nutrition', '營養')),
+                        (Icons.bedtime_outlined, t('Sleep', '睡眠')),
+                      ])
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .09),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .2),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                chip.$1,
+                                size: 15,
+                                color: const Color(0xffc6f16d),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                chip.$2,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 16,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              t(
+                'Local-first: your data stays on this device.',
+                '本機優先：你的資料只留在這台裝置。',
+              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
       title(t('Sign in', '登入')),
       note(
@@ -409,14 +516,75 @@ class _AccountFlowState extends State<AccountFlow> {
         : key == 'plan'
         ? programs
         : <String, String>{};
-    return [
-      LinearProgressIndicator(
-        value: (step + 1) / fields.length,
-        borderRadius: BorderRadius.circular(8),
+    final helper = switch (key) {
+      'nickname' => t(
+        'Shown in your greeting on Today. Optional.',
+        '會出現在首頁的問候裡，選填。',
       ),
-      const SizedBox(height: 20),
-      Text('${step + 1} / ${fields.length}'),
+      'wake' => t(
+        'Anchors your day plan and sleep window.',
+        '用來安排你一天的節奏與睡眠時段。',
+      ),
+      'bed' => t(
+        'Paired with wake-up to show your sleep goal.',
+        '與起床時間一起計算睡眠目標。',
+      ),
+      'goal' => t(
+        'Tunes nutrition targets and program advice.',
+        '影響營養目標與課表建議。',
+      ),
+      'plan' => t('You can switch programs anytime later.', '之後隨時可以更換課表。'),
+      'start' => t(
+        'Day 1 of your block — today is a fine start.',
+        '這個週期的第一天，今天開始也很好。',
+      ),
+      _ => t('A block you can finish beats a perfect one.', '能完成的週期，勝過完美的計畫。'),
+    };
+    return [
+      Row(
+        children: [
+          for (var i = 0; i < fields.length; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            Expanded(
+              child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                height: 5,
+                decoration: BoxDecoration(
+                  color: i <= step
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant
+                            .withValues(alpha: .6),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 14),
+      Text(
+        t(
+          'Step ${step + 1} of ${fields.length} · about a minute',
+          '第 ${step + 1} / ${fields.length} 步 · 大約一分鐘',
+        ),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       title(titles[step]),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(
+          helper,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.45,
+          ),
+        ),
+      ),
       if (key == 'nickname')
         TextField(
           controller: nickname,
@@ -499,6 +667,8 @@ class _AccountFlowState extends State<AccountFlow> {
       title(t('Your plan', '你的計畫')),
       for (final (i, key) in fields.indexed)
         ListTile(
+          splashColor: Colors.transparent,
+          hoverColor: Colors.transparent,
           contentPadding: EdgeInsets.zero,
           title: Text(titles[i]),
           subtitle: Text(value(key)),
@@ -567,7 +737,13 @@ class _AccountFlowState extends State<AccountFlow> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  ...content,
+                  _StepEntrance(
+                    key: ValueKey('step-$step'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: content,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -672,4 +848,51 @@ class ResetAccountTile extends StatelessWidget {
     title: Text(tr(context, 'Reset local account', '重設本機帳號')),
     onTap: () => reset(context),
   );
+}
+
+/// Gentle fade/rise when moving between onboarding steps. Instant when
+/// Reduce animation is on.
+class _StepEntrance extends StatefulWidget {
+  const _StepEntrance({super.key, required this.child});
+  final Widget child;
+  @override
+  State<_StepEntrance> createState() => _StepEntranceState();
+}
+
+class _StepEntranceState extends State<_StepEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 1;
+    } else if (!_c.isAnimating && _c.value == 0) {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final anim = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: anim,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, .02),
+          end: Offset.zero,
+        ).animate(anim),
+        child: widget.child,
+      ),
+    );
+  }
 }

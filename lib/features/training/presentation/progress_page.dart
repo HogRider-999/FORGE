@@ -165,6 +165,107 @@ class _ProgressPageState extends State<ProgressPage> {
           ),
           const SizedBox(height: 10),
         ],
+        if (chosen != null && trends[chosen]!.isNotEmpty) ...[
+          Builder(
+            builder: (context) {
+              final points = [...trends[chosen]!]
+                ..sort((a, b) => a.$1.compareTo(b.$1));
+              final latest = points.last.$2;
+              final best = points
+                  .map((e) => e.$2)
+                  .reduce((a, b) => a > b ? a : b);
+              final delta = latest - points.first.$2;
+              final pct = points.first.$2 > 0
+                  ? delta / points.first.$2 * 100
+                  : 0.0;
+              Widget stat(String label, String value, {IconData? icon}) =>
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label, style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            if (icon != null) ...[
+                              Icon(icon, size: 16, color: colors.primary),
+                              const SizedBox(width: 2),
+                            ],
+                            Flexible(
+                              child: Text(
+                                value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      colors.primary.withValues(alpha: .16),
+                      colors.primary.withValues(alpha: .04),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: .35),
+                  ),
+                ),
+                child: points.length == 1
+                    ? Row(
+                        children: [
+                          Icon(Icons.flag_outlined, color: colors.primary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              tr(
+                                context,
+                                'First record: ${format(latest)} kg. Log this exercise again to see your change.',
+                                '第一筆紀錄：${format(latest)} kg。再記錄一次這個動作，就能看到變化。',
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          stat(
+                            tr(context, 'Latest', '最近'),
+                            '${format(latest)} kg',
+                          ),
+                          stat(tr(context, 'Best', '最佳'), '${format(best)} kg'),
+                          stat(
+                            tr(context, 'Change', '變化'),
+                            '${delta > 0
+                                ? '+'
+                                : delta < 0
+                                ? '−'
+                                : '±'}${format(delta.abs())} kg (${pct.abs().toStringAsFixed(0)}%)',
+                            icon: delta > 0
+                                ? Icons.trending_up
+                                : delta < 0
+                                ? Icons.trending_down
+                                : Icons.trending_flat,
+                          ),
+                        ],
+                      ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
         ForgeTrendCard(
           points: chosen == null ? const [] : trends[chosen]!,
           unit: 'kg',
@@ -222,6 +323,8 @@ class _ProgressPageState extends State<ProgressPage> {
                 for (var i = 0; i < labels.length; i++)
                   Expanded(
                     child: InkWell(
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
                       onTap: () => setState(() => tab = i),
                       child: Column(
                         children: [
@@ -238,11 +341,18 @@ class _ProgressPageState extends State<ProgressPage> {
                               ),
                             ),
                           ),
-                          Container(
-                            height: 2,
-                            color: i == tab
-                                ? colors.primary
-                                : colors.outlineVariant,
+                          AnimatedContainer(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                            height: i == tab ? 3 : 2,
+                            decoration: BoxDecoration(
+                              color: i == tab
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                           ),
                         ],
                       ),
@@ -326,9 +436,13 @@ class _ProgressPageState extends State<ProgressPage> {
                               for (final d in last14)
                                 Tooltip(
                                   message: '${d.month}/${d.day}',
-                                  child: Container(
-                                    width: 14,
-                                    height: 14,
+                                  child: AnimatedContainer(
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 300),
+                                    width: 18,
+                                    height: 18,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: trainedDays.contains(d)
@@ -341,9 +455,27 @@ class _ProgressPageState extends State<ProgressPage> {
                                             )
                                           : null,
                                     ),
+                                    child: trainedDays.contains(d)
+                                        ? Icon(
+                                            Icons.check,
+                                            size: 12,
+                                            color: colors.onPrimary,
+                                          )
+                                        : null,
                                   ),
                                 ),
                             ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr(
+                              ctx,
+                              'Filled = trained · ring = today (last 14 days)',
+                              '實心＝有訓練 · 外圈＝今天（近 14 天）',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -357,12 +489,21 @@ class _ProgressPageState extends State<ProgressPage> {
                   runSpacing: 12,
                   children: [
                     for (final m in [
-                      (s.finishedSessions, '${sessions.length}'),
-                      (s.finishedSets, '$sets'),
-                      (tr(context, 'Training time', '訓練時間'), '$minutes min'),
+                      (
+                        s.finishedSessions,
+                        '${sessions.length}',
+                        Icons.event_available_outlined,
+                      ),
+                      (s.finishedSets, '$sets', Icons.layers_outlined),
+                      (
+                        tr(context, 'Training time', '訓練時間'),
+                        '$minutes min',
+                        Icons.timer_outlined,
+                      ),
                       (
                         tr(context, 'Working volume', '正式組訓練量'),
                         '${format(volume)} kg',
+                        Icons.fitness_center,
                       ),
                     ])
                       SizedBox(
@@ -371,9 +512,25 @@ class _ProgressPageState extends State<ProgressPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(m.$1, style: theme.textTheme.bodySmall),
+                              Row(
+                                children: [
+                                  Icon(m.$3, size: 16, color: colors.primary),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      m.$1,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 8),
-                              Text(m.$2, style: theme.textTheme.titleLarge),
+                              Text(
+                                m.$2,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -436,29 +593,163 @@ class _ProgressPageState extends State<ProgressPage> {
               ),
               if (records.isEmpty)
                 ForgePanel(
-                  child: Text(
-                    tr(
-                      context,
-                      'Log weighted sets to see records.',
-                      '完成重量訓練組後會顯示紀錄。',
-                    ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        color: colors.primary,
+                        size: 28,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(
+                                context,
+                                'Log weighted sets to see records.',
+                                '完成重量訓練組後會顯示紀錄。',
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tr(
+                                context,
+                                'Your heaviest set for each exercise will be celebrated here.',
+                                '每個動作的最重一組，都會在這裡被記錄下來。',
+                              ),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              for (final r in records.values) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.emoji_events_outlined,
-                    color: colors.primary,
-                  ),
-                  title: Text(r.name),
-                  trailing: Text(
-                    '${format(r.kg)} kg × ${r.reps}',
-                    style: theme.textTheme.labelLarge,
-                  ),
+              if (records.isNotEmpty)
+                Builder(
+                  builder: (context) {
+                    final ranked = records.values.toList()
+                      ..sort(
+                        (a, b) => b.kg != a.kg
+                            ? b.kg.compareTo(a.kg)
+                            : b.reps.compareTo(a.reps),
+                      );
+                    final top = ranked.first;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                colors.primary.withValues(alpha: .28),
+                                colors.primary.withValues(alpha: .06),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: .45),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colors.primary,
+                                ),
+                                child: Icon(
+                                  Icons.emoji_events,
+                                  color: colors.onPrimary,
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(context, 'Top PR', '最高紀錄'),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: colors.primary),
+                                    ),
+                                    Text(
+                                      top.name,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    Text(
+                                      '${format(top.kg)} kg × ${top.reps}',
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        for (var i = 1; i < ranked.length; i++) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: colors.primary.withValues(
+                                    alpha: .14,
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: TextStyle(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(ranked[i].name),
+                                      const SizedBox(height: 6),
+                                      LinearProgressIndicator(
+                                        value: top.kg == 0
+                                            ? 0
+                                            : ranked[i].kg / top.kg,
+                                        minHeight: 5,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                        ],
+                      ],
+                    );
+                  },
                 ),
-                const Divider(),
-              ],
             ],
             if (tab == 3) ...[
               ForgeSection(title: tr(context, 'Training intensity', '訓練強度')),
@@ -471,7 +762,8 @@ class _ProgressPageState extends State<ProgressPage> {
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
-                      '$failureSets ${tr(context, 'marked failure', '標記力竭')}',
+                      '$failureSets ${tr(context, 'marked failure', '標記力竭')}'
+                      '${workingSets == 0 ? '' : ' · ${(failureSets / workingSets * 100).round()}%'}',
                     ),
                     const SizedBox(height: 8),
                     LinearProgressIndicator(
@@ -514,7 +806,9 @@ class _ProgressPageState extends State<ProgressPage> {
                       Row(
                         children: [
                           Expanded(child: Text(m.key)),
-                          Text('${m.value}'),
+                          Text(
+                            '${m.value}${workingSets == 0 ? '' : ' · ${(m.value / workingSets * 100).round()}%'}',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -548,7 +842,9 @@ class _ProgressPageState extends State<ProgressPage> {
                       Row(
                         children: [
                           Expanded(child: Text(names[e.key] ?? e.key)),
-                          Text('${e.value}'),
+                          Text(
+                            '${e.value}${workingSets == 0 ? '' : ' · ${(e.value / workingSets * 100).round()}%'}',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),

@@ -9,6 +9,27 @@ class RidgeArt extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     canvas.scale(size.width / 250, size.height / 150);
+    // Soft lime glow behind the main peak, so the ridge reads as light
+    // over hills rather than plain contour lines.
+    canvas.drawCircle(
+      const Offset(150, 52),
+      62,
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                const Color(0xffaded48).withValues(alpha: .20),
+                const Color(0xffaded48).withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromCircle(center: const Offset(150, 52), radius: 62),
+            ),
+    );
+    canvas.drawCircle(
+      const Offset(150, 52),
+      3.2,
+      Paint()..color = const Color(0xffd8ff8a).withValues(alpha: .9),
+    );
     for (int j = 0; j < 30; j++) {
       final path = Path();
       for (int x = 0; x <= 252; x += 3) {

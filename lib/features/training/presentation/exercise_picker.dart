@@ -440,29 +440,71 @@ class _ExercisePickerState extends State<ExercisePicker> {
                   gearLabel(context, e.equipment),
                   if (prev != null) '${tr(context, 'Previous', '上次')}: $prev',
                 ].where((s) => s.isNotEmpty).join(' · ');
-                return Column(
-                  children: [
-                    ListTile(
-                      key: ValueKey(e.id),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      selected: checked,
-                      leading: EquipmentIcon(
-                        e.equipment,
-                        exerciseId: e.id,
-                        favorite: e.favorite,
-                      ),
-                      title: Text(movementLabel(context, e.id, e.name)),
-                      subtitle: meta.isEmpty ? null : Text(meta),
-                      trailing: Icon(
-                        checked ? Icons.check_circle : Icons.add_circle_outline,
+                // Card rows: selection must be readable at a glance while
+                // scrolling a long library with one thumb.
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    curve: Curves.easeOut,
+                    decoration: BoxDecoration(
+                      color: checked
+                          ? colors.primary.withValues(alpha: .10)
+                          : theme.brightness == Brightness.dark
+                          ? const Color(0xff151815)
+                          : colors.surface,
+                      border: Border.all(
                         color: checked
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
+                            ? colors.primary.withValues(alpha: .55)
+                            : colors.outlineVariant,
+                        width: checked ? 1.4 : 1,
                       ),
-                      onTap: () => _toggle(e),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const Divider(height: 1),
-                  ],
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        key: ValueKey(e.id),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        selected: checked,
+                        leading: EquipmentIcon(
+                          e.equipment,
+                          exerciseId: e.id,
+                          favorite: e.favorite,
+                        ),
+                        title: Text(
+                          movementLabel(context, e.id, e.name),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.3,
+                            color: checked ? colors.primary : null,
+                          ),
+                        ),
+                        subtitle: meta.isEmpty
+                            ? null
+                            : Text(meta, style: theme.textTheme.bodySmall),
+                        trailing: Icon(
+                          checked
+                              ? Icons.check_circle
+                              : Icons.add_circle_outline,
+                          size: 27,
+                          color: checked
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                        onTap: () => _toggle(e),
+                      ),
+                    ),
+                  ),
                 );
               },
             ),
@@ -476,6 +518,16 @@ class _ExercisePickerState extends State<ExercisePicker> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   onPressed: selected.isEmpty
                       ? null
                       : () {

@@ -33,6 +33,21 @@ const _recovery = <_Metric>[
   ('steps', 'Steps', '步數', '', 0, 1000000, true),
   ('water', 'Water intake', '飲水量', 'L', 0, 100, false),
 ];
+IconData _metricIcon(String key) => switch (key) {
+  'weight' => Icons.monitor_weight_outlined,
+  'body_fat' => Icons.percent_outlined,
+  'waist' => Icons.straighten_outlined,
+  'sleep' || 'sleep_quality' => Icons.bedtime_outlined,
+  'energy' => Icons.bolt_outlined,
+  'fatigue' => Icons.battery_2_bar_outlined,
+  'stress' => Icons.psychology_outlined,
+  'soreness' => Icons.healing_outlined,
+  'heart_rate' => Icons.favorite_border,
+  'hrv' => Icons.show_chart,
+  'steps' => Icons.directions_walk,
+  'water' => Icons.water_drop_outlined,
+  _ => Icons.insights_outlined,
+};
 String _value(Object? value) => value is num
     ? value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
     : '—';
@@ -272,14 +287,37 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                tr(ctx, f.$2, f.$3),
-                                style: theme.textTheme.bodySmall,
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: .14),
+                                    ),
+                                    child: Icon(
+                                      _metricIcon(f.$1),
+                                      size: 16,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      tr(ctx, f.$2, f.$3),
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
-                                style: theme.textTheme.titleLarge,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               if (!widget.recovery && values[f.$1] is num) ...[
                                 Builder(
@@ -306,10 +344,49 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                                         ? '−'
                                         : '±';
                                     return Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        '$sign${delta.abs().toStringAsFixed(1)} ${f.$4} ${tr(ctx, 'vs previous', '較上次')} (${prev['day']})',
-                                        style: theme.textTheme.bodySmall,
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: delta == 0
+                                                ? theme
+                                                      .colorScheme
+                                                      .surfaceContainerHighest
+                                                : theme.colorScheme.primary
+                                                      .withValues(alpha: .14),
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                delta > 0
+                                                    ? Icons.arrow_upward
+                                                    : delta < 0
+                                                    ? Icons.arrow_downward
+                                                    : Icons.remove,
+                                                size: 13,
+                                                color:
+                                                    theme.colorScheme.primary,
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Flexible(
+                                                child: Text(
+                                                  '$sign${delta.abs().toStringAsFixed(1)} ${f.$4} ${tr(ctx, 'vs previous', '較上次')} (${prev['day']})',
+                                                  style:
+                                                      theme.textTheme.bodySmall,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     );
                                   },
@@ -354,26 +431,141 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 10),
-              ForgeTrendCard(
-                points: [
-                  for (final row in history)
-                    if (row[selectedMetric ?? fields.first.$1] is num)
-                      (
-                        DateTime.parse(row['day'] as String),
-                        (row[selectedMetric ?? fields.first.$1] as num)
-                            .toDouble(),
+              Builder(
+                builder: (context) {
+                  final field = fields.firstWhere(
+                    (f) => f.$1 == (selectedMetric ?? fields.first.$1),
+                  );
+                  final points = <(DateTime, double)>[
+                    for (final row in history)
+                      if (row[field.$1] is num)
+                        (
+                          DateTime.parse(row['day'] as String),
+                          (row[field.$1] as num).toDouble(),
+                        ),
+                  ]..sort((a, b) => a.$1.compareTo(b.$1));
+                  Widget stat(String label, String value, {IconData? icon}) =>
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: theme.textTheme.bodySmall),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                if (icon != null) ...[
+                                  Icon(
+                                    icon,
+                                    size: 16,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 2),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    value,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (points.length >= 2) ...[
+                        Builder(
+                          builder: (context) {
+                            final change = points.last.$2 - points.first.$2;
+                            final avg =
+                                points.fold<double>(0, (a, e) => a + e.$2) /
+                                points.length;
+                            final lo = points
+                                .map((e) => e.$2)
+                                .reduce((a, b) => a < b ? a : b);
+                            final hi = points
+                                .map((e) => e.$2)
+                                .reduce((a, b) => a > b ? a : b);
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    theme.colorScheme.primary.withValues(
+                                      alpha: .16,
+                                    ),
+                                    theme.colorScheme.primary.withValues(
+                                      alpha: .04,
+                                    ),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: .35,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  stat(
+                                    tr(context, 'Change', '變化'),
+                                    '${change > 0
+                                        ? '+'
+                                        : change < 0
+                                        ? '−'
+                                        : '±'}${_value(change.abs())} ${field.$4}',
+                                    icon: change > 0
+                                        ? Icons.trending_up
+                                        : change < 0
+                                        ? Icons.trending_down
+                                        : Icons.trending_flat,
+                                  ),
+                                  stat(
+                                    tr(context, 'Average', '平均'),
+                                    '${_value(avg)} ${field.$4}',
+                                  ),
+                                  stat(
+                                    tr(context, 'Range', '範圍'),
+                                    '${_value(lo)}–${_value(hi)} ${field.$4}',
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                      ] else if (points.isEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: () => edit(only: [field]),
+                            icon: const Icon(Icons.add),
+                            label: Text(tr(context, 'Add a record', '新增一筆紀錄')),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      ForgeTrendCard(
+                        points: points,
+                        unit: field.$4,
+                        description: tr(
+                          context,
+                          'Latest recorded measurements',
+                          '最近測量紀錄',
+                        ),
                       ),
-                ],
-                unit: fields
-                    .firstWhere(
-                      (f) => f.$1 == (selectedMetric ?? fields.first.$1),
-                    )
-                    .$4,
-                description: tr(
-                  context,
-                  'Latest recorded measurements',
-                  '最近測量紀錄',
-                ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 24),
               ForgeSection(title: tr(context, 'History', '歷史紀錄')),
@@ -397,7 +589,13 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
               ],
               for (final row in history) ...[
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  tileColor: row['day'] == day
+                      ? theme.colorScheme.primary.withValues(alpha: .10)
+                      : null,
                   title: Text(row['day'] as String),
                   subtitle: Text(
                     fields

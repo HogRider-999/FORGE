@@ -14,12 +14,24 @@ class ForgePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        gradient: dark
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  colors.surfaceContainerHigh.withValues(alpha: .55),
+                  colors.surface,
+                ],
+                stops: const [0, .45],
+              )
+            : null,
+        color: dark ? null : colors.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colors.outlineVariant),
         boxShadow: Theme.of(context).brightness == Brightness.light
             ? [
@@ -143,11 +155,53 @@ class ForgeTrendCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${number(data.last.$2)} $unit',
-            style: theme.textTheme.titleLarge,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${number(data.last.$2)} $unit',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    Text(description, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (data.length > 1)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.primary.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        data.last.$2 >= data.first.$2
+                            ? Icons.trending_up
+                            : Icons.trending_down,
+                        size: 15,
+                        color: c.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${data.last.$2 >= data.first.$2 ? '+' : ''}${number(data.last.$2 - data.first.$2)} $unit',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: c.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-          Text(description, style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
           Row(
             children: [

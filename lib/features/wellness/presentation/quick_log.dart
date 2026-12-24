@@ -313,6 +313,7 @@ extension _QuickLog on _NutritionPageState {
           ),
         Wrap(
           spacing: 6,
+          runSpacing: 6,
           children: [
             ActionChip(
               avatar: const Icon(Icons.mic_none, size: 18),
@@ -354,7 +355,8 @@ extension _QuickLog on _NutritionPageState {
             ),
           ],
         ),
-        if (saved.isNotEmpty)
+        if (saved.isNotEmpty) ...[
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -382,10 +384,23 @@ extension _QuickLog on _NutritionPageState {
               ],
             ),
           ),
+        ],
         if (history.isNotEmpty || favoriteEntries.isNotEmpty) ...[
+          const SizedBox(height: 14),
           Text(
             t('Recent, frequent & favorites', '最近、常用與收藏'),
             style: Theme.of(context).textTheme.titleSmall,
+          ),
+          // Two tap targets, two meanings — say so once, quietly.
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            child: Text(
+              t(
+                'Tap + to add instantly · tap a card to adjust first',
+                '點 + 立即加入 · 點卡片先調整份量',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -396,7 +411,14 @@ extension _QuickLog on _NutritionPageState {
                     padding: const EdgeInsets.only(right: 8),
                     child: Material(
                       color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: .28),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
                       child: SizedBox(
                         width: 205,
                         child: ListTile(
@@ -406,12 +428,18 @@ extension _QuickLog on _NutritionPageState {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${_n(food.kcal)} kcal · ${_mealLabel(context, food.meal)}',
+                            '${_n(food.kcal)} kcal · P ${_n(food.protein)} g · ${_mealLabel(context, food.meal)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           onTap: () => repeatFood(food, true),
                           trailing: IconButton(
                             tooltip: t('Quick add', '快速加入'),
-                            icon: const Icon(Icons.add_circle_outline),
+                            icon: Icon(
+                              Icons.add_circle,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 26,
+                            ),
                             onPressed: () => repeatFood(food, false),
                           ),
                         ),

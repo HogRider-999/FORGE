@@ -237,9 +237,50 @@ class _SleepLogCardState extends State<SleepLogCard>
                       ),
                     ),
                   ),
+                  if (!_active && metric == null && sessions.isEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      tr(
+                        context,
+                        'No sleep logged for this day yet',
+                        '這天還沒有睡眠紀錄',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xffbbb0d4),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: ((_active ? elapsed.inMinutes : minutes) / 480)
+                            .clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: Colors.white.withValues(alpha: .16),
+                        color: const Color(0xffc2a5ff),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(
+                        context,
+                        '${((_active ? elapsed.inMinutes : minutes) / 480 * 100).clamp(0, 999).round()}% of 8h goal',
+                        '8 小時目標的 ${((_active ? elapsed.inMinutes : minutes) / 480 * 100).clamp(0, 999).round()}%',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xffd9cdf5),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
+                      overlayColor: Colors.transparent,
                       backgroundColor: const Color(0xffc2a5ff),
                       foregroundColor: const Color(0xff25163d),
                       minimumSize: const Size(0, 46),
@@ -290,22 +331,32 @@ class _SleepLogCardState extends State<SleepLogCard>
                 (
                   tr(context, 'Latest bedtime', '最近入睡'),
                   _active ? data.startedAt : latest?.startedAt,
+                  Icons.bedtime_outlined,
                 ),
                 (
                   tr(context, 'Wake up', '起床'),
                   _active ? null : latest?.endedAt,
+                  Icons.wb_sunny_outlined,
                 ),
               ])
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        x.$1,
-                        style: const TextStyle(
-                          color: Color(0xffbbb0d4),
-                          fontSize: 12,
-                        ),
+                      Row(
+                        children: [
+                          Icon(x.$3, size: 14, color: const Color(0xffc2a5ff)),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              x.$1,
+                              style: const TextStyle(
+                                color: Color(0xffbbb0d4),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 5),
                       Text(

@@ -74,7 +74,16 @@ class _WorkoutSetTable extends StatelessWidget {
       String label,
       bool integer,
     ) => set.completed
-        ? Text(value?.toString() ?? '—', textAlign: TextAlign.center)
+        ? Text(
+            value?.toString() ?? '—',
+            textAlign: TextAlign.center,
+            // Done values recede so the eye lands on the set still to do.
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
         : Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: _QuickSetInput(
@@ -219,14 +228,26 @@ class _WorkoutSetTable extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, set) in sets.indexed) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: i == currentIndex
+                ? BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: .08),
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(alpha: .45),
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  )
+                : null,
             child: Column(
               children: [
                 Row(
                   children: [
                     Expanded(
                       child: InkWell(
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
                         onTap: () => edit(set),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -311,6 +332,9 @@ class _WorkoutSetTable extends StatelessWidget {
                 child: DefaultTextStyle(
                   style: theme.textTheme.labelMedium!.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .8,
                   ),
                   child: row([
                     const Text('#'),
@@ -329,11 +353,26 @@ class _WorkoutSetTable extends StatelessWidget {
             ),
             for (final (i, set) in sets.indexed) ...[
               InkWell(
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
                 onTap: () => edit(set),
-                child: ColoredBox(
-                  color: i == currentIndex
-                      ? theme.colorScheme.primary.withValues(alpha: .07)
-                      : Colors.transparent,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: i == currentIndex
+                      ? BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: .08,
+                          ),
+                          border: Border.all(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: .45,
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        )
+                      : null,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 56),
                     child: row([
@@ -346,7 +385,17 @@ class _WorkoutSetTable extends StatelessWidget {
                                 color: Color(0xFFFBBF24),
                                 fontWeight: FontWeight.w600,
                               )
-                            : null,
+                            : TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: i == currentIndex
+                                    ? theme.colorScheme.primary
+                                    : set.completed
+                                    ? theme.colorScheme.onSurfaceVariant
+                                    : null,
+                              ),
                         semanticsLabel: set.type == TrainingSetType.warmup
                             ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
                             : s.setLabel(
@@ -392,7 +441,9 @@ class _WorkoutSetTable extends StatelessWidget {
                           tooltip: set.completed ? s.done : s.pending,
                           onPressed: () => complete(set),
                           icon: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 150),
                             width: 33,
                             height: 35,
                             decoration: BoxDecoration(

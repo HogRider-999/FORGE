@@ -410,7 +410,17 @@ class _PlanState extends State<PlanEditor> {
             constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               children: [
-                LinearProgressIndicator(value: (step + 1) / 4),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  child: LinearProgressIndicator(
+                    value: (step + 1) / 4,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(999),
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHigh,
+                  ),
+                ),
                 Expanded(
                   child: ListView(
                     key: ValueKey(step),
@@ -419,6 +429,30 @@ class _PlanState extends State<PlanEditor> {
                       Text(
                         '${step + 1} / 4   ${[t("Goal", "目標"), t("Timeline", "期間"), t("Daily targets", "每日目標"), t("Weekly review", "每週回顧")][step]}',
                         style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      // One calm sentence per step: what this decides
+                      // and that nothing is locked in yet.
+                      Text(
+                        [
+                          t(
+                            'Pick a direction and confirm where you start. You can change this later.',
+                            '選擇方向並確認起始體重，之後隨時可以調整。',
+                          ),
+                          t(
+                            'How long this phase runs. A slower pace is easier to keep.',
+                            '這個階段持續多久。速度慢一點，通常更容易堅持。',
+                          ),
+                          t(
+                            'Your daily calories and macros. Estimate is a starting point, not a rule.',
+                            '每日熱量與三大營養素。估算只是起點，不是硬性規定。',
+                          ),
+                          t(
+                            'Check each week, tap edit to adjust, then apply when it looks right.',
+                            '逐週檢查，可點編輯調整，確認無誤後再套用。',
+                          ),
+                        ][step],
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 16),
                       if (step == 0) ...[
@@ -571,28 +605,92 @@ class _PlanState extends State<PlanEditor> {
                         Text(
                           '${goalTitle(context, p.phase.goal)} · ${dayKey(p.phase.start)} – ${dayKey(p.end)}',
                         ),
+                        if (p.contains(today))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 8),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.today_outlined,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    t(
+                                      'The highlighted week is this week.',
+                                      '標示的週次就是本週。',
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         for (final (i, row) in p.targets.indexed)
                           if (!p.phase.start
                               .add(Duration(days: i * 7))
                               .isAfter(p.end))
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                '${i + 1} · ${dayKey(p.phase.start.add(Duration(days: 7 * i)))} – ${dayKey(p.phase.start.add(Duration(days: 7 * i + 6)).isAfter(p.end) ? p.end : p.phase.start.add(Duration(days: 7 * i + 6)))}',
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
                               ),
-                              subtitle: Text(
-                                '${_n(p.phase.targetAt(i + 1))} kg · ${t("Maintenance", "維持熱量")} ${p.maintenance.length > i ? _n(p.maintenance[i]) : "—"} kcal\n${macroText(context, row)}',
+                              decoration: BoxDecoration(
+                                color:
+                                    !today.isBefore(
+                                          p.phase.start.add(
+                                            Duration(days: i * 7),
+                                          ),
+                                        ) &&
+                                        today.isBefore(
+                                          p.phase.start.add(
+                                            Duration(days: i * 7 + 7),
+                                          ),
+                                        )
+                                    ? Theme.of(context).colorScheme.primary
+                                          .withValues(alpha: .12)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color:
+                                      !today.isBefore(
+                                            p.phase.start.add(
+                                              Duration(days: i * 7),
+                                            ),
+                                          ) &&
+                                          today.isBefore(
+                                            p.phase.start.add(
+                                              Duration(days: i * 7 + 7),
+                                            ),
+                                          )
+                                      ? Theme.of(context).colorScheme.primary
+                                            .withValues(alpha: .45)
+                                      : Colors.transparent,
+                                ),
                               ),
-                              trailing:
-                                  original != null &&
-                                      p.phase.start
-                                          .add(Duration(days: i * 7))
-                                          .isBefore(today)
-                                  ? null
-                                  : IconButton(
-                                      icon: const Icon(Icons.edit_outlined),
-                                      onPressed: () => change(i),
-                                    ),
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  '${i + 1} · ${dayKey(p.phase.start.add(Duration(days: 7 * i)))} – ${dayKey(p.phase.start.add(Duration(days: 7 * i + 6)).isAfter(p.end) ? p.end : p.phase.start.add(Duration(days: 7 * i + 6)))}',
+                                ),
+                                subtitle: Text(
+                                  '${_n(p.phase.targetAt(i + 1))} kg · ${t("Maintenance", "維持熱量")} ${p.maintenance.length > i ? _n(p.maintenance[i]) : "—"} kcal\n${macroText(context, row)}',
+                                ),
+                                trailing:
+                                    original != null &&
+                                        p.phase.start
+                                            .add(Duration(days: i * 7))
+                                            .isBefore(today)
+                                    ? null
+                                    : IconButton(
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: () => change(i),
+                                      ),
+                              ),
                             ),
                         if (original != null &&
                             p.contains(today) &&

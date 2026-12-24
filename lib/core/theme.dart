@@ -32,7 +32,7 @@ class ForgeTheme {
         );
     final shape = RoundedRectangleBorder(borderRadius: radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
     );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -51,6 +51,19 @@ class ForgeTheme {
       focusColor: Colors.transparent,
       dividerColor: line,
       textTheme: type.copyWith(
+        displaySmall: type.displaySmall?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: 36,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -1,
+          height: 1.05,
+        ),
+        headlineSmall: type.headlineSmall?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.6,
+        ),
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
           fontSize: 28,
@@ -67,13 +80,32 @@ class ForgeTheme {
           fontSize: 18,
           fontWeight: FontWeight.w600,
         ),
-        bodyLarge: type.bodyLarge?.copyWith(fontSize: 16),
+        titleSmall: type.titleSmall?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        bodyLarge: type.bodyLarge?.copyWith(fontSize: 16, height: 1.35),
         bodyMedium: type.bodyMedium?.copyWith(
           fontSize: 14,
+          height: 1.35,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        bodySmall: type.bodySmall?.copyWith(fontSize: 12, color: muted),
+        bodySmall: type.bodySmall?.copyWith(
+          fontSize: 12.5,
+          height: 1.35,
+          color: muted,
+        ),
         labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        labelMedium: type.labelMedium?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        labelSmall: type.labelSmall?.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+        ),
       ),
       appBarTheme: AppBarThemeData(
         backgroundColor: canvas,
@@ -99,6 +131,15 @@ class ForgeTheme {
             color: states.contains(WidgetState.selected) ? accent : muted,
           ),
         ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? accent : muted,
+          ),
+        ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: panel,
@@ -109,7 +150,7 @@ class ForgeTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 52),
           shape: buttonShape,
           overlayColor: Colors.transparent,
           backgroundColor: lime,
