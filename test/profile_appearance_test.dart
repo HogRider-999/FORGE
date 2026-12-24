@@ -57,17 +57,45 @@ void main() {
 
     expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
     expect(find.text('Liquid Glass'), findsOneWidget);
+
+    List<bool> switchValues() => tester
+        .widgetList<Switch>(find.byType(Switch))
+        .map((s) => s.value)
+        .toList();
+    // Defaults: Liquid Glass on, the rest off.
+    expect(switchValues(), [true, false, false, false]);
+
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(db.preference('theme'), 'light');
+    // Segmented selection must move off System (stale-route regression).
+    final segmented = tester.widget<SegmentedButton<ThemeMode>>(
+      find.byType(SegmentedButton<ThemeMode>),
+    );
+    expect(segmented.selected, {ThemeMode.light});
+    // Heading adapts to light theme (not white on white).
+    final heading = tester.widget<Text>(find.text('Appearance').last);
+    expect(heading.style?.color, isNot(Colors.white));
 
     final switches = find.byType(Switch);
     await tester.tap(switches.at(0)); // Liquid Glass off
     await tester.pumpAndSettle();
     expect(db.preference('liquid_glass'), 'false');
+    expect(switchValues(), [false, false, false, false]);
+    await tester.tap(switches.at(0)); // and back on
+    await tester.pumpAndSettle();
+    expect(switchValues(), [true, false, false, false]);
+    await tester.tap(switches.at(1)); // Reduce blur on only
+    await tester.pumpAndSettle();
+    expect(db.preference('reduce_blur'), 'true');
+    expect(switchValues(), [true, true, false, false]);
+    await tester.tap(switches.at(1)); // Reduce blur off again
+    await tester.pumpAndSettle();
+    expect(switchValues(), [true, false, false, false]);
     await tester.tap(switches.at(2)); // Reduce animation on
     await tester.pumpAndSettle();
     expect(db.preference('reduce_animation'), 'true');
+    expect(switchValues(), [true, false, true, false]);
     expect(find.text('Performance'), findsOneWidget);
     expect(find.text('High refresh rate'), findsOneWidget);
   });

@@ -310,8 +310,8 @@ class _ForgeAppState extends State<ForgeApp> {
           ShellDestination(
             label: strings.appearance,
             icon: Icons.palette_outlined,
-            page: Builder(
-              builder: (ctx) {
+            page: StatefulBuilder(
+              builder: (ctx, refresh) {
                 final strings = ForgeStrings.of(ctx);
                 return Align(
                   alignment: Alignment.topCenter,
@@ -322,7 +322,7 @@ class _ForgeAppState extends State<ForgeApp> {
                       children: [
                         Text(
                           strings.appearance,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(ctx).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 16),
                         SegmentedButton<ThemeMode>(
@@ -349,6 +349,7 @@ class _ForgeAppState extends State<ForgeApp> {
                                 value.name,
                               );
                               setState(() => mode = value);
+                              refresh(() {});
                             } catch (_) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text(strings.saveError)),
@@ -373,11 +374,14 @@ class _ForgeAppState extends State<ForgeApp> {
                               ),
                               trailing: Switch(
                                 value: liquidGlass,
-                                onChanged: (v) => setAppearance(
-                                  'liquid_glass',
-                                  v,
-                                  (x) => liquidGlass = x,
-                                ),
+                                onChanged: (v) {
+                                  setAppearance(
+                                    'liquid_glass',
+                                    v,
+                                    (x) => liquidGlass = x,
+                                  );
+                                  refresh(() {});
+                                },
                               ),
                             ),
                             _SettingsRow(
@@ -390,11 +394,14 @@ class _ForgeAppState extends State<ForgeApp> {
                               ),
                               trailing: Switch(
                                 value: reduceBlur,
-                                onChanged: (v) => setAppearance(
-                                  'reduce_blur',
-                                  v,
-                                  (x) => reduceBlur = x,
-                                ),
+                                onChanged: (v) {
+                                  setAppearance(
+                                    'reduce_blur',
+                                    v,
+                                    (x) => reduceBlur = x,
+                                  );
+                                  refresh(() {});
+                                },
                               ),
                             ),
                             _SettingsRow(
@@ -407,11 +414,14 @@ class _ForgeAppState extends State<ForgeApp> {
                               ),
                               trailing: Switch(
                                 value: reduceAnimation,
-                                onChanged: (v) => setAppearance(
-                                  'reduce_animation',
-                                  v,
-                                  (x) => reduceAnimation = x,
-                                ),
+                                onChanged: (v) {
+                                  setAppearance(
+                                    'reduce_animation',
+                                    v,
+                                    (x) => reduceAnimation = x,
+                                  );
+                                  refresh(() {});
+                                },
                               ),
                             ),
                           ],
@@ -440,6 +450,7 @@ class _ForgeAppState extends State<ForgeApp> {
                                           v,
                                           (x) => highRefreshRate = x,
                                         );
+                                        refresh(() {});
                                         applyHighRefreshRate();
                                       }
                                     : null,
@@ -904,9 +915,10 @@ class _SettingsRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
+                      color: colors.onSurface,
                     ),
                   ),
                   if (subtitle != null) ...[
