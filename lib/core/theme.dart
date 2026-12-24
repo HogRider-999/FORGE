@@ -62,7 +62,7 @@ class ForgeTheme {
       textTheme: type.copyWith(
         displaySmall: type.displaySmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 36,
+          fontSize: 32,
           fontWeight: FontWeight.w700,
           letterSpacing: -1,
           height: 1.05,
@@ -75,13 +75,13 @@ class ForgeTheme {
         ),
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 28,
+          fontSize: 26,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
         ),
         titleLarge: type.titleLarge?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),

@@ -55,15 +55,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
-    expect(find.text('Liquid Glass'), findsOneWidget);
 
     List<bool> switchValues() => tester
         .widgetList<Switch>(find.byType(Switch))
         .map((s) => s.value)
         .toList();
-    // Defaults: Liquid Glass on, the rest off.
-    expect(switchValues(), [true, false, false]);
-
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(db.preference('theme'), 'light');
@@ -78,6 +74,9 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Liquid Glass'), 200);
     await tester.pumpAndSettle();
+    expect(find.text('Liquid Glass'), findsOneWidget);
+    // Defaults: Liquid Glass on, the rest off.
+    expect(switchValues(), [true, false, false]);
     final switches = find.byType(Switch);
     await tester.tap(switches.at(0)); // Liquid Glass off
     await tester.pumpAndSettle();
@@ -140,6 +139,13 @@ void main() {
     await tester.tap(find.text('SPACE GROTESK'));
     await tester.pumpAndSettle();
     expect(db.preference('font_choice'), 'space_grotesk');
+    await tester.scrollUntilVisible(find.text('Text size'), 200);
+    await tester.tap(find.text('Small'));
+    await tester.pumpAndSettle();
+    expect(db.preference('text_scale'), '0.9');
+    await tester.tap(find.text('Large'));
+    await tester.pumpAndSettle();
+    expect(db.preference('text_scale'), '1.1');
   });
 
   testWidgets('profile pic position can be adjusted and saved', (tester) async {

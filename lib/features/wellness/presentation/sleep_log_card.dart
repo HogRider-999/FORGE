@@ -174,13 +174,40 @@ class _SleepLogCardState extends State<SleepLogCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _active ? tr(context, 'Sleeping', '睡眠計時') : _date(day),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: c.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      const Color(0xff8b7cf6).withValues(alpha: .4),
+                      const Color(0xff8b7cf6).withValues(alpha: .12),
+                    ],
+                  ),
+                ),
+                child: const Icon(
+                  Icons.nightlight_round,
+                  color: Color(0xffb7a8ff),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  _active ? tr(context, 'Sleeping', '睡眠計時') : _date(day),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -191,7 +218,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
                   ? '—'
                   : '${minutes ~/ 60} h ${minutes % 60} min',
               style: const TextStyle(
-                fontSize: 40,
+                fontSize: 34,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -1,
                 fontFeatures: [FontFeature.tabularFigures()],
@@ -211,7 +238,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
               value: (shownMinutes / 480).clamp(0.0, 1.0),
               minHeight: 4,
               backgroundColor: c.surfaceContainerHighest,
-              color: c.primary,
+              color: const Color(0xff8b7cf6),
             ),
             const SizedBox(height: 6),
             Text(

@@ -131,6 +131,7 @@ class _ForgeAppState extends State<ForgeApp> {
   bool reduceBlur = false;
   bool reduceAnimation = false;
   ForgeFont font = ForgeFont.inter;
+  double textScale = 1;
   int refreshRate = 60;
   double? displayMaxHz;
 
@@ -195,6 +196,9 @@ class _ForgeAppState extends State<ForgeApp> {
     reduceBlur = prefBool('reduce_blur', false);
     reduceAnimation = prefBool('reduce_animation', false);
     font = ForgeFont.fromKey(widget.database.preference('font_choice'));
+    textScale =
+        double.tryParse(widget.database.preference('text_scale') ?? '') ?? 1;
+    if (![0.9, 1.0, 1.1].contains(textScale)) textScale = 1;
     // Migrate the old high-refresh toggle: on meant "as fast as possible".
     refreshRate =
         int.tryParse(widget.database.preference('refresh_rate_hz') ?? '') ??
@@ -226,6 +230,12 @@ class _ForgeAppState extends State<ForgeApp> {
     themeMode: mode,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(
+          (MediaQuery.textScalerOf(context).scale(1) * textScale).clamp(
+            0.8,
+            1.6,
+          ),
+        ),
         disableAnimations:
             reduceAnimation || MediaQuery.of(context).disableAnimations,
       ),
@@ -421,6 +431,37 @@ class _ForgeAppState extends State<ForgeApp> {
                           style: TextStyle(
                             fontSize: 12.5,
                             color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ForgeSection(title: tr(ctx, 'Text size', '字體大小')),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<double>(
+                            segments: [
+                              ButtonSegment(
+                                value: 0.9,
+                                label: Text(tr(ctx, 'Small', '小')),
+                              ),
+                              ButtonSegment(
+                                value: 1.0,
+                                label: Text(tr(ctx, 'Default', '標準')),
+                              ),
+                              ButtonSegment(
+                                value: 1.1,
+                                label: Text(tr(ctx, 'Large', '大')),
+                              ),
+                            ],
+                            selected: {textScale},
+                            onSelectionChanged: (selection) {
+                              final value = selection.first;
+                              widget.database.setPreference(
+                                'text_scale',
+                                value.toString(),
+                              );
+                              setState(() => textScale = value);
+                              refresh(() {});
+                            },
                           ),
                         ),
                         const SizedBox(height: 20),

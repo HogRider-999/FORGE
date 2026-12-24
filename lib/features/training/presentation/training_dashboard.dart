@@ -613,11 +613,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
 
     // Flat surface, hairline border: hierarchy from type and spacing.
     Widget card(VoidCallback tap, List<Widget> children) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: c.surface,
+        color: c.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: c.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -626,7 +626,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
           highlightColor: Colors.transparent,
           onTap: tap,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
@@ -666,8 +666,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         children: [
                           Text(
                             nickname.isEmpty
-                                ? greeting
-                                : '$greeting${t(', ', '，')}$nickname',
+                                ? '$greeting · ${local.formatMediumDate(now)}'
+                                : '$greeting${t(', ', '，')}$nickname · ${local.formatMediumDate(now)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -679,16 +679,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           Text(
                             t('Today', '今天'),
                             style: const TextStyle(
-                              fontSize: 36,
+                              fontSize: 28,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -1.4,
+                              letterSpacing: -1,
                               height: 1.05,
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            local.formatMediumDate(now),
-                            style: small?.copyWith(color: c.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -706,14 +701,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               _Entrance(
                 index: 1,
                 child: card(() => weight(repo, day, kg), [
                   label(t('Body weight', '體重')),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Column(
@@ -724,7 +719,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                   ? t('Log weight', '記錄體重')
                                   : '${number(kg)} kg',
                               style: const TextStyle(
-                                fontSize: 30,
+                                fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -.8,
                               ),
@@ -732,13 +727,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             const SizedBox(height: 2),
                             Text(
                               kg == null
-                                  ? t("Tap to log today's weight", '點一下記錄今天的體重')
+                                  ? t('Not logged yet', '尚未記錄')
                                   : previousKg == null
-                                  ? t(
-                                      'Logged today · Tap to update',
-                                      '今天已記錄 · 點一下修改',
-                                    )
-                                  : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last log', '較上次')} · ${t('Tap to update', '點一下修改')}',
+                                  ? t('Logged today', '今天已記錄')
+                                  : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last', '較上次')}',
                               style: small,
                             ),
                           ],
@@ -768,128 +760,20 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       [
                         programName,
                         goal,
+                        if (duration > 0 &&
+                            progress >= 1 &&
+                            progress <= duration)
+                          t(
+                            'Day $progress/$duration',
+                            '第 $progress/$duration 天',
+                          ),
                       ].where((x) => x.isNotEmpty).join(' · '),
                       style: small?.copyWith(fontWeight: FontWeight.w600),
                     ),
-                  if (begin != null || account['weeks']!.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      children: [
-                        if (begin != null)
-                          Text(
-                            '${t("Start", "開始")} ${account["start"]}',
-                            style: small,
-                          ),
-                        if (end != null)
-                          Text(
-                            '${t("End", "結束")} ${WellnessRepository.dateKey(end)}',
-                            style: small,
-                          )
-                        else if (account['weeks']!.isNotEmpty)
-                          Text(
-                            _plural(
-                              context,
-                              int.tryParse(account['weeks']!) ?? 0,
-                              'week',
-                              'weeks',
-                              '週',
-                            ),
-                            style: small,
-                          ),
-                      ],
-                    ),
-                    if (duration > 0) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 62,
-                            height: 62,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween(
-                                    begin: 0,
-                                    end: (progress / duration)
-                                        .clamp(0.0, 1.0)
-                                        .toDouble(),
-                                  ),
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 700),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (_, v, _) =>
-                                      CircularProgressIndicator(
-                                        value: v,
-                                        strokeWidth: 6,
-                                        strokeCap: StrokeCap.round,
-                                        backgroundColor: c.outlineVariant
-                                            .withValues(alpha: .55),
-                                        color: c.primary,
-                                      ),
-                                ),
-                                Text(
-                                  '${((progress / duration).clamp(0.0, 1.0) * 100).round()}%',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  progress <= 0
-                                      ? t('Upcoming', '尚未開始')
-                                      : progress > duration
-                                      ? t('Completed', '已結束')
-                                      : t(
-                                          'Day $progress of $duration',
-                                          '第 $progress 天，共 $duration 天',
-                                        ),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  progress <= 0
-                                      ? t(
-                                          'Starts ${account["start"]}',
-                                          '${account["start"]} 開始',
-                                        )
-                                      : progress > duration
-                                      ? t(
-                                          'Nice work — pick what is next.',
-                                          '辛苦了，選下一個目標吧。',
-                                        )
-                                      : t(
-                                          '${duration - progress} days left in this block',
-                                          '這個週期還剩 ${duration - progress} 天',
-                                        ),
-                                  style: small,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
                   if (programName.isNotEmpty ||
                       goal.isNotEmpty ||
                       begin != null)
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                   if (finishedToday != null)
                     Row(
                       children: [
@@ -918,7 +802,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                               ? s.restDay
                               : t('Choose a workout', '選擇訓練')),
                     style: const TextStyle(
-                      fontSize: 27,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.8,
                     ),
@@ -933,66 +817,16 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         : '${_plural(context, plan.length, 'exercise', 'exercises', '個動作')} · ${_plural(context, plan.fold<int>(0, (a, x) => a + x.targetSets), 'set', 'sets', '組')}',
                     style: small,
                   ),
-                  if (active == null &&
-                      finishedToday == null &&
-                      plan.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    for (final (i, x) in plan.take(3).indexed) ...[
-                      if (i > 0) const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 20,
-                              child: Text('${i + 1}', style: small),
-                            ),
-                            Expanded(
-                              child: Text(
-                                movementLabel(context, x.exerciseId, x.name),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              _plural(
-                                context,
-                                x.targetSets,
-                                'set',
-                                'sets',
-                                '組',
-                              ),
-                              style: small,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (plan.length > 3)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 20, top: 2),
-                        child: Text(
-                          t(
-                            '+${plan.length - 3} more exercises',
-                            '還有 ${plan.length - 3} 個動作',
-                          ),
-                          style: small,
-                        ),
-                      ),
-                  ],
                   if (nextHint != null &&
                       (finishedToday != null || slot?.isRest == true)) ...[
                     const SizedBox(height: 4),
                     Text(nextHint, style: small),
                   ],
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   if (finishedToday != null)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 46),
+                        minimumSize: const Size(0, 44),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13),
                         ),
@@ -1004,7 +838,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   else ...[
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 46),
+                        minimumSize: const Size(0, 44),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13),
                         ),
@@ -1038,12 +872,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       label: Text(t('Log food', '記錄食品')),
                     ),
                   ),
-                  PlanSummary(
-                    repo: repo,
-                    date: now,
-                    compact: true,
-                    open: () => nutrition('wizard'),
-                  ),
+                  const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -1052,7 +881,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           TextSpan(
                             text: number(total.kcal),
                             style: const TextStyle(
-                              fontSize: 32,
+                              fontSize: 26,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -.8,
                             ),
@@ -1112,17 +941,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ),
                     ),
                   ],
-                  if (total.kcal == 0) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      t(
-                        'Nothing logged yet today — your first meal sets the tone.',
-                        '今天還沒記錄，第一餐就從現在開始。',
-                      ),
-                      style: small,
-                    ),
-                  ],
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       for (final m in [
@@ -1210,9 +1029,30 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   ),
                   [
                     label(t('Sleep', '睡眠')),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                const Color(0xff8b7cf6).withValues(alpha: .35),
+                                const Color(0xff8b7cf6).withValues(alpha: .12),
+                              ],
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.nightlight_round,
+                            color: Color(0xffb7a8ff),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1064,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? '—'
                                     : '${mins ~/ 60} h ${mins % 60} min',
                                 style: const TextStyle(
-                                  fontSize: 25,
+                                  fontSize: 22,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1283,6 +1123,26 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                       ],
                     ),
+                    if (mins != null) ...[
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                        value: (mins / 480).clamp(0.0, 1.0),
+                        minHeight: 5,
+                        color: const Color(0xff8b7cf6),
+                        backgroundColor: c.outlineVariant.withValues(
+                          alpha: .55,
+                        ),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        t(
+                          '${(mins / 480 * 100).round()}% of 8h goal',
+                          '8 小時目標 ${(mins / 480 * 100).round()}%',
+                        ),
+                        style: small,
+                      ),
+                    ],
                   ],
                 ),
               ),

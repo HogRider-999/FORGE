@@ -42,7 +42,7 @@ void main() {
     // Standalone weight block; the old 3-button row is gone.
     expect(find.text('Body weight'), findsOneWidget);
     expect(find.text('Log weight'), findsOneWidget);
-    expect(find.text("Tap to log today's weight"), findsOneWidget);
+    expect(find.text("Not logged yet"), findsOneWidget);
     expect(find.text('Start workout'), findsNothing);
     expect(find.text('Weight'), findsNothing);
 
