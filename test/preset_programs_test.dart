@@ -541,7 +541,13 @@ void main() {
             scrollable: scrollable,
           );
           final weekdayDropdown = find.byType(DropdownButtonFormField<int>);
+          await tester.scrollUntilVisible(
+            weekdayDropdown,
+            250,
+            scrollable: scrollable,
+          );
           await tester.ensureVisible(weekdayDropdown);
+          await tester.pumpAndSettle();
           await tester.tap(weekdayDropdown);
           await tester.pumpAndSettle();
           await tester.tap(find.text('Wednesday').last);

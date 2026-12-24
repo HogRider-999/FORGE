@@ -1101,20 +1101,30 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     ),
                   if (!canWarm) const Spacer(),
                   if (!sets.any((x) => x.completed))
-                    TextButton.icon(
-                      onPressed: () => _swapExercise(sessionId, exercise),
-                      icon: const Icon(Icons.swap_horiz, size: 16),
-                      label: Text(
-                        tr(context, 'Swap', '換動作'),
-                        style: const TextStyle(fontSize: 12),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: TextButton.icon(
+                          onPressed: () => _swapExercise(sessionId, exercise),
+                          icon: const Icon(Icons.swap_horiz, size: 16),
+                          label: Text(
+                            tr(context, 'Swap', '換動作'),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
                       ),
                     ),
-                  TextButton.icon(
-                    onPressed: _history,
-                    icon: const Icon(Icons.history, size: 16),
-                    label: Text(
-                      tr(context, 'History', '歷史'),
-                      style: const TextStyle(fontSize: 12),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TextButton.icon(
+                        onPressed: _history,
+                        icon: const Icon(Icons.history, size: 16),
+                        label: Text(
+                          tr(context, 'History', '歷史'),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
                     ),
                   ),
                 ],

@@ -266,7 +266,7 @@ class SleepInsightSection extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               SizedBox(
-                height: 142,
+                height: 103 + 40 * MediaQuery.textScalerOf(context).scale(1),
                 child: Stack(
                   children: [
                     Positioned(
@@ -338,11 +338,16 @@ class SleepInsightSection extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 5),
                                     SizedBox(
-                                      height: 32,
+                                      height:
+                                          40 *
+                                          MediaQuery.textScalerOf(context)
+                                              .scale(1),
                                       child: Column(
                                         children: [
                                           Text(
                                             shortDay(days[i]),
+                                            maxLines: 1,
+                                            softWrap: false,
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                                   color:
@@ -359,6 +364,8 @@ class SleepInsightSection extends StatelessWidget {
                                           ),
                                           Text(
                                             '${days[i].day}',
+                                            maxLines: 1,
+                                            softWrap: false,
                                             style: theme.textTheme.bodySmall,
                                           ),
                                         ],

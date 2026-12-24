@@ -97,7 +97,7 @@ class ForgeApp extends StatefulWidget {
 
 class _ForgeAppState extends State<ForgeApp> {
   final updates = AppUpdates();
-  final navigatorKey = GlobalKey<NavigatorState>();
+  var navigatorKey = GlobalKey<NavigatorState>();
   late ThemeMode mode;
   int restoreEpoch = 0;
   int accountEpoch = 0;
@@ -111,6 +111,8 @@ class _ForgeAppState extends State<ForgeApp> {
     setState(() {
       mode = ThemeMode.dark;
       accountEpoch++;
+      // Fresh navigator so pushed routes (e.g. Settings) do not survive reset.
+      navigatorKey = GlobalKey<NavigatorState>();
     });
   }
 
