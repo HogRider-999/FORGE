@@ -86,7 +86,7 @@ void main() {
     final check = updates.check(context);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('New update is available'), findsOneWidget);
     expect(find.text("What's changed"), findsOneWidget);
     expect(find.text('Faster sync'), findsOneWidget);
     await tester.tap(find.text('Skip this time'));

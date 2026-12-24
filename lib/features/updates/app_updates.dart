@@ -202,6 +202,7 @@ class _UpdateGlassDialog extends StatelessWidget {
     final ink = dark ? Colors.white : const Color(0xff171717);
     final muted = ink.withValues(alpha: .62);
     const lime = Color(0xffa3e635);
+    final size = MediaQuery.sizeOf(context);
     final changes = release.changes.isEmpty
         ? [
             tr(
@@ -211,26 +212,38 @@ class _UpdateGlassDialog extends StatelessWidget {
             ),
           ]
         : release.changes;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: const SizedBox.expand(),
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    TextStyle style(double fontSize, FontWeight weight, Color color) =>
+        TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: weight,
+          height: 1.35,
+          decoration: TextDecoration.none,
+        );
+    return Material(
+      type: MaterialType.transparency,
+      child: DefaultTextStyle(
+        style: style(14, FontWeight.w400, ink),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: BoxConstraints(
+                  maxWidth: size.width * .88 > 420 ? 420 : size.width * .88,
+                  maxHeight: size.height * .66,
+                ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(28),
                   child: BackdropFilter(
                     filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
                     child: Container(
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
@@ -264,129 +277,156 @@ class _UpdateGlassDialog extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Center(
-                            child: Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: lime.withValues(alpha: .18),
-                                border: Border.all(
-                                  color: lime.withValues(alpha: .45),
+                          // Section 1: heading
+                          Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: lime.withValues(alpha: .18),
+                                  border: Border.all(
+                                    color: lime.withValues(alpha: .45),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.system_update,
+                                  color: lime,
+                                  size: 20,
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.system_update,
-                                color: lime,
-                                size: 26,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(
+                                        context,
+                                        'New update is available',
+                                        '有新版本可用',
+                                      ),
+                                      style: style(20, FontWeight.w700, ink),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'FORGE ${release.version} (#${release.code}) · $sizeMb MB · ${tr(context, 'Installed', '目前')} $currentVersion (#$currentCode)',
+                                      style: style(12, FontWeight.w400, muted),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            tr(context, 'Update available', '有新版本'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -.4,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'FORGE ${release.version} (#${release.code}) · $sizeMb MB',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: muted, fontSize: 14),
-                          ),
-                          Text(
-                            tr(
-                              context,
-                              'Installed: $currentVersion (#$currentCode)',
-                              '目前版本 $currentVersion（建置 $currentCode）',
-                            ),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: muted, fontSize: 13),
-                          ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
+                          // Section 2: what's changed
                           Text(
                             tr(context, "What's changed", '更新內容'),
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: style(15, FontWeight.w600, ink),
                           ),
-                          const SizedBox(height: 10),
-                          for (final change in changes)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
+                          const SizedBox(height: 8),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 7),
-                                    width: 6,
-                                    height: 6,
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: lime,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      change,
-                                      style: TextStyle(
-                                        color: ink.withValues(alpha: .88),
-                                        height: 1.35,
+                                  for (final change in changes)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            margin: const EdgeInsets.only(
+                                              top: 7,
+                                            ),
+                                            width: 6,
+                                            height: 6,
+                                            decoration: const BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: lime,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              change,
+                                              style: style(
+                                                14,
+                                                FontWeight.w400,
+                                                ink.withValues(alpha: .88),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    tr(
+                                      context,
+                                      'Update directly without uninstalling FORGE.',
+                                      '請直接更新，勿解除安裝。',
+                                    ),
+                                    style: style(12, FontWeight.w400, muted),
                                   ),
                                 ],
                               ),
                             ),
-                          const SizedBox(height: 10),
-                          Text(
-                            tr(
-                              context,
-                              'Open the APK from the notification or Downloads after it finishes. Update directly without uninstalling FORGE.',
-                              '下載完成後，從通知或下載資料夾開啟 APK。請直接更新，勿解除安裝。',
-                            ),
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 12.5,
-                              height: 1.4,
-                            ),
                           ),
                           const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: lime,
-                              foregroundColor: const Color(0xff0a0a0a),
-                              minimumSize: const Size.fromHeight(54),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
+                          // Section 3: actions
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: lime,
+                                    foregroundColor: const Color(0xff0a0a0a),
+                                    minimumSize: const Size.fromHeight(50),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tr(context, 'Update now', '立即更新'),
+                                  ),
+                                ),
                               ),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: ink,
+                                    side: BorderSide(
+                                      color: ink.withValues(alpha: .35),
+                                    ),
+                                    minimumSize: const Size.fromHeight(50),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tr(context, 'Skip this time', '跳過這次'),
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Text(tr(context, 'Update now', '立即更新')),
-                          ),
-                          const SizedBox(height: 6),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            style: TextButton.styleFrom(
-                              foregroundColor: muted,
-                              minimumSize: const Size.fromHeight(46),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            child: Text(tr(context, 'Skip this time', '跳過這次')),
+                            ],
                           ),
                         ],
                       ),
@@ -395,9 +435,9 @@ class _UpdateGlassDialog extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
