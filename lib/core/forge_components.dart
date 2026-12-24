@@ -21,6 +21,15 @@ class ForgePanel extends StatelessWidget {
         color: colors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.outlineVariant),
+        boxShadow: Theme.of(context).brightness == Brightness.light
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -71,21 +80,35 @@ class ForgeSection extends StatelessWidget {
   final String title;
   final Widget? action;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, top: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 18,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(999),
+            ),
           ),
-        ),
-        ?action,
-      ],
-    ),
-  );
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurface,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+          ?action,
+        ],
+      ),
+    );
+  }
 }
 
 class ForgeTrendCard extends StatelessWidget {
@@ -227,7 +250,30 @@ class _TrendPainter extends CustomPainter {
     for (final p in points.skip(1)) {
       path.lineTo(p.dx, p.dy);
     }
+    if (points.length > 1) {
+      final fill = Path.from(path)
+        ..lineTo(points.last.dx, size.height)
+        ..lineTo(points.first.dx, size.height)
+        ..close();
+      canvas.drawPath(
+        fill,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              accent.withValues(alpha: .22),
+              accent.withValues(alpha: 0),
+            ],
+          ).createShader(Offset.zero & size),
+      );
+    }
     canvas.drawPath(path, paint);
+    canvas.drawCircle(
+      points.last,
+      5,
+      Paint()..color = accent.withValues(alpha: .25),
+    );
     canvas.drawCircle(points.last, 3.5, Paint()..color = accent);
   }
 

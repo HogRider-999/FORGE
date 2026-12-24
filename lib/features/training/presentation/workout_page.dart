@@ -1532,6 +1532,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     if (session == null) {
       return EmptyState(
         message: s.noWorkout,
+        icon: Icons.directions_run_outlined,
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

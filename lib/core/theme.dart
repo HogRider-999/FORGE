@@ -74,6 +74,13 @@ class ForgeTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleTextStyle: type.titleLarge?.copyWith(
+          color: ink,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.4,
+        ),
+        iconTheme: IconThemeData(color: ink),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: panel,
@@ -99,6 +106,9 @@ class ForgeTheme {
           shape: buttonShape,
           backgroundColor: lime,
           foregroundColor: const Color(0xff0a0a0a),
+          disabledBackgroundColor: elevated,
+          disabledForegroundColor: muted,
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -110,7 +120,14 @@ class ForgeTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: buttonShape),
+        style: TextButton.styleFrom(
+          shape: buttonShape,
+          foregroundColor: accent,
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: muted),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
@@ -124,12 +141,128 @@ class ForgeTheme {
         focusedBorder: border.copyWith(
           borderSide: BorderSide(color: accent, width: 2),
         ),
+        hintStyle: TextStyle(color: muted),
+        labelStyle: TextStyle(color: muted),
+        floatingLabelStyle: TextStyle(color: accent),
+        prefixIconColor: muted,
+        suffixIconColor: muted,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: panel,
         shape: shape.copyWith(side: BorderSide(color: line)),
       ),
       dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
+      cardTheme: CardThemeData(
+        color: panel,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: shape.copyWith(side: BorderSide(color: line)),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: elevated,
+        selectedColor: accent.withValues(alpha: dark ? .22 : .18),
+        disabledColor: elevated,
+        checkmarkColor: accent,
+        side: BorderSide(color: line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        labelStyle: TextStyle(color: ink, fontWeight: FontWeight.w500),
+        secondaryLabelStyle: TextStyle(
+          color: accent,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        showCheckmark: false,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent,
+        linearTrackColor: line,
+        circularTrackColor: line,
+        linearMinHeight: 6,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Color(0xff0a0a0a)
+              : muted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? lime : elevated,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? lime : line,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: accent,
+        inactiveTrackColor: line,
+        thumbColor: accent,
+        overlayColor: accent.withValues(alpha: .16),
+        trackHeight: 4,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: muted,
+        textColor: ink,
+        titleTextStyle: type.bodyLarge?.copyWith(
+          color: ink,
+          fontWeight: FontWeight.w500,
+        ),
+        subtitleTextStyle: type.bodySmall?.copyWith(color: muted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: panel,
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: muted,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: elevated,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: line),
+        ),
+        textStyle: TextStyle(color: ink),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: elevated,
+          foregroundColor: muted,
+          selectedBackgroundColor: accent.withValues(alpha: dark ? .22 : .18),
+          selectedForegroundColor: accent,
+          side: BorderSide(color: line),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: accent,
+        unselectedLabelColor: muted,
+        indicatorColor: accent,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: line,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? lime : null,
+        ),
+        checkColor: const WidgetStatePropertyAll(Color(0xff0a0a0a)),
+        side: BorderSide(color: muted),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? accent : muted,
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         // Dark surface in both modes, like the bottom navigation capsule.

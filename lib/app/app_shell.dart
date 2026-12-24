@@ -111,6 +111,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               color: colors.surface,
               borderRadius: radius,
               border: Border.all(color: colors.outlineVariant),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .18),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: ClipRRect(
               borderRadius: radius,
@@ -139,7 +146,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             child: IgnorePointer(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: colors.surfaceContainerHigh,
+                                  color: colors.primary.withValues(alpha: .16),
                                   borderRadius: radius,
                                 ),
                               ),

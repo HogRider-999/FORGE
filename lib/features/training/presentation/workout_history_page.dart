@@ -58,7 +58,7 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
         ],
       ),
       body: sessions.isEmpty
-          ? EmptyState(message: s.noHistory)
+          ? EmptyState(message: s.noHistory, icon: Icons.history)
           : ListView.builder(
               itemCount: sessions.length + (selected == null ? 1 : 0),
               itemBuilder: (context, index) {

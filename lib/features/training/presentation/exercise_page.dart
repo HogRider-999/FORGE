@@ -236,6 +236,7 @@ class _ExercisePageState extends State<ExercisePage> {
     if (items.isEmpty) {
       return EmptyState(
         message: strings.noExercises,
+        icon: Icons.fitness_center_outlined,
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
