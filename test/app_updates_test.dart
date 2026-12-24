@@ -6,6 +6,7 @@ Map<String, Object> release(int code) => {
   'tag_name': 'android-$code',
   'name': 'FORGE 0.5.2 · Android $code',
   'draft': false,
+  'body': '- Faster sync\n- UI polish',
   'prerelease': false,
   'assets': [
     {
@@ -78,20 +79,29 @@ void main() {
         return release(22);
       },
     );
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final context = await showTile(tester, updates);
     final check = updates.check(context);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Update available'), findsOneWidget);
+    expect(find.text("What's changed"), findsOneWidget);
+    expect(find.text('Faster sync'), findsOneWidget);
     await tester.tap(find.text('Skip this time'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await check;
     await updates.check(context);
     expect(calls, 1);
     expect(downloads, isEmpty);
     await tester.tap(find.text('Check for updates'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Download now'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Update now'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(downloads, [22]);
     expect(find.text('Downloads'), findsOneWidget);
   });

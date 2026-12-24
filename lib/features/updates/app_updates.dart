@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,10 +8,18 @@ import '../../core/forge_components.dart';
 import 'github_stub.dart' if (dart.library.io) 'github_io.dart';
 
 class AndroidRelease {
-  const AndroidRelease(this.code, this.version, this.bytes);
+  const AndroidRelease(this.code, this.version, this.bytes, [this.notes = '']);
   final int code;
   final String version;
   final int bytes;
+  final String notes;
+
+  List<String> get changes => notes
+      .split('\n')
+      .map((line) => line.trim().replaceFirst(RegExp(r'^[-*•#]+\s*'), ''))
+      .where((line) => line.isNotEmpty)
+      .take(6)
+      .toList();
 
   static AndroidRelease parse(Object? data) {
     if (data case {
@@ -35,7 +45,12 @@ class AndroidRelease {
             if (bytes > 0 &&
                 url ==
                     'https://github.com/HogRider-999/FORGE/releases/download/$tag/FORGE.apk') {
-              return AndroidRelease(code, version, bytes);
+              return AndroidRelease(
+                code,
+                version,
+                bytes,
+                data['body'] is String ? data['body'] as String : '',
+              );
             }
           }
         }
@@ -80,28 +95,19 @@ class AppUpdates {
         return;
       }
       final mb = (next.bytes / 1048576).toStringAsFixed(1);
-      final accepted = await showDialog<bool>(
+      final accepted = await showGeneralDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: Text(tr(ctx, 'Update available', '有新版本可用')),
-          content: Text(
-            tr(
-              ctx,
-              'FORGE ${next.version} (#${next.code}) · $mb MB\nInstalled: ${current.version} (#${current.code})\n\nOpen the APK from the notification or Downloads. Android may ask you to allow this source. Confirm the update without uninstalling FORGE.',
-              'FORGE ${next.version}（建置 ${next.code}）· $mb MB\n目前版本 ${current.version}（建置 ${current.code}）\n\n下載完成後，從通知或下載資料夾開啟 APK。首次更新時，Android 可能會詢問是否允許此來源安裝。請直接更新，勿解除安裝。',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr(ctx, 'Skip this time', '跳過這次')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr(ctx, 'Download now', '現在下載')),
-            ),
-          ],
+        barrierDismissible: true,
+        barrierLabel: tr(context, 'Skip this time', '跳過這次'),
+        barrierColor: Colors.black.withValues(alpha: .35),
+        transitionDuration: const Duration(milliseconds: 260),
+        transitionBuilder: (ctx, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (ctx, _, _) => _UpdateGlassDialog(
+          release: next,
+          currentVersion: current.version,
+          currentCode: current.code,
+          sizeMb: mb,
         ),
       );
       if (!context.mounted || accepted != true) return;
@@ -175,6 +181,224 @@ class AppUpdates {
               : null,
         ),
       );
+  }
+}
+
+class _UpdateGlassDialog extends StatelessWidget {
+  const _UpdateGlassDialog({
+    required this.release,
+    required this.currentVersion,
+    required this.currentCode,
+    required this.sizeMb,
+  });
+  final AndroidRelease release;
+  final String currentVersion;
+  final int currentCode;
+  final String sizeMb;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : const Color(0xff171717);
+    final muted = ink.withValues(alpha: .62);
+    const lime = Color(0xffa3e635);
+    final changes = release.changes.isEmpty
+        ? [
+            tr(
+              context,
+              'Improvements and fixes in this build.',
+              '這個版本包含功能改進與修正。',
+            ),
+          ]
+        : release.changes;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: const SizedBox.expand(),
+          ),
+        ),
+        SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: dark
+                              ? [
+                                  Colors.white.withValues(alpha: .16),
+                                  Colors.white.withValues(alpha: .07),
+                                ]
+                              : [
+                                  Colors.white.withValues(alpha: .72),
+                                  Colors.white.withValues(alpha: .48),
+                                ],
+                        ),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: dark ? .28 : .65,
+                          ),
+                          width: .8,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .28),
+                            blurRadius: 36,
+                            offset: const Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: lime.withValues(alpha: .18),
+                                border: Border.all(
+                                  color: lime.withValues(alpha: .45),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.system_update,
+                                color: lime,
+                                size: 26,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            tr(context, 'Update available', '有新版本'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.4,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'FORGE ${release.version} (#${release.code}) · $sizeMb MB',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: muted, fontSize: 14),
+                          ),
+                          Text(
+                            tr(
+                              context,
+                              'Installed: $currentVersion (#$currentCode)',
+                              '目前版本 $currentVersion（建置 $currentCode）',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: muted, fontSize: 13),
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            tr(context, "What's changed", '更新內容'),
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final change in changes)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 7),
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: lime,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      change,
+                                      style: TextStyle(
+                                        color: ink.withValues(alpha: .88),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          Text(
+                            tr(
+                              context,
+                              'Open the APK from the notification or Downloads after it finishes. Update directly without uninstalling FORGE.',
+                              '下載完成後，從通知或下載資料夾開啟 APK。請直接更新，勿解除安裝。',
+                            ),
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 12.5,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: lime,
+                              foregroundColor: const Color(0xff0a0a0a),
+                              minimumSize: const Size.fromHeight(54),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            child: Text(tr(context, 'Update now', '立即更新')),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            style: TextButton.styleFrom(
+                              foregroundColor: muted,
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            child: Text(tr(context, 'Skip this time', '跳過這次')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
