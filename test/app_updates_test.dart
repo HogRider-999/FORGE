@@ -252,6 +252,43 @@ void main() {
     expect(calls, 1);
   });
 
+  testWidgets('Cold launch via navigator context prompts on open', (
+    tester,
+  ) async {
+    final navKey = GlobalKey<NavigatorState>();
+    var calls = 0;
+    final updates = AppUpdates(
+      fetch: () async {
+        calls++;
+        return release(22);
+      },
+      navigatorKey: () => navKey,
+      downloader: () => FakeDownload(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navKey,
+        home: const Scaffold(body: Text('home')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Exactly what main.dart does on cold launch: the Navigator's own
+    // context, which sits above every route.
+    final check = updates.check(navKey.currentContext!);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('New update is available'), findsOneWidget);
+    await tester.tap(find.text('Skip this time'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await check;
+    // Home-visible retry does not re-prompt after Skip this session.
+    await updates.check(navKey.currentContext!, afterLogin: true);
+    await tester.pumpAndSettle();
+    expect(find.text('New update is available'), findsNothing);
+    expect(calls, 1);
+  });
+
   testWidgets("What's changed shows commits, falls back to notes", (
     tester,
   ) async {

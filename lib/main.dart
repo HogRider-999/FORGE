@@ -124,7 +124,7 @@ class ForgeApp extends StatefulWidget {
 }
 
 class _ForgeAppState extends State<ForgeApp> {
-  final updates = AppUpdates();
+  late final updates = AppUpdates(navigatorKey: () => navigatorKey);
   var navigatorKey = GlobalKey<NavigatorState>();
   late ThemeMode mode;
   bool liquidGlass = true;

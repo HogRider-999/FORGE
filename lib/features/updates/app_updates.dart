@@ -118,15 +118,23 @@ class AppUpdates {
   AppUpdates({
     this.fetch = latestRelease,
     this.fetchChanges = compareCommits,
+    this.navigatorKey,
     UpdateDownloader Function()? downloader,
   }) : downloader = downloader ?? createUpdateDownloader;
+
+  /// Root navigator, when provided. The cold-launch check runs with the
+  /// Navigator's own context (above every route), so route-current checks
+  /// would discard the prompt; showing through the navigator puts the
+  /// dialog on top of whatever is visible, reliably, on app open.
+  final GlobalKey<NavigatorState> Function()? navigatorKey;
   final Future<Object?> Function() fetch;
   final Future<Object?> Function(int fromCode, int toCode) fetchChanges;
   final UpdateDownloader Function() downloader;
   static const channel = MethodChannel('forge/updates');
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  DateTime? _lastAutomatic;
+  DateTime? _lastSuccess;
+  DateTime? _lastAttempt;
   Future<AndroidRelease>? _pending;
   AndroidRelease? _knownNext;
   ({String version, int code})? _knownCurrent;
@@ -138,12 +146,23 @@ class AppUpdates {
     return (version: info!['version'] as String, code: info['code'] as int);
   }
 
+  BuildContext? _effectiveContext(BuildContext context) =>
+      navigatorKey?.call().currentState?.context ??
+      (context.mounted ? context : null);
+
+  bool _canShow(BuildContext context) =>
+      navigatorKey?.call().currentState != null ||
+      (context.mounted && ModalRoute.of(context)?.isCurrent == true);
+
   Future<void> check(
     BuildContext context, {
     bool manual = false,
     bool afterLogin = false,
   }) async {
     if (!supported || _dialogOpen) return;
+    final effective = _effectiveContext(context);
+    if (effective == null) return;
+    context = effective;
     // A known update that was fetched before login (or while another route
     // was current) must still prompt once the user reaches Home, even
     // though the automatic fetch itself is throttled for 6 hours.
@@ -158,11 +177,19 @@ class AppUpdates {
       return;
     }
     final now = DateTime.now();
-    final elapsed = now.difference(_lastAutomatic ?? DateTime(1970));
-    if (!manual && !elapsed.isNegative && elapsed < const Duration(hours: 6)) {
+    // Throttle only successful checks for 6 hours. A failed launch check
+    // (offline, DNS not ready) must retry when Home becomes visible, with
+    // a short gap so repeated triggers cannot hammer the API.
+    final sinceSuccess = now.difference(_lastSuccess ?? DateTime(1970));
+    final sinceAttempt = now.difference(_lastAttempt ?? DateTime(1970));
+    if (!manual &&
+        ((!sinceSuccess.isNegative &&
+                sinceSuccess < const Duration(hours: 6)) ||
+            (!sinceAttempt.isNegative &&
+                sinceAttempt < const Duration(seconds: 30)))) {
       return;
     }
-    _lastAutomatic = now;
+    _lastAttempt = now;
     try {
       final current = await installed();
       var next = await (_pending ??= fetch()
@@ -180,11 +207,18 @@ class AppUpdates {
       }
       _knownNext = next;
       _knownCurrent = current;
-      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+      _lastSuccess = DateTime.now();
+      if (!context.mounted && navigatorKey?.call().currentState == null) {
+        return;
+      }
+      final fresh = _effectiveContext(context);
+      if (fresh == null || !_canShow(fresh)) {
         // Keep the known update cached; the post-login / Home check will
         // prompt with it instead of losing it to the throttle.
         return;
       }
+      context = fresh;
+      if (!context.mounted) return;
       if (next.code <= current.code) {
         if (manual) {
           _notice(context, tr(context, 'FORGE is up to date.', '已是最新版本。'));
@@ -212,11 +246,8 @@ class AppUpdates {
     AndroidRelease next,
     ({String version, int code}) current,
   ) async {
-    if (_dialogOpen ||
-        !context.mounted ||
-        ModalRoute.of(context)?.isCurrent != true) {
-      return;
-    }
+    if (_dialogOpen || !_canShow(context)) return;
+    context = _effectiveContext(context) ?? context;
     _dialogOpen = true;
     _shownCode = next.code;
     final mb = (next.bytes / 1048576).toStringAsFixed(1);
