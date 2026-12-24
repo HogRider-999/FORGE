@@ -633,6 +633,34 @@ class _NutritionPageState extends State<NutritionPage>
     if (mounted && ok == true) _save(() => repo.deleteFood(food.id));
   }
 
+  /// Swipe-to-delete: removes immediately (no confirm dialog) and offers
+  /// Undo, which re-saves the exact entry via [WellnessRepository.saveFood]
+  /// (upsert by id). The restored entry lands at the end of its meal,
+  /// since foods are ordered by rowid and the re-insert gets a new one.
+  void _swipeDelete(FoodEntry food) {
+    _save(() => repo.deleteFood(food.id));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text(
+            t('Deleted ${food.name}', '已刪除 ${food.name}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          action: SnackBarAction(
+            label: t('Undo', '復原'),
+            onPressed: () {
+              if (mounted) _save(() => repo.saveFood(food));
+            },
+          ),
+        ),
+      );
+  }
+
   final expandedMeals = <String>{};
   bool busy = false;
   String t(String en, String zh) => tr(context, en, zh);
@@ -1796,13 +1824,15 @@ class _NutritionPageState extends State<NutritionPage>
                       final list = foods.where((x) => x.meal == m).toList();
                       final key = '$day/$m';
                       final open = expandedMeals.contains(key);
+                      double sum(double Function(FoodEntry) pick) =>
+                          list.fold(0, (a, x) => a + pick(x));
                       return Card(
                         margin: const EdgeInsets.only(bottom: 9),
                         color: box(14).color,
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
-                            ColoredBox(
+                            Material(
                               color: c.onSurface.withValues(alpha: .035),
                               child: Padding(
                                 padding: const EdgeInsets.only(left: 12),
@@ -1841,20 +1871,52 @@ class _NutritionPageState extends State<NutritionPage>
                                                 ),
                                               ),
                                               if (list.isNotEmpty)
-                                                Icon(
-                                                  open
-                                                      ? Icons.expand_less
-                                                      : Icons.expand_more,
-                                                  size: 17,
+                                                AnimatedRotation(
+                                                  turns: open ? .5 : 0,
+                                                  duration:
+                                                      MediaQuery.disableAnimationsOf(
+                                                        context,
+                                                      )
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 220,
+                                                        ),
+                                                  curve: Curves.easeOutCubic,
+                                                  child: const Icon(
+                                                    Icons.expand_more,
+                                                    size: 17,
+                                                  ),
                                                 ),
                                             ],
                                           ),
                                         ),
                                       ),
                                     ),
-                                    Text(
-                                      '${_n(list.fold<double>(0, (a, x) => a + x.kcal))} kcal',
-                                      style: theme.textTheme.bodySmall,
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '${_n(sum((x) => x.kcal))} kcal',
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                        if (list.isNotEmpty)
+                                          Text(
+                                            t(
+                                              'P ${_n(sum((x) => x.protein))} · '
+                                                  'C ${_n(sum((x) => x.carbs))} · '
+                                                  'F ${_n(sum((x) => x.fat))} g',
+                                              '蛋白 ${_n(sum((x) => x.protein))} · '
+                                                  '碳水 ${_n(sum((x) => x.carbs))} · '
+                                                  '脂肪 ${_n(sum((x) => x.fat))} g',
+                                            ),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: c.onSurfaceVariant,
+                                                ),
+                                          ),
+                                      ],
                                     ),
                                     IconButton(
                                       onPressed: busy ? null : () => add(0, m),
@@ -1868,26 +1930,69 @@ class _NutritionPageState extends State<NutritionPage>
                                 ),
                               ),
                             ),
-                            if (open)
-                              for (final f in list)
-                                ListTile(
-                                  dense: true,
-                                  contentPadding: const EdgeInsets.only(
-                                    left: 12,
-                                  ),
-                                  title: Text(f.name),
-                                  subtitle: Text(
-                                    '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
-                                  ),
-                                  onTap: () => _edit(f),
-                                  trailing: IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      size: 19,
+                            AnimatedSize(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: !open
+                                  ? const SizedBox(width: double.infinity)
+                                  : Column(
+                                      children: [
+                                        for (final f in list)
+                                          Dismissible(
+                                            key: ValueKey('food-${f.id}'),
+                                            direction:
+                                                DismissDirection.endToStart,
+                                            background: Container(
+                                              alignment: Alignment.centerRight,
+                                              padding: const EdgeInsets.only(
+                                                right: 16,
+                                              ),
+                                              color: c.errorContainer,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.delete_outline,
+                                                    size: 19,
+                                                    color: c.onErrorContainer,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    t('Delete', '刪除'),
+                                                    style: TextStyle(
+                                                      color: c.onErrorContainer,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            onDismissed: (_) => _swipeDelete(f),
+                                            child: ListTile(
+                                              dense: true,
+                                              contentPadding:
+                                                  const EdgeInsets.only(
+                                                    left: 12,
+                                                  ),
+                                              title: Text(f.name),
+                                              subtitle: Text(
+                                                '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
+                                              ),
+                                              onTap: () => _edit(f),
+                                              trailing: IconButton(
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                  size: 19,
+                                                ),
+                                                onPressed: () => _delete(f),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                    onPressed: () => _delete(f),
-                                  ),
-                                ),
+                            ),
                           ],
                         ),
                       );

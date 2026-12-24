@@ -42,6 +42,11 @@ class ForgeTheme {
     final type = base.textTheme.apply(bodyColor: ink, displayColor: ink);
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: accent.withValues(alpha: .10),
+      highlightColor: accent.withValues(alpha: .05),
+      hoverColor: accent.withValues(alpha: .04),
+      focusColor: accent.withValues(alpha: .08),
       dividerColor: line,
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium?.copyWith(

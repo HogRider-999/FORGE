@@ -1,5 +1,37 @@
 part of 'workout_page.dart';
 
+/// Subtle press feedback for set-completion controls: scales its child down
+/// while a finger is held on it. A [Listener] is used so taps still reach
+/// the wrapped button untouched.
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+  final Widget child;
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _pressed = false;
+  void _set(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _set(true),
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _pressed ? 0.88 : 1,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 90),
+      curve: Curves.easeOut,
+      child: widget.child,
+    ),
+  );
+}
+
 class _WorkoutSetTable extends StatelessWidget {
   const _WorkoutSetTable({
     required this.sets,
@@ -150,15 +182,17 @@ class _WorkoutSetTable extends StatelessWidget {
         ],
       ),
     );
-    Widget done(WorkoutSet set) => IconButton(
-      tooltip: set.completed ? s.done : s.pending,
-      onPressed: () => complete(set),
-      icon: Icon(
-        set.completed ? Icons.check_circle_outline : Icons.circle_outlined,
-        color: set.completed
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurfaceVariant,
-        size: 20,
+    Widget done(WorkoutSet set) => _PressScale(
+      child: IconButton(
+        tooltip: set.completed ? s.done : s.pending,
+        onPressed: () => complete(set),
+        icon: Icon(
+          set.completed ? Icons.check_circle_outline : Icons.circle_outlined,
+          color: set.completed
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+          size: 20,
+        ),
       ),
     );
     Widget field(
@@ -352,31 +386,33 @@ class _WorkoutSetTable extends StatelessWidget {
                           s.meters,
                           false,
                         ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: set.completed ? s.done : s.pending,
-                        onPressed: () => complete(set),
-                        icon: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          width: 33,
-                          height: 35,
-                          decoration: BoxDecoration(
-                            color: set.completed
-                                ? theme.colorScheme.primary
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
+                      _PressScale(
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          tooltip: set.completed ? s.done : s.pending,
+                          onPressed: () => complete(set),
+                          icon: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            width: 33,
+                            height: 35,
+                            decoration: BoxDecoration(
                               color: set.completed
                                   ? theme.colorScheme.primary
-                                  : theme.colorScheme.outline,
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: set.completed
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.outline,
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            size: 18,
-                            color: set.completed
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurfaceVariant,
+                            child: Icon(
+                              Icons.check,
+                              size: 18,
+                              color: set.completed
+                                  ? theme.colorScheme.onPrimary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),

@@ -1312,15 +1312,17 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        FilledButton.icon(
-                          onPressed: () => _toggleComplete(exercise, entry),
-                          icon: Icon(
-                            entry.completed ? Icons.undo : Icons.check,
-                          ),
-                          label: Text(
-                            entry.completed
-                                ? tr(context, 'Mark pending', '取消完成')
-                                : tr(context, 'Complete set', '完成組別'),
+                        _PressScale(
+                          child: FilledButton.icon(
+                            onPressed: () => _toggleComplete(exercise, entry),
+                            icon: Icon(
+                              entry.completed ? Icons.undo : Icons.check,
+                            ),
+                            label: Text(
+                              entry.completed
+                                  ? tr(context, 'Mark pending', '取消完成')
+                                  : tr(context, 'Complete set', '完成組別'),
+                            ),
                           ),
                         ),
                       ],
@@ -1560,6 +1562,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         '${(remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(remainingSeconds % 60).toString().padLeft(2, '0')}';
     final all = [for (final ex in exercises) ...controller.sets(ex.id)];
     final count = all.where((x) => x.completed).length;
+    final setsLeft = all.length - count;
     // The exercise being worked on: first with an incomplete set.
     final currentIndex = exercises.indexWhere(
       (ex) => controller.sets(ex.id).any((x) => !x.completed),
@@ -1650,8 +1653,39 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             child: Text(
                               '$count / ${all.length} ${tr(context, "sets completed", "完成組數")}',
                               style: small,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (all.isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.primary.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                setsLeft == 0
+                                    ? tr(context, 'All sets done', '全部完成')
+                                    : tr(
+                                        context,
+                                        setsLeft == 1
+                                            ? '1 set left'
+                                            : '$setsLeft sets left',
+                                        '還剩 $setsLeft 組',
+                                      ),
+                                style: small?.copyWith(
+                                  color: c.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
                           Text('${(fraction * 100).round()}%', style: small),
                         ],
                       ),
