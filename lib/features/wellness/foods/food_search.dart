@@ -84,6 +84,30 @@ class ForgeFood {
       carbs100g != null &&
       fat100g != null;
 
+  /// 只換使用紀錄欄位，其餘原樣保留（搜尋排序標記最近記錄時用）。
+  ForgeFood copyWith({DateTime? lastUsedAt, int? useCount}) => ForgeFood(
+    id: id,
+    name: name,
+    aliases: aliases,
+    brand: brand,
+    source: source,
+    kcal100g: kcal100g,
+    protein100g: protein100g,
+    carbs100g: carbs100g,
+    fat100g: fat100g,
+    fiber100g: fiber100g,
+    sugar100g: sugar100g,
+    saturatedFat100g: saturatedFat100g,
+    transFat100g: transFat100g,
+    sodiumMg100g: sodiumMg100g,
+    servingGrams: servingGrams,
+    lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+    useCount: useCount ?? this.useCount,
+    unit: unit,
+    barcode: barcode,
+    packServings: packServings,
+  );
+
   String get dedupeKey => '${source.name}:$id';
 
   /// 吃了 [grams] 克實際攝取多少。null 保持 null，不要變 0：
@@ -375,10 +399,43 @@ class FoodSearch {
     hits.sort((a, b) {
       final byScore = b.score.compareTo(a.score);
       if (byScore != 0) return byScore;
-      // 同分時短名稱優先：「豆干」搜尋時豆干應該排在豆干絲前面。
+      // 同分時最近記錄過的優先，其次才是短名稱：
+      // 「豆干」搜尋時豆干應該排在豆干絲前面。
+      final byRecency = _compareRecency(a.food, b.food);
+      if (byRecency != 0) return byRecency;
       return a.food.name.length.compareTo(b.food.name.length);
     });
     return hits.take(limit).toList();
+  }
+
+  /// 空查詢瀏覽順序：最近記錄過的排最前（lastUsedAt 新到舊），
+  /// 再來是記錄次數多的，沒記錄過的照名稱排在後面。
+  /// 開搜尋頁不用打字就能點到最近吃的；同一個食品只出現一次。
+  static List<ForgeFood> recentFirst(List<ForgeFood> foods) {
+    final seen = <String>{};
+    final unique = [
+      for (final f in foods)
+        if (seen.add(f.dedupeKey)) f,
+    ];
+    unique.sort((a, b) {
+      final byRecency = _compareRecency(a, b);
+      if (byRecency != 0) return byRecency;
+      return a.name.compareTo(b.name);
+    });
+    return unique;
+  }
+
+  /// 最近使用排前面；都沒用過（lastUsedAt 為 null）視為同級，
+  /// 再比記錄次數。回傳負數表示 [a] 排在 [b] 前面。
+  static int _compareRecency(ForgeFood a, ForgeFood b) {
+    final at = a.lastUsedAt, bt = b.lastUsedAt;
+    if (at != null || bt != null) {
+      if (at == null) return 1;
+      if (bt == null) return -1;
+      final byTime = bt.compareTo(at);
+      if (byTime != 0) return byTime;
+    }
+    return b.useCount.compareTo(a.useCount);
   }
 
   static double _matchScore(

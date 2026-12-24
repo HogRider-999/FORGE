@@ -513,7 +513,75 @@ class _NutritionPageState extends State<NutritionPage>
       ),
     );
     if (mounted && confirm == true) {
-      _save(() => repo.copyDay(source, day, meal: meal == 'all' ? null : meal));
+      var copied = 0;
+      _save(
+        () => copied = repo.copyDay(
+          source,
+          day,
+          meal: meal == 'all' ? null : meal,
+        ),
+      );
+      if (copied > 0) {
+        message(
+          t(
+            'Copied $copied ${copied == 1 ? 'entry' : 'entries'}.',
+            '已複製 $copied 筆紀錄。',
+          ),
+        );
+      }
+    }
+  }
+
+  /// 一鍵複製前一天（相對目前顯示日期）的全部餐點到這一天：
+  /// 保留餐別與份量、新 id，確認對話框先顯示筆數，完成後 snackbar 回報。
+  /// 昨天沒紀錄就直接提示，不開對話框。
+  Future<void> _copyYesterday() async {
+    final source = WellnessRepository.dateKey(
+      DateTime(date.year, date.month, date.day - 1),
+    );
+    final entries = repo.foods(source);
+    if (entries.isEmpty) {
+      message(t('No foods logged yesterday.', '昨天沒有食品紀錄。'));
+      return;
+    }
+    final count = entries.length;
+    final kcal = entries.fold<double>(0, (sum, f) => sum + f.kcal);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(ctx, 'Copy yesterday?', '複製昨天餐點？')),
+        content: Text(
+          tr(
+            ctx,
+            'Copy $count ${count == 1 ? 'entry' : 'entries'} '
+                '(${_n(kcal)} kcal) from $source to $day? '
+                'Existing entries will remain.',
+            '將 $source 的 $count 筆紀錄（${_n(kcal)} kcal）'
+                '複製到 $day？原有紀錄會保留。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(ctx, 'Cancel', '取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(ctx, 'Copy', '複製')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true) return;
+    var copied = 0;
+    _save(() => copied = repo.copyDay(source, day));
+    if (copied > 0) {
+      message(
+        t(
+          'Copied $copied ${copied == 1 ? 'entry' : 'entries'} from yesterday.',
+          '已複製昨天 $copied 筆紀錄。',
+        ),
+      );
     }
   }
 
@@ -685,7 +753,27 @@ class _NutritionPageState extends State<NutritionPage>
     bool favoritesOnly = false,
     String initialQuery = '',
   }) async {
-    var foods = db.all();
+    // 手動/複製的紀錄不會更新食品庫的 lastUsedAt，用最近紀錄的名稱補上，
+    // 讓它們在搜尋裡也排前面。紀錄名稱可能是「雞胸肉 · 150 g」，去掉份量後綴。
+    final loggedAt = <String, DateTime>{};
+    for (final entry in repo.recentFoods()) {
+      final base =
+          RegExp(r'^(.+) · [0-9.]+ (g|ml)$').firstMatch(entry.name)?.group(1) ??
+          entry.name;
+      loggedAt.putIfAbsent(
+        base.trim().toLowerCase(),
+        () => DateTime.parse(entry.day),
+      );
+    }
+    List<ForgeFood> annotate(List<ForgeFood> all) => [
+      for (final f in all)
+        if (f.lastUsedAt == null &&
+            loggedAt.containsKey(f.name.trim().toLowerCase()))
+          f.copyWith(lastUsedAt: loggedAt[f.name.trim().toLowerCase()])
+        else
+          f,
+    ];
+    var foods = annotate(db.all());
     var library = db.library;
     // 帶入開啟 sheet 前已輸入的文字，不要讓使用者重打。
     String query = initialQuery;
@@ -702,9 +790,11 @@ class _NutritionPageState extends State<NutritionPage>
                 (filter == null || f.source == filter),
           )
           .toList();
+      // 空查詢先列最近記錄過的食品，不用打字就能點到最近吃的。
       final hits = query.trim().isEmpty
-          ? list.take(30)
+          ? FoodSearch.recentFirst(list).take(30)
           : FoodSearch.search(list, query).map((h) => h.food);
+      final hasRecent = hits.any((f) => f.lastUsedAt != null);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -732,8 +822,10 @@ class _NutritionPageState extends State<NutritionPage>
               ],
             ),
           ),
-          // 還沒輸入就不要顯示 No matches，先給提示。
-          if (query.trim().isEmpty)
+          // 還沒輸入就不要顯示 No matches；有最近記錄就標「最近」，否則給提示。
+          if (query.trim().isEmpty && hasRecent)
+            Text(t('Recent', '最近'), style: Theme.of(c).textTheme.titleSmall)
+          else if (query.trim().isEmpty)
             Text(
               t(
                 'Type a food name to search, e.g. chicken or egg.',
@@ -762,6 +854,7 @@ class _NutritionPageState extends State<NutritionPage>
               contentPadding: EdgeInsets.zero,
               title: Text(f.name),
               subtitle: Text(
+                '${f.lastUsedAt == null ? '' : '${t('Recent', '最近')} · '}'
                 '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 ${f.unit}',
               ),
               leading: IconButton(
@@ -797,7 +890,7 @@ class _NutritionPageState extends State<NutritionPage>
                   }
                   if (c.mounted) {
                     update(() {
-                      foods = db.all();
+                      foods = annotate(db.all());
                       library = db.library;
                     });
                   }

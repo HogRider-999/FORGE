@@ -1,17 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/wellness/foods/food_search.dart';
 
-ForgeFood food(String id, String name, {List<String> aliases = const []}) =>
-    ForgeFood(
-      id: id,
-      name: name,
-      aliases: aliases,
-      source: FoodSource.taiwanFda,
-      kcal100g: 100,
-      protein100g: 10,
-      carbs100g: 10,
-      fat100g: 5,
-    );
+ForgeFood food(
+  String id,
+  String name, {
+  List<String> aliases = const [],
+  DateTime? lastUsedAt,
+  int useCount = 0,
+}) => ForgeFood(
+  id: id,
+  name: name,
+  aliases: aliases,
+  source: FoodSource.taiwanFda,
+  kcal100g: 100,
+  protein100g: 10,
+  carbs100g: 10,
+  fat100g: 5,
+  lastUsedAt: lastUsedAt,
+  useCount: useCount,
+);
 
 void main() {
   final foods = [
@@ -51,5 +58,46 @@ void main() {
     expect(FoodSearch.search(foods, '雞胸').first.food.id, '1');
     expect(FoodSearch.search(foods, '小薏仁').first.food.id, '9');
     expect(FoodSearch.search(foods, ''), isEmpty);
+  });
+
+  test('Recent foods come first when browsing with an empty query', () {
+    final now = DateTime(2026, 12, 24, 8);
+    final browsed = FoodSearch.recentFirst([
+      food('a', '白飯'),
+      food(
+        'b',
+        '雞胸肉',
+        lastUsedAt: now.subtract(const Duration(days: 3)),
+        useCount: 9,
+      ),
+      food(
+        'c',
+        '豆漿',
+        lastUsedAt: now.subtract(const Duration(hours: 2)),
+        useCount: 1,
+      ),
+      food('a', '白飯'), // duplicate dedupeKey appears once
+      food('d', '雞蛋', useCount: 4),
+    ]);
+    // Newest use first, then older use, then never-used by use count.
+    expect(browsed.map((f) => f.id), ['c', 'b', 'd', 'a']);
+  });
+
+  test('Search ties prefer the recently logged food', () {
+    final now = DateTime(2026, 12, 24, 8);
+    final hits = FoodSearch.search(
+      [
+        food('old', '雞胸肉'),
+        food(
+          'new',
+          '雞胸肉',
+          lastUsedAt: now.subtract(const Duration(hours: 1)),
+          useCount: 1,
+        ),
+      ],
+      '雞胸肉',
+      now: now,
+    );
+    expect(hits.first.food.id, 'new');
   });
 }

@@ -114,6 +114,11 @@ class _BackupPageState extends State<BackupPage> {
             fileName: json ? 'forge-backup.json' : 'forge-backup.zip',
           ) &&
           mounted) {
+        widget.database.setPreference(
+          'last_backup_export_at',
+          DateTime.now().toIso8601String(),
+        );
+        setState(() {});
         _message(ForgeStrings.of(context).exportSuccess);
       }
     } catch (_) {
@@ -214,6 +219,54 @@ class _BackupPageState extends State<BackupPage> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            Builder(
+              builder: (ctx) {
+                final raw = widget.database.preference('last_backup_export_at');
+                final last = raw == null ? null : DateTime.tryParse(raw);
+                final stale =
+                    last == null ||
+                    DateTime.now().difference(last).inDays >= 30;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: ForgePanel(
+                    child: Row(
+                      children: [
+                        Icon(
+                          stale
+                              ? Icons.warning_amber_outlined
+                              : Icons.check_circle_outline,
+                          color: stale
+                              ? Theme.of(ctx).colorScheme.error
+                              : Theme.of(ctx).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            last == null
+                                ? tr(
+                                    ctx,
+                                    'No backup exported yet. Export one now to keep your data safe.',
+                                    '尚未匯出過備份，建議現在匯出一份保護資料。',
+                                  )
+                                : stale
+                                ? tr(
+                                    ctx,
+                                    'Last backup was over 30 days ago (${last.year}/${last.month}/${last.day}). Time for a new one.',
+                                    '上次備份已超過 30 天（${last.year}/${last.month}/${last.day}），建議重新匯出。',
+                                  )
+                                : tr(
+                                    ctx,
+                                    'Last backup: ${last.year}/${last.month}/${last.day}',
+                                    '上次備份：${last.year}/${last.month}/${last.day}',
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             Text(s.backupNotice),
             if (kIsWeb)
               Text(

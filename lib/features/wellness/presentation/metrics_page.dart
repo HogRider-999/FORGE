@@ -281,6 +281,40 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                                 '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
                                 style: theme.textTheme.titleLarge,
                               ),
+                              if (!widget.recovery && values[f.$1] is num) ...[
+                                Builder(
+                                  builder: (ctx) {
+                                    final prev = history
+                                        .where(
+                                          (r) =>
+                                              (r['day'] as String).compareTo(
+                                                    day,
+                                                  ) <
+                                                  0 &&
+                                              r[f.$1] is num,
+                                        )
+                                        .firstOrNull;
+                                    if (prev == null) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final delta =
+                                        (values[f.$1] as num).toDouble() -
+                                        (prev[f.$1] as num).toDouble();
+                                    final sign = delta > 0
+                                        ? '+'
+                                        : delta < 0
+                                        ? '−'
+                                        : '±';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '$sign${delta.abs().toStringAsFixed(1)} ${f.$4} ${tr(ctx, 'vs previous', '較上次')} (${prev['day']})',
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ],
                           ),
                         ),

@@ -522,6 +522,48 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       );
     }
 
+    // Shared by the training card's main button and the quick-action row:
+    // resume/choose when there is no scheduled session to start directly.
+    void startWorkout() {
+      if (opening) return;
+      if (active != null || scheduled == null || finishedToday != null) {
+        choose();
+      } else {
+        train(
+          scheduled.id,
+          items: [
+            for (final x in plan)
+              (
+                x.id,
+                movementLabel(context, x.exerciseId, x.name),
+                x.targetSets,
+              ),
+          ],
+        );
+      }
+    }
+
+    Widget quickAction(IconData icon, String title, VoidCallback? tap) =>
+        Expanded(
+          child: OutlinedButton(
+            onPressed: tap,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(height: 4),
+                Text(title, textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        );
+
     Widget card(
       int bg,
       VoidCallback tap,
@@ -630,6 +672,31 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 ],
               ),
               const SizedBox(height: 16),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    quickAction(
+                      Icons.monitor_weight_outlined,
+                      t('Log weight', '記錄體重'),
+                      () => weight(repo, day, kg),
+                    ),
+                    const SizedBox(width: 8),
+                    quickAction(
+                      Icons.restaurant_outlined,
+                      t('Log food', '記錄飲食'),
+                      () => nutrition('manual'),
+                    ),
+                    const SizedBox(width: 8),
+                    quickAction(
+                      Icons.play_arrow_rounded,
+                      t('Start workout', '開始訓練'),
+                      opening ? null : startWorkout,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
               card(0xff191f15, choose, [
                 label(Icons.fitness_center, s.training, c.primary),
                 const SizedBox(height: 12),
@@ -757,23 +824,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         borderRadius: BorderRadius.circular(13),
                       ),
                     ),
-                    onPressed: opening
-                        ? null
-                        : active != null
-                        ? choose
-                        : scheduled != null
-                        ? () => train(
-                            scheduled.id,
-                            items: [
-                              for (final x in plan)
-                                (
-                                  x.id,
-                                  movementLabel(context, x.exerciseId, x.name),
-                                  x.targetSets,
-                                ),
-                            ],
-                          )
-                        : choose,
+                    onPressed: opening ? null : startWorkout,
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: Text(
                       active != null

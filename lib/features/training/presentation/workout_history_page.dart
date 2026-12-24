@@ -215,6 +215,34 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
     final workouts = widget.workouts;
     final session = widget.session;
     final exercises = workouts.exercises(session.id);
+    final entries = [
+      for (final exercise in exercises) (exercise, workouts.sets(exercise.id)),
+    ];
+    final completedRows = [
+      for (final (exercise, sets) in entries)
+        for (final set in sets)
+          if (set.completed) (exercise, set),
+    ];
+    final copyText = _workoutCopyText(
+      context,
+      strings: s,
+      name: session.templateName ?? tr(context, 'Workout', '訓練'),
+      startedAt: session.startedAt,
+      durationMinutes:
+          session.finishedAt?.difference(session.startedAt).inMinutes ?? 0,
+      totalSets: completedRows.length,
+      volumeKg: completedRows
+          .where(
+            (r) =>
+                r.$1.measurement == ExerciseMeasurement.loadReps &&
+                r.$2.type != TrainingSetType.warmup,
+          )
+          .fold<double>(
+            0,
+            (n, r) => n + (r.$2.loadKg ?? 0) * (r.$2.repetitions ?? 0),
+          ),
+      entries: entries,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(s.history),
@@ -236,6 +264,10 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
               session.templateName!,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _CopySummaryButton(text: copyText),
+          ),
           if (busy) const LinearProgressIndicator(),
           ListTile(
             title: Text(s.notes),

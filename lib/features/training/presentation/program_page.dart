@@ -1687,12 +1687,42 @@ class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
                 },
               ),
               const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  tr(context, 'Target reps', '目標次數'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final reps in const [5, 8, 10, 12, 15])
+                      ChoiceChip(
+                        label: Text('$reps'),
+                        selected:
+                            int.tryParse(repsMin.text.trim()) == reps &&
+                            int.tryParse(repsMax.text.trim()) == reps,
+                        onSelected: (_) => setState(() {
+                          repsMin.text = '$reps';
+                          repsMax.text = '$reps';
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: repsMin,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: tr(context, 'Minimum reps (optional)', '最低次數（選填）'),
                 ),
+                onChanged: (_) => setState(() {}),
                 validator: (v) => _rangeError(context),
               ),
               const SizedBox(height: 12),
@@ -1702,6 +1732,7 @@ class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
                 decoration: InputDecoration(
                   labelText: tr(context, 'Maximum reps (optional)', '最高次數（選填）'),
                 ),
+                onChanged: (_) => setState(() {}),
                 validator: (v) => _rangeError(context),
               ),
             ],

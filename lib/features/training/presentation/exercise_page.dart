@@ -117,6 +117,117 @@ class _ExercisePageState extends State<ExercisePage> {
     }
   }
 
+  /// Exercise detail: recent finished sessions with their best set.
+  void _showDetail(Exercise exercise) {
+    final strings = ForgeStrings.of(context);
+    final workouts = WorkoutRepository(widget.database);
+    // (session, best set, completed set count), newest first.
+    final sessions = <(WorkoutSession, WorkoutSet, int)>[];
+    for (final session in workouts.history()) {
+      for (final entry in workouts.exercises(session.id)) {
+        if (entry.exerciseId != exercise.id) continue;
+        final sets = workouts.sets(entry.id);
+        final best = _bestCompletedSet(sets, exercise.measurement);
+        if (best != null) {
+          sessions.add((
+            session,
+            best,
+            sets.where((set) => set.completed).length,
+          ));
+        }
+      }
+      if (sessions.length >= 10) break;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final subtitle = [
+          if (exercise.muscle.isNotEmpty)
+            gearLabel(sheetContext, exercise.muscle),
+          if (exercise.equipment.isNotEmpty)
+            gearLabel(sheetContext, exercise.equipment),
+          _measurementLabel(strings, exercise.measurement),
+        ].join(' · ');
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    EquipmentIcon(exercise.equipment, exerciseId: exercise.id),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        movementLabel(sheetContext, exercise.id, exercise.name),
+                        style: Theme.of(sheetContext).textTheme.titleLarge,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _edit(exercise);
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(strings.editExercise),
+                    ),
+                  ],
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: Theme.of(sheetContext).textTheme.bodyMedium,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text(
+                  tr(sheetContext, 'Recent sessions', '最近訓練'),
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                if (sessions.isEmpty)
+                  Text(
+                    tr(
+                      sheetContext,
+                      'No completed sessions yet.',
+                      '尚無已完成訓練紀錄。',
+                    ),
+                  )
+                else
+                  for (final (session, best, done) in sessions)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        MaterialLocalizations.of(sheetContext)
+                            .formatMediumDate(session.startedAt.toLocal()),
+                      ),
+                      subtitle: Text(
+                        [
+                          if (session.templateName != null)
+                            session.templateName!,
+                          '$done ${tr(sheetContext, done == 1 ? 'completed set' : 'completed sets', '完成組數')}',
+                        ].join(' · '),
+                      ),
+                      trailing: Text(
+                        '${tr(sheetContext, 'Best', '最佳')} '
+                        '${_bestSetLabel(strings, best)}',
+                        style: Theme.of(sheetContext).textTheme.titleSmall,
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ForgeStrings.of(context);
@@ -328,7 +439,7 @@ class _ExercisePageState extends State<ExercisePage> {
                               _measurementLabel(strings, exercise.measurement),
                             ].join(' · '),
                           ),
-                          onTap: () => _edit(exercise),
+                          onTap: () => _showDetail(exercise),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -371,6 +482,74 @@ class _ExercisePageState extends State<ExercisePage> {
       ),
     );
   }
+}
+
+/// Best completed set, preferring non-warmup sets. Heavier wins for loaded
+/// work; less assistance wins for assisted work.
+WorkoutSet? _bestCompletedSet(
+  Iterable<WorkoutSet> sets,
+  ExerciseMeasurement measurement,
+) {
+  final completed = sets.where((set) => set.completed).toList();
+  final working = completed
+      .where((set) => set.type != TrainingSetType.warmup)
+      .toList();
+  final pool = working.isEmpty ? completed : working;
+  WorkoutSet? best;
+  for (final set in pool) {
+    if (best == null || _compareSets(set, best, measurement) > 0) {
+      best = set;
+    }
+  }
+  return best;
+}
+
+int _compareSets(WorkoutSet a, WorkoutSet b, ExerciseMeasurement measurement) {
+  int byLoad() {
+    if (measurement == ExerciseMeasurement.assisted) {
+      // Less assistance is better; a missing load counts as most assistance.
+      return (b.loadKg ?? double.infinity).compareTo(
+        a.loadKg ?? double.infinity,
+      );
+    }
+    return (a.loadKg ?? -1).compareTo(b.loadKg ?? -1);
+  }
+
+  final order = switch (measurement) {
+    ExerciseMeasurement.time => [
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+      byLoad(),
+    ],
+    ExerciseMeasurement.distance => [
+      (a.distanceMeters ?? -1).compareTo(b.distanceMeters ?? -1),
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+    ],
+    _ => [
+      byLoad(),
+      (a.repetitions ?? -1).compareTo(b.repetitions ?? -1),
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+      (a.distanceMeters ?? -1).compareTo(b.distanceMeters ?? -1),
+    ],
+  };
+  for (final result in order) {
+    if (result != 0) return result;
+  }
+  return 0;
+}
+
+String _trimNum(double value) =>
+    value == value.roundToDouble() ? '${value.toInt()}' : '$value';
+
+String _bestSetLabel(ForgeStrings s, WorkoutSet set) {
+  final values = <String>[
+    if (set.loadKg != null) s.loadValue(_trimNum(set.loadKg!)),
+    if (set.repetitions != null) s.repValue(set.repetitions.toString()),
+    if (set.durationSeconds != null)
+      s.timeValue(set.durationSeconds.toString()),
+    if (set.distanceMeters != null)
+      s.distanceValue(_trimNum(set.distanceMeters!)),
+  ];
+  return values.isEmpty ? s.noRecordedValues : values.join(' · ');
 }
 
 String _measurementLabel(ForgeStrings s, ExerciseMeasurement mode) =>

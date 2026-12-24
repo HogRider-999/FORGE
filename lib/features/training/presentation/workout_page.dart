@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/empty_state.dart';
 import '../../../core/forge_components.dart';
 
-import 'package:flutter/services.dart' show HapticFeedback, TextInputFormatter;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, HapticFeedback, TextInputFormatter;
 
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
@@ -583,6 +584,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
           r.$2.loadKg! > prior.$1 ||
           r.$2.loadKg == prior.$1 && r.$2.repetitions! > prior.$2;
     }).toList();
+    final copyText = _workoutCopyText(
+      context,
+      strings: s,
+      name: session.templateName ?? tr(context, 'Workout', '訓練'),
+      startedAt: session.startedAt,
+      durationMinutes: duration,
+      totalSets: completed,
+      volumeKg: volume,
+      entries: [for (final e in exercises) (e, controller.sets(e.id))],
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -714,6 +725,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(tr(ctx, 'Edit workout', '返回編輯')),
           ),
+          _CopySummaryButton(text: copyText),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr(ctx, 'Save & finish', '儲存並結束')),
@@ -1824,6 +1836,163 @@ String _setSummary(ForgeStrings s, WorkoutSet set) {
       s.distanceValue(set.distanceMeters.toString()),
   ];
   return values.isEmpty ? s.noRecordedValues : values.join(' · ');
+}
+
+String _trimNum(double value) =>
+    value == value.roundToDouble() ? '${value.toInt()}' : '$value';
+
+/// Like [_setSummary] but with trimmed numbers for plain-text sharing.
+String _copySetSummary(ForgeStrings s, WorkoutSet set) {
+  final values = <String>[
+    if (set.loadKg != null) s.loadValue(_trimNum(set.loadKg!)),
+    if (set.repetitions != null) s.repValue(set.repetitions.toString()),
+    if (set.durationSeconds != null)
+      s.timeValue(set.durationSeconds.toString()),
+    if (set.distanceMeters != null)
+      s.distanceValue(_trimNum(set.distanceMeters!)),
+  ];
+  return values.isEmpty ? s.noRecordedValues : values.join(' · ');
+}
+
+/// Best completed set, preferring non-warmup sets. Heavier wins for loaded
+/// work; less assistance wins for assisted work.
+WorkoutSet? _topCompletedSet(
+  Iterable<WorkoutSet> sets,
+  ExerciseMeasurement measurement,
+) {
+  final completed = sets.where((set) => set.completed).toList();
+  final working = completed
+      .where((set) => set.type != TrainingSetType.warmup)
+      .toList();
+  final pool = working.isEmpty ? completed : working;
+  WorkoutSet? best;
+  for (final set in pool) {
+    if (best == null || _compareSets(set, best, measurement) > 0) {
+      best = set;
+    }
+  }
+  return best;
+}
+
+int _compareSets(WorkoutSet a, WorkoutSet b, ExerciseMeasurement measurement) {
+  int byLoad() {
+    if (measurement == ExerciseMeasurement.assisted) {
+      // Less assistance is better; a missing load counts as most assistance.
+      return (b.loadKg ?? double.infinity).compareTo(
+        a.loadKg ?? double.infinity,
+      );
+    }
+    return (a.loadKg ?? -1).compareTo(b.loadKg ?? -1);
+  }
+
+  final order = switch (measurement) {
+    ExerciseMeasurement.time => [
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+      byLoad(),
+    ],
+    ExerciseMeasurement.distance => [
+      (a.distanceMeters ?? -1).compareTo(b.distanceMeters ?? -1),
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+    ],
+    _ => [
+      byLoad(),
+      (a.repetitions ?? -1).compareTo(b.repetitions ?? -1),
+      (a.durationSeconds ?? -1).compareTo(b.durationSeconds ?? -1),
+      (a.distanceMeters ?? -1).compareTo(b.distanceMeters ?? -1),
+    ],
+  };
+  for (final result in order) {
+    if (result != 0) return result;
+  }
+  return 0;
+}
+
+/// Plain-text workout summary for sharing: date, name, duration, each
+/// exercise's top set, and total completed sets / working volume.
+String _workoutCopyText(
+  BuildContext context, {
+  required ForgeStrings strings,
+  required String name,
+  required DateTime startedAt,
+  required int durationMinutes,
+  required int totalSets,
+  required double volumeKg,
+  required List<(WorkoutExercise, List<WorkoutSet>)> entries,
+}) {
+  final date = startedAt.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  final lines = <String>[
+    tr(context, 'Workout summary', '訓練摘要'),
+    name,
+    '${tr(context, 'Date', '日期')}: '
+        '${date.year}-${two(date.month)}-${two(date.day)}',
+    '${tr(context, 'Duration', '時長')}: $durationMinutes min',
+    '${tr(context, 'Total sets', '總組數')}: $totalSets',
+    '${tr(context, 'Volume', '訓練量')}: ${volumeKg.toStringAsFixed(1)} kg',
+    '',
+    tr(context, 'Exercises', '動作'),
+  ];
+  var anyTopSet = false;
+  for (final (exercise, sets) in entries) {
+    final top = _topCompletedSet(sets, exercise.measurement);
+    if (top == null) continue;
+    anyTopSet = true;
+    final done = sets.where((set) => set.completed).length;
+    lines.add(
+      '- ${movementLabel(context, exercise.exerciseId, exercise.name)}: '
+      '${tr(context, 'top set', '最佳組')} ${_copySetSummary(strings, top)} '
+      '($done ${tr(context, done == 1 ? 'set' : 'sets', '組')})',
+    );
+  }
+  if (!anyTopSet) {
+    lines.add(tr(context, 'No completed sets', '尚無完成組別'));
+  }
+  return lines.join('\n');
+}
+
+/// Copies [text] to the clipboard, confirms with a snackbar, and flips its
+/// own label so the confirmation is visible even inside a dialog.
+class _CopySummaryButton extends StatefulWidget {
+  const _CopySummaryButton({required this.text});
+  final String text;
+  @override
+  State<_CopySummaryButton> createState() => _CopySummaryButtonState();
+}
+
+class _CopySummaryButtonState extends State<_CopySummaryButton> {
+  bool copied = false;
+
+  Future<void> _copy() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.text));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(context, 'Could not copy summary', '無法複製摘要')),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => copied = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr(context, 'Summary copied', '摘要已複製'))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: _copy,
+      icon: Icon(copied ? Icons.check : Icons.copy_outlined, size: 18),
+      label: Text(
+        copied
+            ? tr(context, 'Copied', '已複製')
+            : tr(context, 'Copy summary', '複製摘要'),
+      ),
+    );
+  }
 }
 
 class _SetDialog extends StatefulWidget {

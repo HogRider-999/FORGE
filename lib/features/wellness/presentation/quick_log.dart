@@ -261,17 +261,56 @@ extension _QuickLog on _NutritionPageState {
   }
 
   Widget quick() {
-    final history = repo.frequentFoods();
+    // 最近記錄過的排最前（同名只留最新一筆），常用食品補在後面。
+    final seen = <String>{};
+    bool fresh(FoodEntry f) => seen.add(f.name.trim().toLowerCase());
+    final history = [
+      ...repo.recentFoods(limit: 12).where(fresh).take(5),
+      ...repo.frequentFoods().where(fresh),
+    ].take(8).toList();
     final saved = repo.mealTemplates;
     final library = FoodLibrary.decode(
       widget.database.preference(FoodLibrary.key),
     );
     final favorites = library.items.values
         .map(FoodLibrary.food)
-        .where((f) => library.starred(f) && f.hasCore);
+        .where((f) => library.starred(f) && f.hasCore)
+        .toList();
+    // 收藏跟最近/常用同名的不重複列，排在它們後面。
+    final favoriteEntries = [
+      for (final f in favorites.take(6))
+        if (!history.any(
+          (h) => h.name == f.name || h.name.startsWith('${f.name} ·'),
+        ))
+          portion(f, library.amount(f), 'Breakfast'),
+    ];
+    final yesterdayCount = repo
+        .foods(
+          WellnessRepository.dateKey(
+            DateTime(date.year, date.month, date.day - 1),
+          ),
+        )
+        .length;
+    final dayEmpty = repo.foods(day).isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 今天還沒記錄、昨天有東西時，把複製昨天放最顯眼的位置。
+        if (dayEmpty && yesterdayCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : _copyYesterday,
+              icon: const Icon(Icons.content_copy_outlined, size: 18),
+              label: Text(
+                t(
+                  'Copy yesterday ($yesterdayCount '
+                      '${yesterdayCount == 1 ? 'entry' : 'entries'})',
+                  '複製昨天餐點（$yesterdayCount 筆）',
+                ),
+              ),
+            ),
+          ),
         Wrap(
           spacing: 6,
           children: [
@@ -309,8 +348,9 @@ extension _QuickLog on _NutritionPageState {
                     }),
             ),
             ActionChip(
-              label: Text(t('Yesterday', '複製昨天')),
-              onPressed: busy ? null : _copyDay,
+              avatar: const Icon(Icons.content_copy_outlined, size: 18),
+              label: Text(t('Copy yesterday', '複製昨天餐點')),
+              onPressed: busy ? null : _copyYesterday,
             ),
           ],
         ),
@@ -342,21 +382,16 @@ extension _QuickLog on _NutritionPageState {
               ],
             ),
           ),
-        if (history.isNotEmpty || favorites.isNotEmpty) ...[
+        if (history.isNotEmpty || favoriteEntries.isNotEmpty) ...[
           Text(
-            t('Frequent & favorites', '常用與收藏'),
+            t('Recent, frequent & favorites', '最近、常用與收藏'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final food in [
-                  ...favorites
-                      .take(6)
-                      .map((f) => portion(f, library.amount(f), 'Breakfast')),
-                  ...history,
-                ])
+                for (final food in [...history, ...favoriteEntries])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Material(

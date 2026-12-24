@@ -66,46 +66,163 @@ class _WorkoutSetTable extends StatelessWidget {
     ];
     String stepLabel(num step) =>
         step == step.roundToDouble() ? '${step.toInt()}' : '$step';
-    Widget steppers(WorkoutSet set) => Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
-      child: Row(
-        children: [
-          for (final field in fieldsOf(set))
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Row(
+    String plateText(double total, double bar) {
+      var side = (total - bar) / 2;
+      if (side <= 0) return tr(context, 'bar only', '空槓');
+      final parts = <String>[];
+      for (final plate in [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]) {
+        final n = (side / plate).floor();
+        if (n > 0) {
+          parts.add(
+            '${plate == plate.roundToDouble() ? plate.toInt() : plate}×$n',
+          );
+          side -= plate * n;
+        }
+      }
+      final rest = side > 0.01
+          ? ' (+${side.toStringAsFixed(2)} kg ${tr(context, 'short', '不足')})'
+          : '';
+      return '${parts.join(' + ')}$rest';
+    }
+
+    Future<void> showPlates(WorkoutSet set) async {
+      var bar = 20.0;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: Text(tr(ctx, 'Plate calculator', '槓片計算')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${tr(ctx, 'Total', '總重')} ${set.loadKg} kg · '
+                  '${tr(ctx, 'bar', '槓鈴')} ${bar.toInt()} kg',
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
                   children: [
-                    for (final sign in [-1, 1])
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                            ),
-                            onPressed: () => changeValue(
-                              set,
-                              field.$1,
-                              ((field.$2 ?? 0) + sign * field.$3).clamp(
-                                0,
-                                1000000,
-                              ),
-                            ),
-                            child: Text(
-                              '${sign < 0 ? '−' : '+'} ${stepLabel(field.$3)} ${tr(context, field.$4, field.$5)}',
-                              maxLines: 1,
-                            ),
-                          ),
-                        ),
+                    for (final b in [15.0, 20.0, 25.0])
+                      ChoiceChip(
+                        label: Text('${b.toInt()} kg'),
+                        selected: bar == b,
+                        onSelected: (_) => setLocal(() => bar = b),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '${tr(ctx, 'Per side', '每邊')}: ${plateText(set.loadKg!, bar)}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(tr(ctx, 'Close', '關閉')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget setHints(WorkoutSet set) {
+      if (!load || set.loadKg == null || set.loadKg! <= 0) {
+        return const SizedBox.shrink();
+      }
+      final repsN = set.repetitions;
+      final e1rm = repsN != null && repsN >= 2 && repsN <= 10
+          ? set.loadKg! * (1 + repsN / 30)
+          : null;
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            InkWell(
+              onTap: () => showPlates(set),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.fitness_center,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${tr(context, 'Plates/side', '每邊槓片')}: ${plateText(set.loadKg!, 20)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
             ),
+            if (e1rm != null)
+              Text(
+                '≈ e1RM ${e1rm.toStringAsFixed(1)} kg',
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      );
+    }
+
+    Widget steppers(WorkoutSet set) => Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (final field in fieldsOf(set))
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Row(
+                      children: [
+                        for (final sign in [-1, 1])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                ),
+                                onPressed: () => changeValue(
+                                  set,
+                                  field.$1,
+                                  ((field.$2 ?? 0) + sign * field.$3).clamp(
+                                    0,
+                                    1000000,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${sign < 0 ? '−' : '+'} ${stepLabel(field.$3)} ${tr(context, field.$4, field.$5)}',
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          setHints(set),
         ],
       ),
     );

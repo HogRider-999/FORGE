@@ -274,6 +274,83 @@ class _ProgressPageState extends State<ProgressPage> {
               const SizedBox(height: 16),
             ],
             if (tab == 0) ...[
+              Builder(
+                builder: (ctx) {
+                  final now = DateTime.now();
+                  final today = DateTime(now.year, now.month, now.day);
+                  final monday = today.subtract(
+                    Duration(days: today.weekday - 1),
+                  );
+                  final week = all.where((x) {
+                    final d = x.startedAt.toLocal();
+                    return !DateTime(d.year, d.month, d.day).isBefore(monday);
+                  }).toList();
+                  final weekMinutes = week.fold<int>(
+                    0,
+                    (n, x) =>
+                        n +
+                        (x.finishedAt?.difference(x.startedAt).inMinutes ?? 0),
+                  );
+                  final trainedDays = {
+                    for (final x in all)
+                      () {
+                        final d = x.startedAt.toLocal();
+                        return DateTime(d.year, d.month, d.day);
+                      }(),
+                  };
+                  final last14 = [
+                    for (var i = 13; i >= 0; i--)
+                      today.subtract(Duration(days: i)),
+                  ];
+                  final active14 = last14.where(trainedDays.contains).length;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: ForgePanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(ctx, 'This week', '本週'),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${week.length} ${tr(ctx, week.length == 1 ? 'session' : 'sessions', '堂')} · $weekMinutes min · '
+                            '$active14/14 ${tr(ctx, 'active days', '天有訓練')}',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final d in last14)
+                                Tooltip(
+                                  message: '${d.month}/${d.day}',
+                                  child: Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: trainedDays.contains(d)
+                                          ? colors.primary
+                                          : colors.surfaceContainerHighest,
+                                      border: d == today
+                                          ? Border.all(
+                                              color: colors.primary,
+                                              width: 2,
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
               LayoutBuilder(
                 builder: (_, b) => Wrap(
                   spacing: 12,
