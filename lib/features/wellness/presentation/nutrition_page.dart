@@ -1138,7 +1138,10 @@ class _NutritionPageState extends State<NutritionPage>
     }
   }
 
-  bool get canScan => kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+  bool get canScan =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
   Future<ForgeFood?> scanLabel(
     FoodCatalog db, {
     String? code,
