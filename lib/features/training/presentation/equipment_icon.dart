@@ -97,8 +97,15 @@ class ExerciseIcon extends StatelessWidget {
       'other' || '其他' => Icon(Icons.category_outlined, size: size),
       _ => CustomPaint(painter: _Gear(resolved.vectorKey, color)),
     };
+    // Icons ship at 256px but render at 18–40 logical px; decode near the
+    // display size so long exercise lists don't hold full-size bitmaps.
+    final cachePx = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     Widget png(String stem, Widget Function() onError) => Image.asset(
       'assets/exercise_icons/$stem.png',
+      width: size,
+      height: size,
+      cacheWidth: cachePx,
+      cacheHeight: cachePx,
       fit: BoxFit.contain,
       color: color,
       colorBlendMode: BlendMode.srcIn,

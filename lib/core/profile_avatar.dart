@@ -81,6 +81,13 @@ class ProfilePicView extends StatelessWidget {
               bytes,
               width: diameter,
               height: diameter,
+              // Decode near display size (× framing zoom) instead of the
+              // full camera photo for a small circular avatar.
+              cacheWidth:
+                  (diameter *
+                          transform.scale *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .ceil(),
               fit: BoxFit.cover,
               gaplessPlayback: true,
             ),

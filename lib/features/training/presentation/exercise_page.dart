@@ -253,7 +253,16 @@ class _ExercisePageState extends State<ExercisePage> {
   Widget build(BuildContext context) {
     final strings = ForgeStrings.of(context);
     final items = exercises;
-    if (items == null) return Center(child: Text(strings.startupError));
+    if (items == null) {
+      return EmptyState(
+        message: strings.startupError,
+        icon: Icons.error_outline,
+        action: FilledButton(
+          onPressed: () => setState(_reload),
+          child: Text(tr(context, 'Retry', '重試')),
+        ),
+      );
+    }
     if (items.isEmpty) {
       return EmptyState(
         message: strings.noExercises,

@@ -25,7 +25,7 @@ class EmptyState extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
             children: [
-              Icon(icon, size: 36, color: muted),
+              ExcludeSemantics(child: Icon(icon, size: 36, color: muted)),
               const SizedBox(height: 14),
               if (title != null) ...[
                 Text(

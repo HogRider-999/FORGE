@@ -88,7 +88,7 @@ void main() {
     await tester.pumpWidget(_harness(WorkoutPage(database: db)));
     await tester.pump();
 
-    final check = find.byTooltip('Not completed').first;
+    final check = find.byTooltip('Mark Set 1 complete').first;
     expect(tester.getSize(check).width, greaterThanOrEqualTo(44));
     expect(tester.getSize(check).height, greaterThanOrEqualTo(44));
     await tester.tap(check);

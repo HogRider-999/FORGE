@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'nutrition_week_summary.dart';
 import 'phase_graph.dart';
 
 import 'dart:convert';
@@ -354,7 +355,8 @@ class _NutritionPageState extends State<NutritionPage>
       builder: (_) => _FoodDialog(day: day, existing: existing),
     );
     if (!mounted || result == null) return;
-    _save(() => repo.saveFood(result));
+    // 原地編輯改名時把食品庫裡的手動食品一起搬到新名；新增則直接同步。
+    _saveManual(result, previousName: existing?.name);
   }
 
   Future<void> _recent() async {
@@ -378,7 +380,9 @@ class _NutritionPageState extends State<NutritionPage>
       context: context,
       builder: (_) => _FoodDialog(day: day, existing: copy, isCopy: true),
     );
-    if (mounted && result != null) _save(() => repo.saveFood(result));
+    // 複製最近紀錄也同步：舊的手動食物（同步功能之前建的）藉此補進
+    // 食品庫；食品庫來的「· 150 g」紀錄 saveManual 會自動跳過。
+    if (mounted && result != null) _saveManual(result);
   }
 
   Future<void> _mealTemplates() async {
@@ -636,10 +640,11 @@ class _NutritionPageState extends State<NutritionPage>
     }
   }
 
-  void _save(VoidCallback action) {
+  bool _save(VoidCallback action) {
     try {
       action();
       setState(() {});
+      return true;
     } catch (_) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -648,6 +653,39 @@ class _NutritionPageState extends State<NutritionPage>
           ),
         ),
       );
+      return false;
+    }
+  }
+
+  /// 手動當日食物存檔後同步進食品庫，之後搜尋頁找得到、可重用，
+  /// 不必只靠最近/快速紀錄。同步失敗不影響已存好的當日紀錄，
+  /// 只另外提示，不會讓使用者以為整筆沒存到而重複新增。
+  void _saveManual(FoodEntry entry, {String? previousName}) {
+    if (_save(() => repo.saveFood(entry))) {
+      _syncManualFood(entry, previousName: previousName);
+    }
+  }
+
+  void _syncManualFood(FoodEntry entry, {String? previousName}) {
+    try {
+      final library = FoodLibrary.decode(
+        widget.database.preference(FoodLibrary.key),
+      );
+      final saved = library.saveManual(
+        name: entry.name,
+        kcal: entry.kcal,
+        protein: entry.protein,
+        carbs: entry.carbs,
+        fat: entry.fat,
+        previousName: previousName,
+      );
+      if (saved == null) return;
+      final raw = jsonEncode(library.items);
+      FoodLibrary.decode(raw);
+      widget.database.setPreference(FoodLibrary.key, raw);
+      if (mounted) setState(() {});
+    } catch (_) {
+      message(t('Saved. Library update failed.', '已儲存，食品庫更新失敗。'));
     }
   }
 
@@ -1265,10 +1303,17 @@ class _NutritionPageState extends State<NutritionPage>
                 final v = valid(s);
                 return perServing && v != null ? v * 100 / size : v;
               }).toList();
+              // 手動食品存的是整份數值（100 g 一份），大份餐點熱量/
+              // 碳水本來就可能超過每 100 g 的物理上限；編輯它時放寬，
+              // 免得存不回去。其他食品維持上限擋 OCR/打字錯誤。
+              final manual = initial != null && FoodLibrary.isManual(initial);
               if (name.trim().isEmpty ||
                   n.take(4).contains(null) ||
-                  (n.first ?? 0) > 1000 ||
-                  n.skip(1).take(7).any((x) => (x ?? 0) > 100.01) ||
+                  (n.first ?? 0) > (manual ? 100000 : 1000) ||
+                  n
+                      .skip(1)
+                      .take(7)
+                      .any((x) => (x ?? 0) > (manual ? 10000 : 100.01)) ||
                   (n.last ?? 0) > 100000 ||
                   raw.any((v) => v.isNotEmpty && valid(v) == null) ||
                   (serving.isNotEmpty && (valid(serving) ?? 0) <= 0)) {
@@ -2416,6 +2461,10 @@ class _NutritionPageState extends State<NutritionPage>
                 ],
                 const SizedBox(height: 16),
                 PlanSummary(repo: repo, date: date, open: () => _targets()),
+                const SizedBox(height: 16),
+                // Week view (read-only): 7-day average ending on the
+                // selected day; empty days are excluded, not zeroed.
+                NutritionWeekSummary(repo: repo, endDay: date),
                 const SizedBox(height: 16),
                 Row(
                   children: [

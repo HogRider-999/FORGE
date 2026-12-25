@@ -122,3 +122,29 @@
   flutter test 198/198 passed (168 baseline + 30 new polish tests).
 - Not pushed/committed; no schema, workflow, or binary changes. Physical
   device checks still pending (gestures, haptics, iPhone Safari PWA).
+
+## Round 3 — gaps, timeline, ranges, quality (2026-12-25)
+
+- Manual day foods now sync into the searchable FoodLibrary on save
+  (dedupe by identity, rename moves the entry, barcode-bound foods are
+  never overwritten, invalid values are not synced).
+- Read-only multi-phase timeline on Progress (confirmed phases in start
+  order, current marked, early-ended shown honestly) plus a phase
+  version-history page (v1, v2… in apply order; no fabricated dates).
+- Progress range selector (1W/1M/3M/All) unified: one control drives
+  weight chart, strength, stats, PRs, analytics and History, calendar-day
+  windows, choice persisted. Nutrition week summary: 7-day average
+  kcal/P/C/F vs target, missing days excluded (never averaged as 0),
+  n/7 recorded days shown.
+- Quality: exercise-icon and avatar image decode sizes capped to display
+  size; workout page no longer rebuilds every second when not resting;
+  semantics/tooltips for complete-set, RPE, navigation and steppers;
+  exercise-library error state with Retry; quick RPE 6-10 chips in set
+  table and focus mode (model already supported rpe/note; note editing
+  stays in set details). Settings search skipped: ~15 grouped rows do
+  not justify it yet.
+- Verification: dart format lib test clean (0 changed), flutter analyze
+  no issues, flutter test 231/231 passed (198 baseline + 33 new).
+- Not pushed/committed; no schema, workflow, or binary changes. Device
+  checks pending: timeline/history on phone, RPE chips feel, week
+  summary layout, manual-food search reuse.

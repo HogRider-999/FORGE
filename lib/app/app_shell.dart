@@ -184,6 +184,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                       selected: index == selected,
                                       label: item.label,
                                       button: true,
+                                      onTap: () => _select(index),
                                       child: Material(
                                         color: Colors.transparent,
                                         child: InkWell(

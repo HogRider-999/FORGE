@@ -371,6 +371,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                   ),
                                 ),
                                 IconButton(
+                                  tooltip: t(
+                                    'Fewer sets for ${x.$2}',
+                                    '減少 ${x.$2} 的組數',
+                                  ),
                                   onPressed: x.$3 <= 1
                                       ? null
                                       : () => adjust(i, -1),
@@ -390,6 +394,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                   ),
                                 ),
                                 IconButton(
+                                  tooltip: t(
+                                    'More sets for ${x.$2}',
+                                    '增加 ${x.$2} 的組數',
+                                  ),
                                   onPressed: x.$3 >= 20
                                       ? null
                                       : () => adjust(i, 1),

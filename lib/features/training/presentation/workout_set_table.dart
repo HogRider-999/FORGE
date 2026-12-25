@@ -32,6 +32,52 @@ class _PressScaleState extends State<_PressScale> {
   );
 }
 
+/// One-tap RPE for the set being worked on (the model already stores
+/// `rpe`/`set_note`; full editing stays in Set details). Tapping the
+/// selected value again clears it.
+Widget _rpeChips(
+  BuildContext context,
+  WorkoutSet set,
+  ValueChanged<num?> onChanged,
+) {
+  final theme = Theme.of(context);
+  return Row(
+    children: [
+      Text(
+        'RPE',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final value in const [6, 7, 8, 9, 10])
+              ChoiceChip(
+                label: Text(
+                  '$value',
+                  semanticsLabel: tr(
+                    context,
+                    'RPE $value — how hard this set felt',
+                    'RPE $value — 這組的吃力程度',
+                  ),
+                ),
+                selected: set.rpe == value,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                onSelected: (selected) => onChanged(selected ? value : null),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 class _WorkoutSetTable extends StatelessWidget {
   const _WorkoutSetTable({
     required this.sets,
@@ -105,6 +151,56 @@ class _WorkoutSetTable extends StatelessWidget {
     // The set being worked on gets big +/- steppers (weight 2.5 kg, reps 1,
     // matching focus view) so values can be adjusted without the keyboard.
     final currentIndex = sets.indexWhere((x) => !x.completed);
+    // Spoken name of a set ("Set 2" / "第 2 組" / warm-up), shared by the
+    // row number and the complete button so screen readers hear which
+    // set an action belongs to instead of a bare "Completed".
+    String ordinal(int i, WorkoutSet set) {
+      final n = sets
+          .take(i + 1)
+          .where(
+            (x) =>
+                (x.type == TrainingSetType.warmup) ==
+                (set.type == TrainingSetType.warmup),
+          )
+          .length;
+      return set.type == TrainingSetType.warmup
+          ? tr(context, 'Warm-up set $n', '暖身組 $n')
+          : s.setLabel(n);
+    }
+
+    String completeLabel(int i, WorkoutSet set) => set.completed
+        ? tr(
+            context,
+            '${ordinal(i, set)} completed — tap to undo',
+            '${ordinal(i, set)}已完成，點按取消完成',
+          )
+        : tr(
+            context,
+            'Mark ${ordinal(i, set)} complete',
+            '標記${ordinal(i, set)}完成',
+          );
+    // Recorded RPE / set note stay visible on the row; editing them is
+    // in Set details, quick RPE entry is under the current set.
+    Widget setMeta(WorkoutSet set) {
+      final parts = [
+        if (set.rpe != null)
+          'RPE ${set.rpe == set.rpe!.roundToDouble() ? set.rpe!.toInt() : set.rpe}',
+        if (set.note.trim().isNotEmpty) set.note.trim(),
+      ];
+      if (parts.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          parts.join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
     List<(String, num?, num, String, String)> fieldsOf(WorkoutSet set) => [
       if (load) ('load', set.loadKg, 2.5, 'kg', 'kg'),
       if (reps) ('reps', set.repetitions, 1, 'rep', '下'),
@@ -203,13 +299,15 @@ class _WorkoutSetTable extends StatelessWidget {
             ],
           ),
           setHints(set),
+          const SizedBox(height: 8),
+          _rpeChips(context, set, (v) => changeValue(set, 'rpe', v)),
         ],
       ),
     );
-    Widget done(WorkoutSet set) => _PressScale(
+    Widget done(int i, WorkoutSet set) => _PressScale(
       child: IconButton(
         style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
-        tooltip: set.completed ? s.done : s.pending,
+        tooltip: completeLabel(i, set),
         onPressed: () => complete(set),
         icon: Icon(
           set.completed ? Icons.check_circle_outline : Icons.circle_outlined,
@@ -380,7 +478,7 @@ class _WorkoutSetTable extends StatelessWidget {
                           ),
                         ),
                       ),
-                      SizedBox(width: 48, child: done(set)),
+                      SizedBox(width: 48, child: done(i, set)),
                       SizedBox(width: 48, child: menu(i, set)),
                     ],
                   ),
@@ -407,6 +505,7 @@ class _WorkoutSetTable extends StatelessWidget {
                         ),
                     ],
                   ),
+                  setMeta(set),
                   if (i == currentIndex) steppers(set),
                 ],
               ),
@@ -499,16 +598,7 @@ class _WorkoutSetTable extends StatelessWidget {
                                       ? theme.colorScheme.onSurfaceVariant
                                       : null,
                                 ),
-                          semanticsLabel: set.type == TrainingSetType.warmup
-                              ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
-                              : s.setLabel(
-                                  sets
-                                      .take(i + 1)
-                                      .where(
-                                        (x) => x.type != TrainingSetType.warmup,
-                                      )
-                                      .length,
-                                ),
+                          semanticsLabel: ordinal(i, set),
                         ),
                         previousCell(i, set),
                         if (load)
@@ -537,7 +627,7 @@ class _WorkoutSetTable extends StatelessWidget {
                             style: IconButton.styleFrom(
                               minimumSize: const Size(44, 44),
                             ),
-                            tooltip: set.completed ? s.done : s.pending,
+                            tooltip: completeLabel(i, set),
                             onPressed: () => complete(set),
                             icon: AnimatedContainer(
                               duration: MediaQuery.disableAnimationsOf(context)
@@ -571,6 +661,10 @@ class _WorkoutSetTable extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 34),
+                child: setMeta(set),
               ),
               if (i == currentIndex) steppers(set),
               const Divider(),

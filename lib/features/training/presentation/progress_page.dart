@@ -8,6 +8,23 @@ import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 
+/// The one range selector on Progress: it drives the weight graph,
+/// strength trend, stats, PRs, analytics and history alike.
+/// 0 means all time.
+const progressRangeOptions = [7, 30, 90, 0];
+const progressRangePreferenceKey = 'progress_range_days_v1';
+
+/// Calendar-day window: [rangeDays] includes today, so 7 is today plus
+/// the previous 6 days regardless of the time of day. Future-dated
+/// records stay included, as before.
+bool progressInRange(DateTime at, int rangeDays, DateTime now) {
+  if (rangeDays <= 0) return true;
+  final a = at.toLocal(), n = now.toLocal();
+  final day = DateTime(a.year, a.month, a.day);
+  final start = DateTime(n.year, n.month, n.day - (rangeDays - 1));
+  return !day.isBefore(start);
+}
+
 class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key, required this.database});
   final ForgeDatabase database;
@@ -21,14 +38,30 @@ class _ProgressPageState extends State<ProgressPage> {
   String? selectedExercise;
   bool estimatedMax = false;
   @override
+  void initState() {
+    super.initState();
+    final saved = int.tryParse(
+      widget.database.preference(progressRangePreferenceKey) ?? '',
+    );
+    if (saved != null && progressRangeOptions.contains(saved)) {
+      range = saved;
+    }
+  }
+
+  void _setRange(int days) {
+    setState(() => range = days);
+    widget.database.setPreference(progressRangePreferenceKey, '$days');
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context),
         theme = Theme.of(context),
         colors = theme.colorScheme;
     final repo = WorkoutRepository(widget.database), all = repo.history();
-    final cutoff = DateTime.now().subtract(Duration(days: range));
+    final now = DateTime.now();
     final sessions = all
-        .where((x) => range == 0 || !x.startedAt.isBefore(cutoff))
+        .where((x) => progressInRange(x.startedAt, range, now))
         .toList();
     final records = <String, ({String name, double kg, int reps})>{};
     final counts = <String, int>{};
@@ -279,7 +312,31 @@ class _ProgressPageState extends State<ProgressPage> {
                 ),
               ),
             ],
-            PlanProgress(repo: WellnessRepository(widget.database)),
+            const SizedBox(height: 4),
+            // One selector for the whole page, above the weight graph
+            // it also controls; the choice is remembered.
+            Wrap(
+              spacing: 16,
+              children: [
+                for (final d in progressRangeOptions)
+                  _TextChoice(
+                    label: d == 0
+                        ? tr(context, 'All', '全部')
+                        : d == 7
+                        ? '1W'
+                        : d == 30
+                        ? '1M'
+                        : '3M',
+                    selected: range == d,
+                    onTap: () => _setRange(d),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            PlanProgress(
+              repo: WellnessRepository(widget.database),
+              rangeDays: range,
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -334,26 +391,6 @@ class _ProgressPageState extends State<ProgressPage> {
               ],
             ),
             const SizedBox(height: 16),
-            if (tab != 1) ...[
-              Wrap(
-                spacing: 16,
-                children: [
-                  for (final d in [7, 30, 90, 0])
-                    _TextChoice(
-                      label: d == 0
-                          ? tr(context, 'All', '全部')
-                          : d == 7
-                          ? '1W'
-                          : d == 30
-                          ? '1M'
-                          : '3M',
-                      selected: range == d,
-                      onTap: () => setState(() => range = d),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
             if (tab == 0) ...[
               Builder(
                 builder: (ctx) {
@@ -529,9 +566,14 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
             if (tab == 1) ...[
               ForgeSection(title: s.history),
-              if (all.isEmpty)
-                Text(s.noHistory, style: theme.textTheme.bodySmall),
-              for (final x in all) ...[
+              if (sessions.isEmpty)
+                Text(
+                  all.isEmpty
+                      ? s.noHistory
+                      : tr(context, 'No workouts in this period.', '這段期間尚無訓練。'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              for (final x in sessions) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   minTileHeight: 52,

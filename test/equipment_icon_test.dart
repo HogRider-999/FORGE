@@ -159,7 +159,7 @@ void main() {
     expect(find.byType(Image), findsNWidgets(2));
     final image = tester.widget<Image>(find.byType(Image).last);
     expect(
-      (image.image as AssetImage).assetName,
+      ((image.image as ResizeImage).imageProvider as AssetImage).assetName,
       'assets/exercise_icons/generic_barbell.png',
     );
     expect(tester.takeException(), isNull);

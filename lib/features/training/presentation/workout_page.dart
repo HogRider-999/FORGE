@@ -148,15 +148,20 @@ class _WorkoutPageState extends State<WorkoutPage> {
     controller.addListener(_changed);
     watchRest();
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && noteSession != null) {
-        watchRest();
-        if ((controller.restRemaining(noteSession!)?.inMilliseconds ?? 1) <=
-                0 &&
-            controller.restPaused(noteSession!)) {
-          _run(controller.dismissRest);
-        }
-        setState(() {});
+      if (!mounted || noteSession == null) return;
+      // Only the rest countdown needs a per-second rebuild (elapsed time
+      // has its own clock); rebuilding the whole page — and re-running its
+      // database reads — every second of a workout is wasted work. Rest
+      // starting/pausing/resuming notifies through the controller.
+      final remaining = controller.restRemaining(noteSession!);
+      if (remaining == null) return;
+      watchRest();
+      if (remaining.inMilliseconds <= 0 &&
+          controller.restPaused(noteSession!)) {
+        _run(controller.dismissRest);
+        return;
       }
+      if (!controller.restPaused(noteSession!)) setState(() {});
     });
   }
 
@@ -438,7 +443,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
               : latest.distanceMeters,
           type: latest.type,
           rir: latest.rir,
-          rpe: latest.rpe,
+          rpe: field == 'rpe' ? value?.toDouble() : latest.rpe,
           failure: latest.failure,
           technique: latest.technique,
           note: latest.note,
@@ -1244,7 +1249,17 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   ),
                 ],
               ),
-              if (sets.isEmpty) Text(s.noSets),
+              if (sets.isEmpty)
+                Text(
+                  tr(
+                    context,
+                    'No sets yet — add your first set below.',
+                    '尚無組別 — 在下方新增第一組。',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               if (view == WorkoutView.focus && sets.isNotEmpty)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1377,7 +1392,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                             MainAxisAlignment.spaceBetween,
                                         children: [
                                           IconButton(
-                                            tooltip: '− ${field.$4}',
+                                            tooltip: tr(
+                                              context,
+                                              'Decrease ${field.$2} by ${field.$4}',
+                                              '${field.$2} 減少 ${field.$4}',
+                                            ),
                                             onPressed: () {
                                               FocusScope.of(context).unfocus();
                                               _quickValue(
@@ -1391,7 +1410,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                             icon: const Icon(Icons.remove),
                                           ),
                                           IconButton(
-                                            tooltip: '+ ${field.$4}',
+                                            tooltip: tr(
+                                              context,
+                                              'Increase ${field.$2} by ${field.$4}',
+                                              '${field.$2} 增加 ${field.$4}',
+                                            ),
                                             onPressed: () {
                                               FocusScope.of(context).unfocus();
                                               _quickValue(
@@ -1419,7 +1442,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             label: Text(tr(context, 'Set details', '組別細節')),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        if (!entry.completed) ...[
+                          _rpeChips(
+                            context,
+                            entry,
+                            (v) => _quickValue(exercise, entry, 'rpe', v),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         _PressScale(
                           child: FilledButton.icon(
                             onPressed: () => _toggleComplete(exercise, entry),

@@ -152,7 +152,15 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
         future: _catalogFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: tr(
+                  context,
+                  'Loading preset programs',
+                  '正在載入預設課表',
+                ),
+              ),
+            );
           }
           if (snapshot.hasError || !snapshot.hasData) {
             return Center(

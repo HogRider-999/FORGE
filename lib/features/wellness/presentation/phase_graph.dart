@@ -11,9 +11,352 @@ import '../data/weekly_plan.dart';
 import 'metrics_page.dart';
 import 'nutrition_page.dart';
 
+/// One color per goal everywhere a phase is shown: bulk teal, cut
+/// indigo, maintain neutral (never the lime accent, which means
+/// "primary action" elsewhere).
+Color phaseGoalColor(BuildContext context, PhaseGoal goal) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (goal) {
+    PhaseGoal.bulk => dark ? const Color(0xff2dd4bf) : const Color(0xff0f766e),
+    PhaseGoal.cut => dark ? const Color(0xffa5b4fc) : const Color(0xff4f46e5),
+    PhaseGoal.maintain => Theme.of(context).colorScheme.onSurfaceVariant,
+  };
+}
+
+/// Confirmed phases in timeline order: by start day, then end day.
+/// Returns a new list; the input order is left untouched.
+List<WeeklyPlan> sortedPhaseTimeline(List<WeeklyPlan> plans) =>
+    [...plans]..sort((a, b) {
+      final byStart = a.phase.start.compareTo(b.phase.start);
+      return byStart != 0 ? byStart : a.end.compareTo(b.end);
+    });
+
+/// Whether [today] falls inside the phase's actual span, inclusive of
+/// both the start day and the (possibly early-terminated) end day.
+/// Purely a label for display: nothing switches or is written.
+bool phaseIsCurrent(WeeklyPlan plan, DateTime today) => plan.contains(today);
+
+/// Weeks the phase actually spans. An early-terminated phase shows the
+/// weeks it ran, not the weeks it was planned for.
+int phaseSpanWeeks(WeeklyPlan plan) =>
+    plan.end.difference(plan.phase.start).inDays ~/ 7 + 1;
+
+String _kg(double v) => v.toStringAsFixed(1);
+
+/// Read-only preview of every confirmed phase as one timeline
+/// (Bulk → Maintain → Cut …), in start order. It only displays what is
+/// already saved: no creation flow, no automatic switching between
+/// phases, and tapping a segment does nothing.
+class PhaseTimeline extends StatelessWidget {
+  const PhaseTimeline({
+    super.key,
+    required this.plans,
+    required this.today,
+    this.versions = const [],
+  });
+
+  /// Confirmed phases (latest version per start day), any order.
+  final List<WeeklyPlan> plans;
+
+  /// Every saved version in apply order, for the history entry.
+  /// Empty hides the entry.
+  final List<WeeklyPlan> versions;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final segments = sortedPhaseTimeline(plans);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr(context, 'Phase timeline', '階段時間軸'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            if (versions.isNotEmpty)
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PhaseHistoryPage(versions: versions),
+                  ),
+                ),
+                child: Text(tr(context, 'History', '歷史版本')),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (segments.isEmpty)
+          Text(
+            tr(context, 'No phases yet', '尚無階段'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.onSurfaceVariant,
+            ),
+          )
+        else
+          for (final (i, plan) in segments.indexed)
+            _segment(context, plan, last: i == segments.length - 1),
+      ],
+    );
+  }
+
+  Widget _segment(BuildContext context, WeeklyPlan plan, {required bool last}) {
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final goal = plan.phase.goal;
+    final color = phaseGoalColor(context, goal);
+    final current = phaseIsCurrent(plan, today);
+    final weeks = phaseSpanWeeks(plan);
+    final endedEarly = plan.end.isBefore(plan.phase.end);
+    final delta = plan.phase.finalKg - plan.phase.initialKg;
+    final dates = '${dayKey(plan.phase.start)} – ${dayKey(plan.end)}';
+    final weekText = tr(context, weeks == 1 ? '1 wk' : '$weeks wk', '$weeks 週');
+    final kgText =
+        '${_kg(plan.phase.initialKg)} → ${_kg(plan.phase.finalKg)} kg'
+        '${delta == 0 ? '' : ' (${delta > 0 ? '+' : '−'}${_kg(delta.abs())})'}'
+        '${endedEarly ? ' · ${tr(context, 'Ended early', '提前結束')}' : ''}';
+    return Semantics(
+      label:
+          '${goalTitle(context, goal)}'
+          '${current ? ', ${tr(context, 'current', '目前')}' : ''}'
+          ', $dates, $weekText, $kgText',
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 20,
+              child: Column(
+                children: [
+                  const SizedBox(height: 5),
+                  Container(
+                    width: current ? 13 : 11,
+                    height: current ? 13 : 11,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: current ? color : Colors.transparent,
+                      border: Border.all(color: color, width: 2),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: last ? Colors.transparent : c.outlineVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: last ? 0 : 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            goalTitle(context, goal),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (current) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              tr(context, 'Current', '目前'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          weekText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      dates,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      kgText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Every saved phase version, newest first, read-only. Versions are
+/// stored in apply order with no timestamp, so they are numbered by
+/// that order (v1, v2, …) rather than shown with an invented date.
+/// The latest version of each start day is the one in use; earlier
+/// versions of the same start were superseded by a revision.
+class PhaseHistoryPage extends StatelessWidget {
+  const PhaseHistoryPage({super.key, required this.versions});
+
+  /// All versions in apply order, as stored.
+  final List<WeeklyPlan> versions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final latest = <DateTime, int>{};
+    for (final (i, v) in versions.indexed) {
+      latest[v.phase.start] = i;
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(tr(context, 'Phase history', '階段歷史'))),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: versions.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(
+                      tr(context, 'No phase history yet', '尚無歷史版本'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+                    children: [
+                      for (var i = versions.length - 1; i >= 0; i--)
+                        _row(context, i, latest[versions[i].phase.start] == i),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, int index, bool inUse) {
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final plan = versions[index];
+    final color = phaseGoalColor(context, plan.phase.goal);
+    final kcals = [for (final t in plan.targets) t.kcal.round()];
+    final lo = kcals.reduce((a, b) => a < b ? a : b);
+    final hi = kcals.reduce((a, b) => a > b ? a : b);
+    final weeks = phaseSpanWeeks(plan);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 3, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${goalTitle(context, plan.phase.goal)} · v${index + 1}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        inUse
+                            ? tr(context, 'In use', '使用中')
+                            : tr(context, 'Superseded', '已取代'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: inUse ? color : c.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${dayKey(plan.phase.start)} – ${dayKey(plan.end)} · '
+                    '${tr(context, weeks == 1 ? '1 wk' : '$weeks wk', '$weeks 週')}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    '${_kg(plan.phase.initialKg)} → ${_kg(plan.phase.finalKg)} kg · '
+                    '${lo == hi ? '$lo' : '$lo–$hi'} kcal',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Weeks of phase graph that cover a day range (0 = whole phase):
+/// 7 days -> 1 week, 30 -> 5, 90 -> 13. Phase weeks are aligned to the
+/// phase start, so this is the smallest whole-week window that covers
+/// the selected range.
+int phaseGraphWeeksForRangeDays(int days) => days <= 0 ? 0 : (days + 6) ~/ 7;
+
 class PlanProgress extends StatefulWidget {
-  const PlanProgress({super.key, required this.repo});
+  const PlanProgress({super.key, required this.repo, this.rangeDays});
   final WellnessRepository repo;
+
+  /// When set (Progress page's single range selector), the weight
+  /// graph follows it and shows no range choices of its own.
+  final int? rangeDays;
   @override
   State<PlanProgress> createState() => _Progress();
 }
@@ -108,13 +451,9 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
               ),
             ),
             Text(
-              switch (p.phase.goal) {
-                PhaseGoal.bulk => tr(context, 'Bulk', '增肌'),
-                PhaseGoal.cut => tr(context, 'Cut', '減脂'),
-                PhaseGoal.maintain => tr(context, 'Maintain', '維持'),
-              },
+              goalTitle(context, p.phase.goal),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+                color: phaseGoalColor(context, p.phase.goal),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -147,6 +486,9 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
           logs: repo.weights(now),
           through: p.end,
           targets: repo.targetsForDay,
+          rangeWeeks: widget.rangeDays == null
+              ? null
+              : phaseGraphWeeksForRangeDays(widget.rangeDays!),
         ),
         TextButton(
           style: TextButton.styleFrom(
@@ -169,6 +511,8 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
           },
           child: Text(tr(context, 'Log weight', '記錄體重')),
         ),
+        const SizedBox(height: 10),
+        PhaseTimeline(plans: plans, versions: repo.versions, today: now),
       ],
     );
   }
@@ -182,12 +526,17 @@ class PhaseGraph extends StatefulWidget {
     required this.today,
     this.through,
     this.targets,
+    this.rangeWeeks,
   });
   final PhasePlan plan;
   final Map<DateTime, double> logs;
   final DateTime today;
   final DateTime? through;
   final NutritionTargets? Function(DateTime)? targets;
+
+  /// Controlled window in weeks (0 = whole phase). When null the
+  /// graph keeps its own 4/12/all choices.
+  final int? rangeWeeks;
   @override
   State<PhaseGraph> createState() => _Graph();
 }
@@ -217,24 +566,21 @@ class _Graph extends State<PhaseGraph> {
                     ? 0
                     : weeks.length - 1))
             .clamp(0, weeks.length - 1);
+    final effectiveRange = widget.rangeWeeks ?? range;
     final w = weeks[i],
-        n = range == 0 ? weeks.length : math.min(range, weeks.length);
+        n = effectiveRange == 0
+            ? weeks.length
+            : math.min(effectiveRange, weeks.length);
     final start = (i - n + 1).clamp(0, weeks.length - n);
     final next = i + 1 < weeks.length
         ? widget.targets?.call(weeks[i + 1].start)
         : null;
     final c = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = switch (p.goal) {
-      PhaseGoal.bulk =>
-        dark ? const Color(0xff2dd4bf) : const Color(0xff0f766e),
-      PhaseGoal.cut => dark ? const Color(0xffa5b4fc) : const Color(0xff4f46e5),
-      PhaseGoal.maintain => c.primary,
-    };
+    final color = phaseGoalColor(context, p.goal);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.targets != null)
+        if (widget.targets != null && widget.rangeWeeks == null)
           Wrap(
             spacing: 16,
             children: [

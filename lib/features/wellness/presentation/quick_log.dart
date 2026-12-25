@@ -581,9 +581,11 @@ extension _QuickLog on _NutritionPageState {
       if (!mounted || copy == null) return;
       entry = copy;
     }
-    _save(() {
-      repo.saveFood(entry);
+    if (_save(() => repo.saveFood(entry))) {
       undoEntry(entry);
-    });
+      // 快速重用手動食物也同步進食品庫（舊紀錄藉此補進庫、
+      // 使用次數/最近使用更新）；食品庫來的份量後綴紀錄會自動跳過。
+      _syncManualFood(entry);
+    }
   }
 }
