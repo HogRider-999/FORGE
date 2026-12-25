@@ -719,13 +719,9 @@ class _MetricDialogState extends State<_MetricDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    // Keep Save reachable above the keyboard on small screens.
-    insetPadding: EdgeInsets.fromLTRB(
-      20,
-      24,
-      20,
-      16 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
+    // Dialog already adds viewInsets to insetPadding, keeping Save
+    // reachable above the keyboard on small screens.
+    insetPadding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
     title: Text(tr(context, 'Daily measurements', '每日測量')),
     content: Form(
       key: form,

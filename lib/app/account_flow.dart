@@ -718,12 +718,10 @@ class _AccountFlowState extends State<AccountFlow> {
                 key: ValueKey(step),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  8,
-                  20,
-                  24 + MediaQuery.viewInsetsOf(context).bottom,
-                ),
+                // Scaffold resize already lifts the body above the
+                // keyboard; adding viewInsets would only add dead
+                // scroll space below the last field.
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   Row(
                     children: [
@@ -786,12 +784,8 @@ class ResetAccountTile extends StatelessWidget {
         return StatefulBuilder(
           builder: (ctx, refresh) => AlertDialog(
             scrollable: true,
-            insetPadding: EdgeInsets.fromLTRB(
-              20,
-              24,
-              20,
-              16 + MediaQuery.viewInsetsOf(ctx).bottom,
-            ),
+            // Dialog already adds viewInsets to insetPadding.
+            insetPadding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
             title: Text(tr(c, 'Erase local account?', '清除本機帳號？')),
             content: Column(
               mainAxisSize: MainAxisSize.min,

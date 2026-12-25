@@ -2185,12 +2185,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   child: ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.fromLTRB(
-                      14,
-                      8,
-                      14,
-                      16 + MediaQuery.viewInsetsOf(context).bottom,
-                    ),
+                    // Host Scaffold resize already lifts the body above
+                    // the keyboard; no extra viewInsets scroll space.
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
                     children: [
                       if (widget.database.preference(
                                 'first_workout_hint_dismissed',

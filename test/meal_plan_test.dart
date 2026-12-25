@@ -157,11 +157,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('問 AI'), findsOneWidget);
-    expect(find.text('複製 prompt'), findsOneWidget);
+    expect(find.text('複製給 AI'), findsWidgets);
 
     // Paste a meal-plan reply, preview, then confirm.
     await tester.scrollUntilVisible(
-      find.text('貼上 AI 回覆'),
+      find.text('貼上回覆'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -171,7 +171,6 @@ void main() {
       '${DateTime.now().weekday},"meals":[{"meal":"Lunch","foods":'
       '[{"name":"雞胸便當","kcal":650,"protein":45,"carbs":70,"fat":18}]}]}]}',
     );
-    await tester.tap(find.text('預覽'));
     await tester.pumpAndSettle();
     expect(find.text('套用前審查'), findsOneWidget);
     expect(find.text('雞胸便當'), findsOneWidget);
@@ -183,23 +182,24 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('確認套用'));
+    await tester.ensureVisible(find.text('確認套用'));
     await tester.pumpAndSettle();
-    expect(find.text('套用這份回覆？'), findsOneWidget);
-    await tester.tap(find.text('套用'));
+    await tester.tap(find.text('確認套用'));
     await tester.pumpAndSettle();
     expect(WellnessRepository(db).foods(today), hasLength(1));
 
     // Bad paste shows a friendly error, no crash.
     await tester.scrollUntilVisible(
-      find.text('貼上 AI 回覆'),
+      find.text('貼上回覆'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.enterText(find.byType(TextField).first, '隨便打的字');
-    await tester.tap(find.text('預覽'));
+    await tester.enterText(
+      find.byType(TextField).first,
+      '{"schema":"forge.ai.v1","type":"meal_plan","days":"x"}',
+    );
     await tester.pumpAndSettle();
-    expect(find.textContaining('找不到 JSON'), findsOneWidget);
+    expect(find.text('複製修正請求'), findsOneWidget);
 
     // Meal plan: generate and add a day to today.
     await tester.scrollUntilVisible(

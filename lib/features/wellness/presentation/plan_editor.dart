@@ -961,13 +961,10 @@ class _PlanState extends State<PlanEditor> {
                       ),
                     ),
                   Padding(
-                    // Sit above the keyboard; never cover the fields.
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      12,
-                      18,
-                      16 + MediaQuery.viewInsetsOf(context).bottom,
-                    ),
+                    // Scaffold already shrinks the body above the keyboard
+                    // (resizeToAvoidBottomInset), so no viewInsets here or
+                    // the CTA floats a keyboard-height over the form.
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
                     child: LayoutBuilder(
                       builder: (context, b) {
                         final skip = TextButton(

@@ -1,7 +1,15 @@
 import 'dart:convert';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/core/theme.dart';
 import 'package:forge/features/connect/ai_handoff.dart';
+import 'package:forge/features/connect/presentation/connect_page.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:forge/infrastructure/forge_database.dart';
 
 ForgeDatabase _seeded() {
@@ -294,5 +302,222 @@ void main() {
     expect(WellnessRepository(db).foods('2026-12-21'), hasLength(1));
     expect(ProgramRepository(db).programs(), isEmpty);
     expect(handoff.savedPrGoals(), isEmpty);
+  });
+
+  _clipboardTests();
+  _widgetTests();
+}
+
+void _clipboardTests() {
+  late ForgeDatabase db;
+  late AiHandoff handoff;
+  setUp(() {
+    db = _seeded();
+    handoff = AiHandoff(db);
+  });
+  tearDown(() => db.close());
+
+  const mealReply =
+      '{"schema":"forge.ai.v1","type":"meal_plan","days":[{"weekday":1,'
+      '"meals":[{"meal":"Lunch","foods":[{"name":"雞胸便當","kcal":650,'
+      '"protein":45,"carbs":70,"fat":18}]}]}]}';
+
+  test('clipboard detection spots a reply, even wrapped in prose', () {
+    final hit = handoff.detectClipboard(
+      '好的！\n```json\n$mealReply\n```',
+      now: DateTime(2026, 12, 21),
+    );
+    expect(hit, isNotNull);
+    expect(hit!.ready, isTrue);
+    expect(hit.kind, AiPreviewKind.mealPlan);
+    expect(hit.preview!.mealFoodCount, 1);
+    // Detection writes nothing.
+    expect(WellnessRepository(db).foods('2026-12-21'), hasLength(1));
+  });
+
+  test('clipboard detection ignores plain text and the copied prompt', () {
+    expect(handoff.detectClipboard(null), isNull);
+    expect(handoff.detectClipboard(''), isNull);
+    expect(handoff.detectClipboard('記得買雞胸肉'), isNull);
+    expect(handoff.detectClipboard('{"schema":"other","type":"x"}'), isNull);
+    // The prompt embeds a valid example reply — it must never be offered
+    // back as an import, in either language or template.
+    for (final template in AiTemplate.values) {
+      for (final zh in [true, false]) {
+        expect(
+          handoff.detectClipboard(handoff.prompt(template, zh: zh)),
+          isNull,
+          reason: '$template zh=$zh',
+        );
+      }
+    }
+  });
+
+  test('broken forge.ai.v1 reply is a hit carrying fix guidance', () {
+    final hit = handoff.detectClipboard(
+      '{"schema":"forge.ai.v1","type":"meal_plan","days":[]}',
+    );
+    expect(hit, isNotNull);
+    expect(hit!.ready, isFalse);
+    expect(hit.error!.message(zh: true), contains('1–7'));
+    final cut = handoff.detectClipboard(
+      '{"schema" : "forge.ai.v1", "type": "program", "days": [',
+    );
+    expect(cut!.ready, isFalse);
+    expect(cut.error!.message(zh: false), contains('JSON only'));
+    expect(AiHandoff.fixRequest(zh: true), contains('只回覆'));
+    expect(AiHandoff.fixRequest(zh: false), contains('only'));
+  });
+}
+
+void _widgetTests() {
+  String? clipboardText;
+
+  setUp(() {
+    clipboardText = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboardText =
+                (call.arguments as Map<Object?, Object?>)['text'] as String?;
+            return null;
+          }
+          if (call.method == 'Clipboard.getData') {
+            return clipboardText == null ? null : {'text': clipboardText};
+          }
+          return null;
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  Widget harness(ForgeDatabase db, {Locale locale = const Locale('en')}) =>
+      MaterialApp(
+        theme: ForgeTheme.make(Brightness.light),
+        darkTheme: ForgeTheme.make(Brightness.dark),
+        themeMode: ThemeMode.dark,
+        locale: locale,
+        supportedLocales: const [
+          Locale('en'),
+          Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: Scaffold(body: ConnectPage(database: db)),
+      );
+
+  void phone(WidgetTester tester) {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  String mealReplyToday() =>
+      '{"schema":"forge.ai.v1","type":"meal_plan","days":[{"weekday":'
+      '${DateTime.now().weekday},"meals":[{"meal":"Lunch","foods":'
+      '[{"name":"雞胸便當","kcal":650,"protein":45,"carbs":70,"fat":18}]}]}]}';
+
+  testWidgets('1-2-3 flow at 320/1.6: pick, copy, guidance (en)', (
+    tester,
+  ) async {
+    phone(tester);
+    final db = _seeded();
+    addTearDown(db.close);
+    await tester.pumpWidget(harness(db));
+    await tester.pumpAndSettle();
+    expect(find.text('What do you want?'), findsOneWidget);
+    expect(find.text('Meal plan'), findsOneWidget);
+    expect(find.text('Program'), findsOneWidget);
+    expect(find.text('PR goals'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('Program'));
+    await tester.tap(find.text('Program'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Copy for AI').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy for AI').last);
+    await tester.pumpAndSettle();
+    expect(clipboardText, contains('"type":"program"'));
+    // Next step is spelled out inline, not just a snackbar.
+    expect(find.textContaining('Paste it into ChatGPT'), findsOneWidget);
+    expect(find.text('Bring the reply back'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clipboard reply on open: one-tap banner to preview (zh)', (
+    tester,
+  ) async {
+    phone(tester);
+    final db = _seeded();
+    addTearDown(db.close);
+    clipboardText = mealReplyToday();
+    await tester.pumpWidget(
+      harness(
+        db,
+        locale: const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('找到 AI 回覆'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'banner stage');
+    final today = WellnessRepository.dateKey(DateTime.now());
+    final before = WellnessRepository(db).foods(today).length;
+
+    await tester.tap(find.text('預覽並匯入'));
+    await tester.pumpAndSettle();
+    expect(find.text('將加入'), findsOneWidget);
+    expect(find.textContaining('既有飲食紀錄保留'), findsOneWidget);
+    // Preview alone still writes nothing.
+    expect(WellnessRepository(db).foods(today), hasLength(before));
+    expect(tester.takeException(), isNull, reason: 'preview stage');
+
+    await tester.ensureVisible(find.text('確認套用'));
+    await tester.tap(find.text('確認套用'));
+    await tester.pumpAndSettle();
+    // No second dialog: the preview confirm is the confirm.
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(WellnessRepository(db).foods(today), hasLength(before + 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('own prompt on clipboard shows no banner; bad paste fixes', (
+    tester,
+  ) async {
+    phone(tester);
+    final db = _seeded();
+    addTearDown(db.close);
+    clipboardText = AiHandoff(db).prompt(AiTemplate.mealPlan, zh: false);
+    await tester.pumpWidget(harness(db));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('AI reply found'), findsNothing);
+
+    // Broken reply: error says how to fix and offers a copyable request.
+    clipboardText = '{"schema":"forge.ai.v1","type":"meal_plan","days":[]}';
+    await tester.ensureVisible(find.text('Paste reply'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paste reply'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1–7 days'), findsOneWidget);
+    await tester.ensureVisible(find.text('Copy fix request'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy fix request'));
+    await tester.pumpAndSettle();
+    expect(clipboardText, contains('only one forge.ai.v1 JSON'));
+    expect(tester.takeException(), isNull);
   });
 }

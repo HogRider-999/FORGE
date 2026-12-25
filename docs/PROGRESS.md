@@ -221,3 +221,18 @@
   or binary changes. Device checks pending: barcode straight-to-camera
   and scan-next loop, clipboard round-trip with ChatGPT, grey markers
   on phone, PR pill/snackbar feel, meal plan layout.
+
+## 2026-12-26 keyboard CTA fix + AI plugin simplification (local)
+- Keyboard bug root cause: Scaffold resizeToAvoidBottomInset already
+  shrinks body above keyboard (Dialog likewise adds viewInsets), but
+  plan_editor CTA padding added viewInsets.bottom again, floating Next
+  a keyboard-height up over the form. Removed double-count in
+  plan_editor, account_flow (list + reset dialog), metrics dialog,
+  workout_page list padding; bottom sheets keep manual inset (no
+  Scaffold resize there). New test/keyboard_cta_test.dart (4 tests,
+  simulated viewInsets incl. 320px/1.6x).
+- AI plugin simplified to a clear 1-2-3 flow: pick meal plan/program/
+  PR, copy for AI with next-step guidance, clipboard auto-detection
+  offers one-tap import when forge.ai.v1 JSON is present, clearer
+  preview of additions, actionable error messages. Still no embedded
+  chat, no API key, preview+confirm, never deletes existing data.

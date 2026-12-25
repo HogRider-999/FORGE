@@ -137,6 +137,21 @@ class AiPreview {
   int get resolvedExercises =>
       programDays.expand((d) => d.exercises).where((e) => e.resolved).length;
   int get resolvedGoals => prGoals.where((g) => g.resolved).length;
+  int get skippedExercises =>
+      programDays.expand((d) => d.exercises).where((e) => !e.resolved).length;
+  int get skippedGoals => prGoals.where((g) => !g.resolved).length;
+}
+
+/// A forge.ai.v1 reply spotted on the clipboard. [preview] is set when it
+/// parses cleanly; otherwise [error] says what to fix. Detection alone
+/// never writes anything — the user still taps through preview + confirm.
+class AiClipboardHit {
+  const AiClipboardHit(this.text, {this.preview, this.error});
+  final String text;
+  final AiPreview? preview;
+  final AiParseException? error;
+  AiPreviewKind? get kind => preview?.kind;
+  bool get ready => preview != null;
 }
 
 class AiApplyResult {
@@ -158,6 +173,46 @@ class AiHandoff {
   static const schema = 'forge.ai.v1';
   static const _prGoalsKey = 'pr_goals_v1';
   static const maxPasteBytes = 256 * 1024;
+
+  /// One-line request the user can send back to the AI when a reply will
+  /// not import. Copyable from the error box so fixing takes one paste.
+  static String fixRequest({required bool zh}) => zh
+      ? '請只回覆一個 forge.ai.v1 JSON，不要加任何說明文字，我要整段複製匯入。'
+      : 'Please reply with only one forge.ai.v1 JSON object and no other '
+            'text — I need to copy the whole reply to import it.';
+
+  static final _schemaMark = RegExp(r'"schema"\s*:\s*"forge\.ai\.v1"');
+
+  /// True for FORGE's own copied prompt. The prompt embeds a valid example
+  /// reply, so without this the clipboard check would "find" the prompt
+  /// the user just copied and offer to import the example.
+  static bool isOwnPrompt(String text) =>
+      (text.contains('你是我的健身教練') ||
+          text.contains('You are my fitness coach')) &&
+      (text.contains('只回覆一個 JSON') ||
+          text.contains('Reply with ONLY one JSON'));
+
+  /// Spots a forge.ai.v1 reply in clipboard [text]; null for anything else
+  /// (plain text, the copied prompt, empty). A reply that carries the
+  /// schema but does not parse still returns a hit carrying the error, so
+  /// the UI can offer the fix instead of staying silent.
+  AiClipboardHit? detectClipboard(String? text, {DateTime? now}) {
+    if (text == null || text.trim().isEmpty) return null;
+    if (!_schemaMark.hasMatch(text) || isOwnPrompt(text)) return null;
+    try {
+      return AiClipboardHit(text, preview: parse(text, now: now));
+    } on AiParseException catch (e) {
+      return AiClipboardHit(text, error: e);
+    } catch (_) {
+      return AiClipboardHit(
+        text,
+        error: const AiParseException(
+          'That reply could not be read. Ask the AI to reply with JSON only, then copy the whole reply again.',
+          '無法讀取這份回覆，請 AI 只回覆 JSON，再整段複製一次。',
+        ),
+      );
+    }
+  }
 
   // ---------------------------------------------------------------- summary
 
@@ -410,8 +465,8 @@ Use common exercise names (English or Chinese); target_reps and note are optiona
     final end = text.lastIndexOf('}');
     if (start < 0 || end <= start) {
       throw const AiParseException(
-        'No JSON found. Paste the AI reply that contains the {...} block.',
-        '找不到 JSON，請貼上包含 {...} 的 AI 回覆。',
+        'No JSON found. Copy the AI\'s whole reply (the {...} block), or ask it: “Reply with JSON only.”',
+        '找不到 JSON。請整段複製 AI 回覆（{...} 部分），或請 AI「只回覆 JSON」。',
       );
     }
     return text.substring(start, end + 1);
@@ -420,8 +475,8 @@ Use common exercise names (English or Chinese); target_reps and note are optiona
   AiPreview parse(String raw, {DateTime? now}) {
     if (utf8.encode(raw).length > maxPasteBytes) {
       throw const AiParseException(
-        'That reply is too long to import.',
-        '回覆太長，無法匯入。',
+        'That reply is too long. Ask the AI for a shorter reply (one week max), JSON only.',
+        '回覆太長，請 AI 給較短的回覆（最多一週）、只回覆 JSON。',
       );
     }
     final Object? decoded;
@@ -431,14 +486,14 @@ Use common exercise names (English or Chinese); target_reps and note are optiona
       rethrow;
     } catch (_) {
       throw const AiParseException(
-        'That is not valid JSON. Ask the AI to reply with JSON only, then paste again.',
-        'JSON 格式有誤，請 AI 只回覆 JSON 後再貼一次。',
+        'That JSON is broken (maybe cut off). Copy the whole reply again, or ask the AI: “Reply with JSON only.”',
+        'JSON 格式有誤（可能被截斷）。請整段重新複製，或請 AI「只回覆 JSON」。',
       );
     }
     if (decoded is! Map<String, dynamic>) {
       throw const AiParseException(
-        'Expected a JSON object {...}.',
-        '需要 JSON 物件 {...}。',
+        'Expected one JSON object {...}. Ask the AI to reply with JSON only.',
+        '需要一個 JSON 物件 {...}，請 AI 只回覆 JSON。',
       );
     }
     final today = now ?? DateTime.now();
@@ -455,8 +510,8 @@ Use common exercise names (English or Chinese); target_reps and note are optiona
     };
     if (kind == null) {
       throw const AiParseException(
-        'Unknown reply type. Expected meal_plan, program or pr_goals.',
-        '無法辨識回覆類型，需要 meal_plan、program 或 pr_goals。',
+        'Unknown reply type. Re-copy the prompt from step 2 and send it again — the reply must be meal_plan, program or pr_goals.',
+        '無法辨識回覆類型。請重新複製第 2 步的 prompt 再送一次，回覆需為 meal_plan、program 或 pr_goals。',
       );
     }
     final warningsEn = <String>[], warningsZh = <String>[];
