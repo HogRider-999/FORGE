@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'sleep_insight_section.dart';
 import 'sleep_session_editor.dart';
@@ -392,6 +393,112 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                 onPressed: () => edit(),
                 child: Text(tr(context, 'Log / edit measurements', '新增／編輯紀錄')),
               ),
+              if (!widget.recovery) ...[
+                const SizedBox(height: 24),
+                ForgeSection(title: tr(context, 'Last 7 days', '近 7 天')),
+                // Weight day strip: logged (lime dot), skipped (grey
+                // minus disc), empty (hollow ring). Tapping opens
+                // that day's weight editor; skipped days offer undo
+                // first.
+                Row(
+                  children: [
+                    for (var i = 6; i >= 0; i--)
+                      Expanded(
+                        child: Builder(
+                          builder: (context) {
+                            final now = DateTime.now();
+                            final d = DateTime(
+                              now.year,
+                              now.month,
+                              now.day - i,
+                            );
+                            final key = WellnessRepository.dateKey(d);
+                            final kg = repo.metrics(key)['weight'];
+                            final state = SkipLog(
+                              widget.database,
+                            ).stateFor(SkipKind.weight, key, logged: kg is num);
+                            final local = MaterialLocalizations.of(context);
+                            void openDay() {
+                              selectDate(d);
+                              edit(only: [_physique.first]);
+                            }
+
+                            return Semantics(
+                              button: true,
+                              label:
+                                  '${local.formatMediumDate(d)} ${kg is num ? '${_value(kg)} kg' : dayStateLabel(context, state)}',
+                              child: InkWell(
+                                splashColor: Colors.transparent,
+                                highlightColor: Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  if (state == DayLogState.skipped) {
+                                    showSkipDaySheet(
+                                      context,
+                                      db: widget.database,
+                                      kind: SkipKind.weight,
+                                      day: key,
+                                      onChanged: () {
+                                        if (mounted) setState(() {});
+                                      },
+                                      onOpenDay: openDay,
+                                    );
+                                  } else {
+                                    openDay();
+                                  }
+                                },
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        local.narrowWeekdays[d.weekday % 7],
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${d.day}',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color:
+                                                  state == DayLogState.skipped
+                                                  ? theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant
+                                                  : null,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      DayStateMarker(state: state),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const DayStateLegend(),
+              ],
               const SizedBox(height: 24),
               ForgeSection(title: tr(context, 'Trend', '趨勢')),
               DropdownButtonFormField<String>(
@@ -545,13 +652,19 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                         : null,
                   ),
                   subtitle: Text(
-                    fields
-                        .where((f) => row[f.$1] != null)
-                        .map(
-                          (f) =>
-                              '${tr(context, f.$2, f.$3)} ${_value(row[f.$1])} ${f.$4}',
-                        )
-                        .join(' · '),
+                    () {
+                      final parts = fields
+                          .where((f) => row[f.$1] != null)
+                          .map(
+                            (f) =>
+                                '${tr(context, f.$2, f.$3)} ${_value(row[f.$1])} ${f.$4}',
+                          )
+                          .join(' · ');
+                      final note = (row['note'] as String? ?? '').trim();
+                      return parts.isEmpty ? note : parts;
+                    }(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Icon(
                     Icons.chevron_right,

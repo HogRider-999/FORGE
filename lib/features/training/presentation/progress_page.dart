@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
+import '../application/progression.dart';
 import 'workout_page.dart';
 
 /// The one range selector on Progress: it drives the weight graph,
@@ -37,6 +38,9 @@ class _ProgressPageState extends State<ProgressPage> {
   int range = 30;
   String? selectedExercise;
   bool estimatedMax = false;
+
+  /// Exercise whose PR history is expanded on the PRs tab.
+  String? expandedPr;
   @override
   void initState() {
     super.initState();
@@ -63,7 +67,11 @@ class _ProgressPageState extends State<ProgressPage> {
     final sessions = all
         .where((x) => progressInRange(x.startedAt, range, now))
         .toList();
-    final records = <String, ({String name, double kg, int reps})>{};
+    final records =
+        <
+          String,
+          ({String id, String name, double kg, int reps, DateTime at})
+        >{};
     final counts = <String, int>{};
     final names = <String, String>{};
     int sets = 0, minutes = 0, workingSets = 0, failureSets = 0;
@@ -102,16 +110,47 @@ class _ProgressPageState extends State<ProgressPage> {
           if (kg == null || reps == null || reps <= 0) continue;
           volume += kg * reps;
           final old = records[e.exerciseId];
-          if (old == null || kg > old.kg || (kg == old.kg && reps > old.reps)) {
+          // Sessions run newest first; >= on a tie keeps walking back
+          // to the day the record was first achieved.
+          if (old == null ||
+              kg > old.kg ||
+              (kg == old.kg && reps >= old.reps)) {
             records[e.exerciseId] = (
+              id: e.exerciseId,
               name: names[e.exerciseId]!,
               kg: kg,
               reps: reps,
+              at: session.startedAt,
             );
           }
         }
       }
     }
+    // Record-breaking sets per exercise, judged against all-time history
+    // (so a break inside the selected range is a real break, not just
+    // the best of the window). Display filters them to the range.
+    final prEvents = <String, List<PrEvent>>{};
+    for (final session in all) {
+      for (final e in repo.exercises(session.id)) {
+        if (e.measurement != ExerciseMeasurement.loadReps) continue;
+        for (final set in repo.sets(e.id)) {
+          if (!set.completed ||
+              set.type == TrainingSetType.warmup ||
+              set.loadKg == null ||
+              set.loadKg! <= 0 ||
+              set.repetitions == null ||
+              set.repetitions! <= 0) {
+            continue;
+          }
+          prEvents
+              .putIfAbsent(e.exerciseId, () => [])
+              .add(PrEvent(session.startedAt, set.loadKg!, set.repetitions!));
+        }
+      }
+    }
+    final prBreaks = {
+      for (final entry in prEvents.entries) entry.key: prHistory(entry.value),
+    };
     String format(double x) =>
         x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(1);
     Future<void> detail(WorkoutSession x) async {
@@ -632,6 +671,99 @@ class _ProgressPageState extends State<ProgressPage> {
                             : b.reps.compareTo(a.reps),
                       );
                     final top = ranked.first;
+                    String dateLabel(DateTime at) =>
+                        MaterialLocalizations.of(context)
+                            .formatMediumDate(at.toLocal());
+                    // Record-breaking sets in range, newest first; the
+                    // first-ever record is labelled as such.
+                    Widget prHistoryList(String exerciseId) {
+                      final breaks = [
+                        for (final b in prBreaks[exerciseId] ?? const [])
+                          if (progressInRange(b.at, range, now)) b,
+                      ].reversed.toList();
+                      if (breaks.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            tr(
+                              context,
+                              'No new record in this period.',
+                              '這段期間沒有新紀錄。',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        );
+                      }
+                      final allBreaks = prBreaks[exerciseId]!;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final b in breaks)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        dateLabel(b.at),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                      ),
+                                    ),
+                                    if (b == allBreaks.first)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 8,
+                                        ),
+                                        child: Text(
+                                          tr(context, 'First record', '首次紀錄'),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                    Text(
+                                      '${format(b.loadKg)} kg × ${b.repetitions}',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    Widget expandToggle(String exerciseId) => Icon(
+                      expandedPr == exerciseId
+                          ? Icons.expand_less
+                          : Icons.expand_more,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    );
+                    void toggle(String exerciseId) => setState(
+                      () => expandedPr = expandedPr == exerciseId
+                          ? null
+                          : exerciseId,
+                    );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -643,57 +775,122 @@ class _ProgressPageState extends State<ProgressPage> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          top.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Text(
-                          '${format(top.kg)} kg × ${top.reps}',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        InkWell(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          onTap: () => toggle(top.id),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        top.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                      Text(
+                                        '${format(top.kg)} kg × ${top.reps}',
+                                        style: theme.textTheme.headlineMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                      ),
+                                      Text(
+                                        dateLabel(top.at),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                expandToggle(top.id),
+                              ],
+                            ),
                           ),
                         ),
+                        if (expandedPr == top.id) prHistoryList(top.id),
                         const SizedBox(height: 12),
                         for (var i = 1; i < ranked.length; i++) ...[
                           const Divider(height: 1),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 32,
-                                  child: Text(
-                                    '${i + 1}',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
+                          InkWell(
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: () => toggle(ranked[i].id),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 52),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 32,
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          ranked[i].name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        Text(
+                                          dateLabel(ranked[i].at),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
+                                    style: theme.textTheme.labelLarge?.copyWith(
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    ranked[i].name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                                  expandToggle(ranked[i].id),
+                                ],
+                              ),
                             ),
                           ),
+                          if (expandedPr == ranked[i].id)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 32),
+                              child: prHistoryList(ranked[i].id),
+                            ),
                         ],
                       ],
                     );

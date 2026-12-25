@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 import '../data/weekly_plan.dart';
 
@@ -54,17 +55,29 @@ NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
 /// Read-only 7-day average ending on [endDay] (the day selected on the
 /// nutrition page). Writes nothing; targets come from
 /// [WellnessRepository.targetsForDay] via the weekly-plan extension.
-class NutritionWeekSummary extends StatelessWidget {
+class NutritionWeekSummary extends StatefulWidget {
   const NutritionWeekSummary({
     super.key,
     required this.repo,
     required this.endDay,
+    this.onSelectDay,
   });
   final WellnessRepository repo;
   final DateTime endDay;
 
+  /// Jump to a day's food log. When null (current nutrition page),
+  /// logged days are display-only and skipped/empty days still offer
+  /// undo/skip from the sheet, so no state is a dead end.
+  final ValueChanged<DateTime>? onSelectDay;
+
+  @override
+  State<NutritionWeekSummary> createState() => _NutritionWeekSummaryState();
+}
+
+class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
   @override
   Widget build(BuildContext context) {
+    final repo = widget.repo, endDay = widget.endDay;
     final theme = Theme.of(context), c = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final end = DateTime(endDay.year, endDay.month, endDay.day);
@@ -95,21 +108,21 @@ class NutritionWeekSummary extends StatelessWidget {
           avg.protein,
           goal?.protein,
           'g',
-          const Color(0xffb2ee61),
+          dark ? const Color(0xffb2ee61) : const Color(0xff4d7c0f),
         ),
         (
           tr(context, 'Carbs', '碳水'),
           avg.carbs,
           goal?.carbs,
           'g',
-          const Color(0xffe1b56b),
+          dark ? const Color(0xffe1b56b) : const Color(0xffb45309),
         ),
         (
           tr(context, 'Fat', '脂肪'),
           avg.fat,
           goal?.fat,
           'g',
-          const Color(0xffa8baf9),
+          dark ? const Color(0xffa8baf9) : const Color(0xff1d4ed8),
         ),
       ],
     ];
@@ -161,6 +174,96 @@ class NutritionWeekSummary extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          const SizedBox(height: 10),
+          // Seven day cells, three states: logged (lime dot), skipped
+          // (grey minus disc), empty (hollow ring). Tapping a skipped
+          // or empty day opens undo/skip; a logged day jumps to its
+          // log when the host wires onSelectDay.
+          Row(
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final key = WellnessRepository.dateKey(d.day);
+                      final state = SkipLog(repo.database).stateFor(
+                        SkipKind.nutrition,
+                        key,
+                        logged: d.total != null,
+                      );
+                      final local = MaterialLocalizations.of(context);
+                      return Semantics(
+                        button: true,
+                        label:
+                            '${local.formatMediumDate(d.day)} ${dayStateLabel(context, state)}',
+                        child: InkWell(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            final now = DateTime.now();
+                            if (d.day.isAfter(
+                              DateTime(now.year, now.month, now.day),
+                            )) {
+                              return;
+                            }
+                            if (state == DayLogState.logged) {
+                              widget.onSelectDay?.call(d.day);
+                            } else {
+                              showSkipDaySheet(
+                                context,
+                                db: repo.database,
+                                kind: SkipKind.nutrition,
+                                day: key,
+                                onChanged: () => setState(() {}),
+                                onOpenDay: widget.onSelectDay == null
+                                    ? null
+                                    : () => widget.onSelectDay!(d.day),
+                              );
+                            }
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 56),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  local.narrowWeekdays[d.day.weekday % 7],
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: c.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${d.day.day}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: state == DayLogState.skipped
+                                        ? c.onSurfaceVariant
+                                        : null,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                DayStateMarker(state: state),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const DayStateLegend(),
           if (avg == null) ...[
             const SizedBox(height: 10),
             Text(
@@ -178,7 +281,11 @@ class NutritionWeekSummary extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   SizedBox(
-                    width: 64,
+                    width:
+                        64 *
+                        MediaQuery.textScalerOf(context)
+                            .scale(1)
+                            .clamp(1.0, 1.6),
                     child: Text(
                       r.$1,
                       maxLines: 1,

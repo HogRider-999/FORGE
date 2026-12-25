@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 
 class SleepLogCard extends StatefulWidget {
@@ -182,14 +183,11 @@ class _SleepLogCardState extends State<SleepLogCard> {
                 height: 52,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      const Color(0xff8b7cf6).withValues(alpha: .4),
-                      const Color(0xff8b7cf6).withValues(alpha: .12),
-                    ],
-                  ),
+                  color:
+                      (theme.brightness == Brightness.dark
+                              ? const Color(0xff8b7cf6)
+                              : const Color(0xff6d5bd0))
+                          .withValues(alpha: .16),
                 ),
                 child: Icon(
                   Icons.nightlight_round,
@@ -232,11 +230,17 @@ class _SleepLogCardState extends State<SleepLogCard> {
           const SizedBox(height: 8),
           if (!hasData)
             Text(
-              tr(
-                context,
-                'Nothing logged yet — start the timer, or tap + to add a session.',
-                '尚無紀錄 — 開始計時，或點 + 手動新增。',
-              ),
+              SkipLog(widget.database).isSkipped(SkipKind.sleep, day)
+                  ? tr(
+                      context,
+                      'Skipped — undo below, or log a session anyway.',
+                      '已跳過 — 可在下方復原，或照常記錄。',
+                    )
+                  : tr(
+                      context,
+                      'Nothing logged yet — start the timer, or tap + to add a session.',
+                      '尚無紀錄 — 開始計時，或點 + 手動新增。',
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: c.onSurfaceVariant,
               ),
@@ -266,6 +270,18 @@ class _SleepLogCardState extends State<SleepLogCard> {
               ),
             ),
           ],
+          if (!hasData &&
+              day.compareTo(WellnessRepository.dateKey(DateTime.now())) <= 0)
+            SkipLogRow(
+              db: widget.database,
+              kind: SkipKind.sleep,
+              day: day,
+              logged: false,
+              onChanged: () {
+                setState(_load);
+                widget.onChanged();
+              },
+            ),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(

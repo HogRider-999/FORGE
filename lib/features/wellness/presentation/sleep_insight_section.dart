@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'sleep_log_card.dart';
 import 'sleep_session_editor.dart';
@@ -57,6 +58,7 @@ class SleepInsightSection extends StatelessWidget {
       for (var i = 0; i < 7; i++)
         finite(rows[i]['sleep']) ?? totals[keyFor(days[i])],
     ];
+    final skippedDays = SkipLog(database).skippedDays(SkipKind.sleep);
     final logged = values.whereType<double>().toList();
     final average = logged.isEmpty
         ? null
@@ -338,7 +340,11 @@ class SleepInsightSection extends StatelessWidget {
                           child: Semantics(
                             button: true,
                             label:
-                                '${fmtDay(days[i])} ${values[i] == null ? tr(context, 'No record', '未記錄') : duration(values[i]!)}',
+                                '${fmtDay(days[i])} ${values[i] != null
+                                    ? duration(values[i]!)
+                                    : skippedDays.contains(keyFor(days[i]))
+                                    ? tr(context, 'Skipped', '已跳過')
+                                    : tr(context, 'No record', '未記錄')}',
                             child: InkWell(
                               splashColor: Colors.transparent,
                               highlightColor: Colors.transparent,
@@ -349,24 +355,35 @@ class SleepInsightSection extends StatelessWidget {
                                   SizedBox(
                                     height: 26,
                                     child: Center(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          values[i]?.toStringAsFixed(1) ?? '—',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                color: i == 6
-                                                    ? c.primary
-                                                    : null,
-                                                fontWeight: i == 6
-                                                    ? FontWeight.w700
-                                                    : null,
+                                      child:
+                                          values[i] == null &&
+                                              skippedDays.contains(
+                                                keyFor(days[i]),
+                                              )
+                                          ? Icon(
+                                              Icons.remove,
+                                              size: 16,
+                                              color: c.onSurfaceVariant,
+                                            )
+                                          : FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                values[i]?.toStringAsFixed(1) ??
+                                                    '—',
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                      color: i == 6
+                                                          ? c.primary
+                                                          : null,
+                                                      fontWeight: i == 6
+                                                          ? FontWeight.w700
+                                                          : null,
+                                                    ),
                                               ),
-                                        ),
-                                      ),
+                                            ),
                                     ),
                                   ),
                                   SizedBox(
@@ -383,7 +400,11 @@ class SleepInsightSection extends StatelessWidget {
                                         curve: Curves.easeOutCubic,
                                         width: 22,
                                         height: values[i] == null
-                                            ? 3
+                                            ? (skippedDays.contains(
+                                                    keyFor(days[i]),
+                                                  )
+                                                  ? 14
+                                                  : 3)
                                             : math
                                                   .max(
                                                     4.0,
@@ -392,7 +413,11 @@ class SleepInsightSection extends StatelessWidget {
                                                   .toDouble(),
                                         decoration: BoxDecoration(
                                           color: values[i] == null
-                                              ? c.outlineVariant
+                                              ? (skippedDays.contains(
+                                                      keyFor(days[i]),
+                                                    )
+                                                    ? c.onSurfaceVariant
+                                                    : c.outlineVariant)
                                               : c.primary.withValues(
                                                   alpha: i == 6 ? 1 : .45,
                                                 ),
@@ -449,11 +474,19 @@ class SleepInsightSection extends StatelessWidget {
                 ],
               ),
             ),
-            Text(
-              tr(context, 'Dashed line · 8h goal', '虛線 · 八小時目標'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: c.onSurfaceVariant,
-              ),
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const DayStateLegend(),
+                Text(
+                  tr(context, 'Dashed line · 8h goal', '虛線 · 八小時目標'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

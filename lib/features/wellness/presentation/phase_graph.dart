@@ -484,6 +484,14 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
           plan: p.phase,
           today: now,
           logs: repo.weights(now),
+          skippedDays: SkipLog(repo.database).skippedDays(SkipKind.weight),
+          onUndoSkippedDays: (days) {
+            final log = SkipLog(repo.database);
+            for (final d in days) {
+              log.unskip(SkipKind.weight, d);
+            }
+            setState(() {});
+          },
           through: p.end,
           targets: repo.targetsForDay,
           rangeWeeks: widget.rangeDays == null
@@ -527,6 +535,8 @@ class PhaseGraph extends StatefulWidget {
     this.through,
     this.targets,
     this.rangeWeeks,
+    this.skippedDays = const {},
+    this.onUndoSkippedDays,
   });
   final PhasePlan plan;
   final Map<DateTime, double> logs;
@@ -537,6 +547,14 @@ class PhaseGraph extends StatefulWidget {
   /// Controlled window in weeks (0 = whole phase). When null the
   /// graph keeps its own 4/12/all choices.
   final int? rangeWeeks;
+
+  /// Weight days the user marked skipped ('yyyy-MM-dd'). A week
+  /// containing one gets a grey minus disc on the axis, whether or
+  /// not it also has an actual average.
+  final Set<String> skippedDays;
+
+  /// Undo every skipped day in the selected week.
+  final ValueChanged<List<String>>? onUndoSkippedDays;
   @override
   State<PhaseGraph> createState() => _Graph();
 }
@@ -577,6 +595,18 @@ class _Graph extends State<PhaseGraph> {
         : null;
     final c = Theme.of(context).colorScheme;
     final color = phaseGoalColor(context, p.goal);
+    // A skipped day that later got a real weight no longer counts:
+    // logged always wins over a stale skip.
+    final loggedDays = {for (final d in widget.logs.keys) dayKey(d)};
+    List<String> skippedIn(PhaseWeek week) => [
+      for (final d in widget.skippedDays)
+        if (!loggedDays.contains(d))
+          if (DateTime.tryParse(d) case final day?)
+            if (!calendarDay(day).isBefore(calendarDay(week.start)) &&
+                !calendarDay(day).isAfter(calendarDay(week.end)))
+              d,
+    ]..sort();
+    final selectedSkipped = skippedIn(w);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -632,6 +662,11 @@ class _Graph extends State<PhaseGraph> {
                   ),
                   t('Actual average', '實測平均'),
                 ),
+                if (visible.any((week) => skippedIn(week).isNotEmpty))
+                  legend(
+                    const DayStateMarker(state: DayLogState.skipped),
+                    t('Skipped day', '已跳過的日子'),
+                  ),
                 Text(
                   '${t('Range', '範圍')} ${lo.toStringAsFixed(1)}–${hi.toStringAsFixed(1)} kg',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -647,8 +682,8 @@ class _Graph extends State<PhaseGraph> {
         LayoutBuilder(
           builder: (context, b) => Semantics(
             label: t(
-              'Week ${i + 1}, target ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : ', actual ${w.averageKg!.toStringAsFixed(1)} kg'}',
-              '第 ${i + 1} 週，目標 ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : '，實測 ${w.averageKg!.toStringAsFixed(1)} kg'}',
+              'Week ${i + 1}, target ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : ', actual ${w.averageKg!.toStringAsFixed(1)} kg'}${selectedSkipped.isEmpty ? '' : ', ${selectedSkipped.length} skipped days'}',
+              '第 ${i + 1} 週，目標 ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : '，實測 ${w.averageKg!.toStringAsFixed(1)} kg'}${selectedSkipped.isEmpty ? '' : '，跳過 ${selectedSkipped.length} 天'}',
             ),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -669,6 +704,13 @@ class _Graph extends State<PhaseGraph> {
                   c.onSurface,
                   grid: c.outlineVariant,
                   selected: i - start,
+                  skippedWeeks: {
+                    for (final (j, week)
+                        in weeks.sublist(start, start + n).indexed)
+                      if (skippedIn(week).isNotEmpty) j,
+                  },
+                  skippedColor: c.onSurfaceVariant,
+                  surface: c.surface,
                 ),
               ),
             ),
@@ -720,6 +762,34 @@ class _Graph extends State<PhaseGraph> {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
+        if (selectedSkipped.isNotEmpty)
+          Row(
+            children: [
+              const DayStateMarker(state: DayLogState.skipped),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  t(
+                    '${selectedSkipped.length} skipped ${selectedSkipped.length == 1 ? 'day' : 'days'} this week',
+                    '本週跳過 ${selectedSkipped.length} 天',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (widget.onUndoSkippedDays != null)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () => widget.onUndoSkippedDays!(selectedSkipped),
+                  child: Text(t('Undo skip', '復原跳過')),
+                ),
+            ],
+          ),
         if (widget.targets != null) ...[
           Text(
             '${w.current && !calendarDay(widget.today).isAfter(end) ? t("Provisional · ", "暫定 · ") : ""}${w.samples} ${t("days", "天")} · ${w.averageKg == null ? "—" : "${w.averageKg!.toStringAsFixed(2)} kg (Δ ${(w.averageKg! - w.targetKg).toStringAsFixed(2)} kg)"}',
@@ -771,11 +841,17 @@ class _Lines extends CustomPainter {
     this.actual, {
     required this.grid,
     required this.selected,
+    this.skippedWeeks = const {},
+    this.skippedColor = const Color(0xff888888),
+    this.surface = const Color(0xffffffff),
   });
   final double first;
   final List<PhaseWeek> rows;
-  final Color goal, actual, grid;
+  final Color goal, actual, grid, skippedColor, surface;
   final int selected;
+
+  /// Visible week indexes containing a skipped weight day.
+  final Set<int> skippedWeeks;
   @override
   void paint(Canvas canvas, Size size) {
     final values = [
@@ -818,6 +894,20 @@ class _Lines extends CustomPainter {
       for (double d = 0; d < m.length; d += 9) {
         canvas.drawPath(m.extractPath(d, d + 5), pen);
       }
+    }
+    // Grey minus discs along the axis for weeks with a skipped day:
+    // shape + color, so they never read as a data point.
+    for (final i in skippedWeeks) {
+      final center = Offset(xy(i + 1, lo).dx, size.height - 9);
+      canvas.drawCircle(center, 5, Paint()..color = skippedColor);
+      canvas.drawLine(
+        center + const Offset(-2.4, 0),
+        center + const Offset(2.4, 0),
+        Paint()
+          ..color = surface
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round,
+      );
     }
     pen
       ..color = actual

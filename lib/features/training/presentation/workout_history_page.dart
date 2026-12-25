@@ -11,6 +11,143 @@ class WorkoutHistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<WorkoutHistoryPage> {
   late final workouts = WorkoutRepository(widget.database);
   DateTime? selected;
+
+  static String _key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// This week's Mon–Sun strip: logged (lime dot), skipped (grey
+  /// minus disc), empty (hollow ring). Tapping a logged day filters
+  /// the list to it; a skipped/empty day opens undo/skip.
+  Widget _weekStrip(BuildContext context, List<WorkoutSession> history) {
+    final theme = Theme.of(context), colors = theme.colorScheme;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final loggedDays = {for (final h in history) _key(h.startedAt.toLocal())};
+    final skipLog = SkipLog(widget.database);
+    final local = MaterialLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    final day = DateTime(
+                      monday.year,
+                      monday.month,
+                      monday.day + i,
+                    );
+                    final key = _key(day);
+                    final state = skipLog.stateFor(
+                      SkipKind.workout,
+                      key,
+                      logged: loggedDays.contains(key),
+                    );
+                    final future = day.isAfter(today);
+                    final isSelected =
+                        selected != null && DateUtils.isSameDay(selected, day);
+                    return Semantics(
+                      button: !future,
+                      selected: isSelected,
+                      label:
+                          '${local.formatMediumDate(day)} ${dayStateLabel(context, state)}',
+                      child: InkWell(
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: future
+                            ? null
+                            : () {
+                                if (state == DayLogState.logged) {
+                                  setState(() => selected = day);
+                                } else {
+                                  showSkipDaySheet(
+                                    context,
+                                    db: widget.database,
+                                    kind: SkipKind.workout,
+                                    day: key,
+                                    onChanged: () {
+                                      if (mounted) setState(() {});
+                                    },
+                                    onOpenDay: DateUtils.isSameDay(day, today)
+                                        ? () async {
+                                            await Navigator.of(context).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) => WorkoutPage(
+                                                  database: widget.database,
+                                                ),
+                                              ),
+                                            );
+                                            if (mounted) setState(() {});
+                                          }
+                                        : null,
+                                  );
+                                }
+                              },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                local.narrowWeekdays[day.weekday % 7],
+                                maxLines: 1,
+                                softWrap: false,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 28,
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: isSelected
+                                    ? BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: colors.primary,
+                                          width: 1.6,
+                                        ),
+                                      )
+                                    : null,
+                                child: Text(
+                                  '${day.day}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        future || state == DayLogState.skipped
+                                        ? colors.onSurfaceVariant
+                                        : null,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              if (!future) DayStateMarker(state: state),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const DayStateLegend(),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ForgeStrings.of(context);
@@ -23,6 +160,17 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
               DateUtils.isSameDay(selected, item.startedAt.toLocal()),
         )
         .toList();
+    // Skipped days stay visible even before the first workout exists.
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final skippedThisWeek = SkipLog(widget.database)
+        .skippedDays(SkipKind.workout)
+        .any((d) {
+          final day = DateTime.tryParse(d);
+          return day != null &&
+              !day.isBefore(monday) &&
+              day.isBefore(DateTime(monday.year, monday.month, monday.day + 7));
+        });
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -58,35 +206,76 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
         ],
       ),
       body: sessions.isEmpty
-          ? EmptyState(
-              message: history.isEmpty
-                  ? tr(
-                      context,
-                      'No completed workouts yet. Your first one will show up here.',
-                      '尚無已完成的訓練，完成第一次訓練後會顯示在這裡。',
-                    )
-                  : s.noHistory,
-              icon: Icons.history,
-              action: history.isEmpty
-                  ? FilledButton.icon(
-                      onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                WorkoutPage(database: widget.database),
-                          ),
-                        );
-                        if (mounted) setState(() {});
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(
-                        tr(context, 'Start your first workout', '開始第一次訓練'),
+          ? Column(
+              children: [
+                if (skippedThisWeek)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                       ),
-                    )
-                  : TextButton(
-                      onPressed: () => setState(() => selected = null),
-                      child: Text(s.allDates),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.thisWeek,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _weekStrip(context, history),
+                        ],
+                      ),
                     ),
+                  ),
+                Expanded(
+                  child: EmptyState(
+                    message: history.isEmpty
+                        ? tr(
+                            context,
+                            'No completed workouts yet. Your first one will show up here.',
+                            '尚無已完成的訓練，完成第一次訓練後會顯示在這裡。',
+                          )
+                        : s.noHistory,
+                    icon: Icons.history,
+                    action: history.isEmpty
+                        ? FilledButton.icon(
+                            onPressed: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      WorkoutPage(database: widget.database),
+                                ),
+                              );
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: Text(
+                              tr(
+                                context,
+                                'Start your first workout',
+                                '開始第一次訓練',
+                              ),
+                            ),
+                          )
+                        : TextButton(
+                            onPressed: () => setState(() => selected = null),
+                            child: Text(s.allDates),
+                          ),
+                  ),
+                ),
+              ],
             )
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -151,6 +340,8 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 14),
+                          _weekStrip(context, history),
                         ],
                       ),
                     ),
@@ -202,14 +393,21 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                       ),
                       leading: SizedBox(
                         width: 52,
-                        child: Text(
-                          MaterialLocalizations.of(context)
-                              .formatShortMonthDay(session.startedAt.toLocal()),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurfaceVariant,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            MaterialLocalizations.of(
+                              context,
+                            ).formatShortMonthDay(session.startedAt.toLocal()),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ),

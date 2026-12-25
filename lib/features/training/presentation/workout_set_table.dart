@@ -78,6 +78,75 @@ Widget _rpeChips(
   );
 }
 
+/// Small, quiet PR marker for one set. A completed record-breaking set
+/// keeps a lime PR pill (one gentle pop, none under Reduce animation);
+/// a pending set near the record gets a muted hint, nothing more.
+Widget _prMark(
+  BuildContext context,
+  PrProximity state, {
+  required bool completed,
+}) {
+  final theme = Theme.of(context);
+  if (completed && state == PrProximity.newRecord) {
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'PR',
+        semanticsLabel: tr(context, 'New personal record', '新個人紀錄'),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .6,
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: MediaQuery.disableAnimationsOf(context)
+            ? pill
+            : TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.7, end: 1),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                builder: (_, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: pill,
+              ),
+      ),
+    );
+  }
+  if (!completed && state != PrProximity.none) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          switch (state) {
+            PrProximity.newRecord => tr(
+              context,
+              'Above PR — complete it to break it',
+              '高於 PR，完成即破紀錄',
+            ),
+            PrProximity.matched => tr(context, 'At your PR', '已達 PR'),
+            _ => tr(context, 'Near PR', '接近 PR'),
+          },
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+  return const SizedBox.shrink();
+}
+
 class _WorkoutSetTable extends StatelessWidget {
   const _WorkoutSetTable({
     required this.sets,
@@ -89,6 +158,7 @@ class _WorkoutSetTable extends StatelessWidget {
     required this.menu,
     required this.fillPrevious,
     required this.removeSet,
+    required this.prState,
   });
   final List<WorkoutSet> sets;
   final ExerciseMeasurement measurement;
@@ -102,6 +172,9 @@ class _WorkoutSetTable extends StatelessWidget {
 
   /// Swipe-to-delete; the caller offers Undo.
   final void Function(int, WorkoutSet) removeSet;
+
+  /// How a set stands against the all-time record (PR marking).
+  final PrProximity Function(WorkoutSet) prState;
 
   @override
   Widget build(BuildContext context) {
@@ -187,17 +260,24 @@ class _WorkoutSetTable extends StatelessWidget {
           'RPE ${set.rpe == set.rpe!.roundToDouble() ? set.rpe!.toInt() : set.rpe}',
         if (set.note.trim().isNotEmpty) set.note.trim(),
       ];
-      if (parts.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          parts.join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+      final mark = _prMark(context, prState(set), completed: set.completed);
+      if (parts.isEmpty) return mark;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              parts.join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-        ),
+          mark,
+        ],
       );
     }
 

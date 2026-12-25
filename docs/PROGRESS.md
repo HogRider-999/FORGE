@@ -175,3 +175,49 @@
 - Not pushed/committed; no schema, workflow, or binary changes. Device
   checks pending: timeline/history on phone, RPE chips feel, week
   summary layout, manual-food search reuse.
+
+## Skip log + APK slimming (2026-12-25, pushed 52c4914)
+
+- Skip log: workout/nutrition/weight/sleep days can be marked skipped
+  (preference `skip_log_v1`, no schema change), muted Skip/Undo on Today
+  cards and Nutrition date view; real records always win.
+- APK slimming: arm64-v8a only, compressed native libs, R8 minify/shrink
+  with ML Kit keep rules; estimated 124MB -> ~23MB. Device verification
+  pending (install, barcode, label OCR); disable minify first if broken.
+- Verification: flutter test 234/234, analyze clean.
+
+## Night round 4 — easy logging, AI handoff, PR, skip charts (2026-12-26)
+
+- Nutrition easy log: meal auto-selected by time of day everywhere,
+  barcode goes straight to camera, known food lands on portion sheet
+  (remembered portion) one-tap save, "Scan next" continuous scanning,
+  search/favorites/recent one-tap `+` with portion+kcal+meal subtitle,
+  smart input prefills remembered portion, whole-package chip. Typical
+  flows drop from 3 taps to 2, repeat scans to 1.
+- AI handoff (Connect): copy-prompt templates (meal plan / program / PR
+  analysis) with honest data summary in app language; paste AI reply
+  JSON (`forge.ai.v1`, code-fence tolerant) -> preview -> confirm ->
+  write; never deletes existing data, bad formats get friendly errors.
+  No embedded chat, no API key stored.
+- Meal plan (in Connect): weekly framework from phase targets
+  (25/35/30/10 meal split, Taiwan staple rotation + frequent/library
+  foods, labelled estimates), portion steppers/remove/regenerate,
+  persisted, one-tap add a day to today's log after confirm.
+- Program + PR: progressive-overload suggestion per exercise (top set
+  based; +2.5kg when all sets hit cap, +1 rep in range, hold on miss/
+  RPE10), one-tap apply to unfinished sets, labelled as suggestion;
+  near/matched/above-PR hints in workout, restrained new-PR snackbar +
+  pill (Reduce animation respected), PR history per exercise on
+  Progress with achieved dates.
+- Skip charts grey three-state: logged/skipped(grey)/empty markers
+  (shape + color) with legend on training History calendar strip,
+  nutrition week grid (tap opens day / undo skip), sleep week bars and
+  card, Today sleep strip, Physique 7-day strip, phase graph week axis.
+  Tapping a skipped day offers open-day / undo; logged always wins.
+- Polish fixes: light-mode macro colors, flat moon, 1.6x truncation.
+- Verification: dart format lib test 0 changed, flutter analyze no
+  issues, flutter test 271/271 passed (234 baseline + 37 new).
+- Not pushed/committed (awaiting Andrew's allow); no schema, workflow,
+  or binary changes. Device checks pending: barcode straight-to-camera
+  and scan-next loop, clipboard round-trip with ChatGPT, grey markers
+  on phone, PR pill/snackbar feel, meal plan layout.

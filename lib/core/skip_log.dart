@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../infrastructure/forge_database.dart';
 import 'forge_components.dart';
+import 'strings.dart';
 
 /// A daily log the user can mark as skipped for a given day, so an
 /// intentionally empty day stops looking like a missed one. Each kind
@@ -65,6 +66,223 @@ class SkipLog {
     all[kind.name]?.remove(day);
     _write(all);
   }
+
+  /// Three-state reading of one day. A real record always wins over a
+  /// stale skip, so [logged] is checked first.
+  DayLogState stateFor(SkipKind kind, String day, {required bool logged}) =>
+      dayLogState(logged: logged, skipped: isSkipped(kind, day));
+}
+
+/// How one day reads on a record chart: it has data, the user marked
+/// it skipped (intentionally empty, shown grey), or nothing happened.
+enum DayLogState { logged, skipped, empty }
+
+DayLogState dayLogState({required bool logged, required bool skipped}) => logged
+    ? DayLogState.logged
+    : skipped
+    ? DayLogState.skipped
+    : DayLogState.empty;
+
+/// Chart color for a day state. Skipped is a mid grey that stays
+/// readable on both themes; empty is the faintest outline. Pass
+/// [loggedColor] when a chart's recorded color is not the primary
+/// (e.g. sleep lavender) so logged keeps that chart's identity.
+Color dayStateColor(
+  BuildContext context,
+  DayLogState state, {
+  Color? loggedColor,
+}) {
+  final c = Theme.of(context).colorScheme;
+  return switch (state) {
+    DayLogState.logged => loggedColor ?? c.primary,
+    DayLogState.skipped => c.onSurfaceVariant,
+    DayLogState.empty => c.outlineVariant,
+  };
+}
+
+String dayStateLabel(BuildContext context, DayLogState state) {
+  final s = ForgeStrings.of(context);
+  return switch (state) {
+    DayLogState.logged => s.loggedDay,
+    DayLogState.skipped => s.skippedDay,
+    DayLogState.empty => s.noRecordDay,
+  };
+}
+
+/// One day's marker, distinct by shape as well as color: a filled dot
+/// for logged, a grey disc with a minus bar for skipped, and a hollow
+/// ring for empty. Small enough to sit under a calendar cell or a bar.
+class DayStateMarker extends StatelessWidget {
+  const DayStateMarker({
+    super.key,
+    required this.state,
+    this.size = 14,
+    this.loggedColor,
+  });
+  final DayLogState state;
+  final double size;
+  final Color? loggedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = dayStateColor(context, state, loggedColor: loggedColor);
+    final surface = Theme.of(context).colorScheme.surface;
+    return Semantics(
+      label: dayStateLabel(context, state),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: switch (state) {
+          DayLogState.logged => Center(
+            child: Container(
+              width: size * .62,
+              height: size * .62,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            ),
+          ),
+          DayLogState.skipped => Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            child: Center(
+              child: Container(
+                width: size * .52,
+                height: size * .14,
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(size),
+                ),
+              ),
+            ),
+          ),
+          DayLogState.empty => Center(
+            child: Container(
+              width: size * .62,
+              height: size * .62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: color, width: 1.4),
+              ),
+            ),
+          ),
+        },
+      ),
+    );
+  }
+}
+
+/// Short three-state legend for a record chart. One quiet row; wraps
+/// instead of overflowing at 320px or large text.
+class DayStateLegend extends StatelessWidget {
+  const DayStateLegend({super.key, this.loggedColor});
+  final Color? loggedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final state in DayLogState.values)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DayStateMarker(state: state, loggedColor: loggedColor),
+              const SizedBox(width: 5),
+              Text(dayStateLabel(context, state), style: style),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Edit entry for a tapped chart day that is skipped (undo it, or open
+/// the day to log after all) or empty (mark it skipped). Logged days
+/// never come here — tapping one goes straight to its record.
+/// [onChanged] fires after a skip/undo so the host chart rebuilds;
+/// [onOpenDay], when given, is offered as "Open this day" and runs
+/// after the sheet closes (it does not undo the skip by itself — a
+/// record logged there wins over the skip everywhere).
+Future<void> showSkipDaySheet(
+  BuildContext context, {
+  required ForgeDatabase db,
+  required SkipKind kind,
+  required String day,
+  required VoidCallback onChanged,
+  VoidCallback? onOpenDay,
+}) {
+  final log = SkipLog(db);
+  final skipped = log.isSkipped(kind, day);
+  final s = ForgeStrings.of(context);
+  final date = DateTime.tryParse(day);
+  final title = date == null
+      ? day
+      : MaterialLocalizations.of(context).formatMediumDate(date);
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) {
+      final c = Theme.of(sheet).colorScheme;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  DayStateMarker(
+                    state: skipped ? DayLogState.skipped : DayLogState.empty,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(sheet).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    skipped ? s.skippedDay : s.noRecordDay,
+                    style: Theme.of(sheet).textTheme.bodySmall
+                        ?.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (onOpenDay != null) ...[
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    onOpenDay();
+                  },
+                  child: Text(s.openDay),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: () {
+                  if (skipped) {
+                    log.unskip(kind, day);
+                  } else {
+                    log.skip(kind, day);
+                  }
+                  Navigator.pop(sheet);
+                  onChanged();
+                },
+                child: Text(skipped ? s.undoSkip : s.skipDay),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// Low-key Skip / Skipped+Undo row for a card whose day is unlogged.

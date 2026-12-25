@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/forge_components.dart';
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
+import '../application/progression.dart';
 import 'exercise_picker.dart';
 import 'equipment_icon.dart';
 
@@ -1234,6 +1235,10 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
   late final labels = SeedLabels(context, widget.database);
   late final ProgramRepository repository;
   final uuid = const Uuid();
+
+  /// Last-session sets per exercise for the progression suggestion;
+  /// finished history does not change while editing a template.
+  final _historyCache = <String, ExerciseHistory>{};
   @override
   void initState() {
     super.initState();
@@ -1538,6 +1543,23 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                   ? null
                   : WorkoutRepository(widget.database)
                         .previousComparable(item.exerciseId, measurement, 0);
+              final suggestion =
+                  measurement == ExerciseMeasurement.loadReps ||
+                      measurement == ExerciseMeasurement.bodyweight
+                  ? suggestNext(
+                      lastSets: _historyCache
+                          .putIfAbsent(
+                            item.exerciseId,
+                            () => exerciseHistory(
+                              WorkoutRepository(widget.database),
+                              item.exerciseId,
+                            ),
+                          )
+                          .lastSets,
+                      targetRepsMin: item.targetRepsMin,
+                      targetRepsMax: item.targetRepsMax,
+                    )
+                  : null;
               return Dismissible(
                 key: ValueKey(item.id),
                 direction: DismissDirection.endToStart,
@@ -1695,7 +1717,45 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                                         ],
                                       ),
                                 ),
-                                if (previousSet.repetitions != null &&
+                                if (suggestion != null) ...[
+                                  Text(
+                                    '${tr(ctx, 'Suggested', '建議')} '
+                                    '${suggestion.loadKg == null ? '' : '${_previousLabel(WorkoutSet(id: '', loadKg: suggestion.loadKg))} '}× ${suggestion.repetitions}',
+                                    style: Theme.of(ctx).textTheme.bodySmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: Theme.of(ctx)
+                                              .colorScheme
+                                              .primary,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
+                                  // Templates store sets/reps only, so
+                                  // applying sets the rep target; the
+                                  // suggested load shows in the workout.
+                                  TextButton(
+                                    onPressed:
+                                        item.targetRepsMin ==
+                                                suggestion.repetitions &&
+                                            item.targetRepsMax ==
+                                                suggestion.repetitions
+                                        ? null
+                                        : () => _run(
+                                            () => repository.updateTargets(
+                                              template.id,
+                                              item.id,
+                                              item.targetSets,
+                                              suggestion.repetitions,
+                                              suggestion.repetitions,
+                                            ),
+                                          ),
+                                    child: Text(
+                                      tr(ctx, 'Apply suggested reps', '套用建議次數'),
+                                    ),
+                                  ),
+                                ] else if (previousSet.repetitions != null &&
                                     previousSet.repetitions! > 0)
                                   TextButton(
                                     onPressed: () => _run(

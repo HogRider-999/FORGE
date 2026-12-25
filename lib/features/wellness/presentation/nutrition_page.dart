@@ -15,6 +15,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../foods/catalog.dart';
 import '../foods/barcode_lookup.dart';
 import '../foods/food_search.dart';
+import '../foods/meal_time.dart';
 import '../foods/label_ocr_scanner.dart';
 import '../foods/recipe.dart';
 
@@ -294,9 +295,18 @@ class NutritionCard extends StatelessWidget {
 }
 
 class NutritionPage extends StatefulWidget {
-  const NutritionPage({super.key, required this.database, this.initialAction});
+  const NutritionPage({
+    super.key,
+    required this.database,
+    this.initialAction,
+    this.catalogLoader,
+  });
   final String? initialAction;
   final ForgeDatabase database;
+
+  /// Test seam: defaults to [FoodCatalog.open] (platform catalog DB,
+  /// unavailable in widget tests).
+  final Future<FoodCatalog> Function(ForgeDatabase)? catalogLoader;
   @override
   State<NutritionPage> createState() => _NutritionPageState();
 }
@@ -333,6 +343,9 @@ class _NutritionPageState extends State<NutritionPage>
   }
 
   late final WellnessRepository repo = WellnessRepository(widget.database);
+  Future<FoodCatalog> openCatalog() =>
+      widget.catalogLoader?.call(widget.database) ??
+      FoodCatalog.open(widget.database);
   DateTime date = DateTime.now();
   @override
   void initState() {
@@ -350,6 +363,17 @@ class _NutritionPageState extends State<NutritionPage>
   }
 
   String get day => WellnessRepository.dateKey(date);
+
+  /// Meal preselected by time of day when logging today; other days
+  /// keep the plain breakfast default (the clock says nothing about
+  /// a past/future day).
+  bool get isToday => day == WellnessRepository.dateKey(DateTime.now());
+  String get autoMeal => isToday ? mealForTime(DateTime.now()) : 'Breakfast';
+
+  /// Meal a repeated entry lands in: today's slot, or the original
+  /// meal when browsing another day.
+  String repeatMeal(FoodEntry food) =>
+      isToday ? mealForTime(DateTime.now()) : food.meal;
   Future<void> _edit([FoodEntry? existing]) async {
     final result = await showDialog<FoodEntry>(
       context: context,
@@ -362,15 +386,19 @@ class _NutritionPageState extends State<NutritionPage>
 
   Future<void> _recent() async {
     final entries = repo.recentFoods();
-    final chosen = await showDialog<FoodEntry>(
+    final picked = await showDialog<(FoodEntry, bool)>(
       context: context,
       builder: (_) => _RecentFoodDialog(entries: entries),
     );
-    if (!mounted || chosen == null) return;
+    if (!mounted || picked == null) return;
+    final (chosen, quick) = picked;
+    // + logs it as-is right away; tapping the row still opens the
+    // copy dialog for adjusting first.
+    if (quick) return repeatFood(chosen, false);
     final copy = FoodEntry(
       id: const Uuid().v4(),
       day: day,
-      meal: chosen.meal,
+      meal: repeatMeal(chosen),
       name: chosen.name,
       kcal: chosen.kcal,
       protein: chosen.protein,
@@ -901,6 +929,7 @@ class _NutritionPageState extends State<NutritionPage>
     FoodCatalog db, {
     bool favoritesOnly = false,
     String initialQuery = '',
+    String? quickAddMeal,
   }) async {
     // 手動/複製的紀錄不會更新食品庫的 lastUsedAt，用最近紀錄的名稱補上，
     // 讓它們在搜尋裡也排前面。紀錄名稱可能是「雞胸肉 · 150 g」，去掉份量後綴。
@@ -1055,8 +1084,14 @@ class _NutritionPageState extends State<NutritionPage>
               contentPadding: EdgeInsets.zero,
               title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
-                '${f.lastUsedAt == null ? '' : '${t('Recent', '最近')} · '}'
-                '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 ${f.unit}',
+                // With one-tap add, show exactly what + will log:
+                // the remembered amount and its kcal.
+                quickAddMeal != null && f.hasCore
+                    ? '${_n(library.amount(f))} ${f.unit} · '
+                          '${_n(f.nutrientsForGrams(library.amount(f))['kcal']!)} kcal · '
+                          '${_mealLabel(c, quickAddMeal)}'
+                    : '${f.lastUsedAt == null ? '' : '${t('Recent', '最近')} · '}'
+                          '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 ${f.unit}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1077,38 +1112,73 @@ class _NutritionPageState extends State<NutritionPage>
                   if (mounted) setState(() {});
                 },
               ),
-              trailing: PopupMenuButton<String>(
-                tooltip: t('More', '更多'),
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'edit', child: Text(t('Edit', '編輯'))),
-                  if (f.source != FoodSource.taiwanFda)
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(t('Delete', '刪除')),
-                    ),
-                ],
-                onSelected: (action) async {
-                  if (action == 'edit') {
-                    await review(db, initial: f);
-                  } else {
-                    final answer = await menu(
-                      t(
-                        'Remove from library? Logs stay unchanged.',
-                        '刪除食品？歷史紀錄不變。',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (quickAddMeal != null && f.hasCore)
+                    IconButton(
+                      tooltip: t('Quick add', '快速加入'),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
                       ),
-                      [t('Cancel', '取消'), t('Delete', '刪除')],
-                    );
-                    if (answer == 1) db.remove(f);
-                  }
-                  if (c.mounted) {
-                    update(() {
-                      foods = annotate(db.all());
-                      library = db.library;
-                    });
-                  }
-                  if (mounted) setState(() {});
-                },
+                      icon: Icon(
+                        Icons.add_circle,
+                        color: Theme.of(c).colorScheme.primary,
+                        size: 26,
+                      ),
+                      onPressed: () {
+                        final amount = library.amount(f);
+                        final entry = portion(f, amount, quickAddMeal);
+                        if (_save(() {
+                          repo.saveFood(entry);
+                          db.save(f, portion: amount);
+                        })) {
+                          Navigator.pop(c);
+                          undoEntry(entry);
+                        }
+                      },
+                    ),
+                  PopupMenuButton<String>(
+                    tooltip: t('More', '更多'),
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(t('Edit', '編輯')),
+                      ),
+                      if (f.source != FoodSource.taiwanFda)
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(t('Delete', '刪除')),
+                        ),
+                    ],
+                    onSelected: (action) async {
+                      if (action == 'edit') {
+                        await review(db, initial: f);
+                      } else {
+                        final answer = await menu(
+                          t(
+                            'Remove from library? Logs stay unchanged.',
+                            '刪除食品？歷史紀錄不變。',
+                          ),
+                          [t('Cancel', '取消'), t('Delete', '刪除')],
+                        );
+                        if (answer == 1) db.remove(f);
+                      }
+                      if (c.mounted) {
+                        update(() {
+                          foods = annotate(db.all());
+                          library = db.library;
+                        });
+                      }
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
               ),
               onTap: () async {
                 final chosen = f.hasCore ? f : await review(db, initial: f);
@@ -1118,7 +1188,13 @@ class _NutritionPageState extends State<NutritionPage>
         ],
       );
     });
-    queryController.dispose();
+    // The sheet's exit animation still builds the search field after
+    // the future completes; disposing now throws in debug and can
+    // glitch the closing sheet.
+    Future<void>.delayed(
+      const Duration(milliseconds: 500),
+      queryController.dispose,
+    );
     return result;
   }
 
@@ -1364,24 +1440,36 @@ class _NutritionPageState extends State<NutritionPage>
     return food;
   }
 
-  Future<void> logFood(ForgeFood f, String meal) async {
-    final catalog = await FoodCatalog.open(widget.database);
-    if (!mounted) return;
+  /// Portion sheet: amount prefilled from the remembered portion,
+  /// meal preselected; one tap on Add saves. Returns true when the
+  /// user chose "add & scan next" (barcode flow only).
+  Future<bool> logFood(
+    ForgeFood f,
+    String meal, {
+    bool offerScanNext = false,
+  }) async {
+    final catalog = await openCatalog();
+    if (!mounted) return false;
     String weight = catalog.library.amount(f).toString();
     // Bumped only when a quick chip sets the amount, so the text field
     // re-reads its initial value without losing the cursor while typing.
     var amountRevision = 0;
-    final entry = await panel<FoodEntry>(f.name, (c, update) {
+    final result = await panel<(FoodEntry, bool)>(f.name, (c, update) {
       final grams = valid(weight) ?? 0.0;
       final n = f.nutrientsForGrams(grams);
       final serving = f.servingGrams;
       // Serving-based chips when the label gives a serving size (½/1/2
       // servings is how people actually eat); plain grams otherwise.
+      final packTotal =
+          serving != null && serving > 0 && (f.packServings ?? 0) > 1
+          ? serving * f.packServings!
+          : null;
       final quickAmounts = <double>[
         if (serving != null && serving > 0) ...[
           serving / 2,
           serving,
           serving * 2,
+          if (packTotal != null && packTotal != serving * 2) packTotal,
           100,
         ] else ...[
           50,
@@ -1390,6 +1478,16 @@ class _NutritionPageState extends State<NutritionPage>
           200,
         ],
       ];
+      FoodEntry entryFor(double grams, Map<String, double?> n) => FoodEntry(
+        id: const Uuid().v4(),
+        day: day,
+        meal: meal,
+        name: '${f.name} · ${_n(grams)} ${f.unit}',
+        kcal: n['kcal']!,
+        protein: n['protein']!,
+        carbs: n['carbs']!,
+        fat: n['fat']!,
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1418,6 +1516,8 @@ class _NutritionPageState extends State<NutritionPage>
                           ? '${t('1 serving', '1 份')} · ${_n(amount)} ${f.unit}'
                           : serving != null && amount == serving * 2
                           ? '${t('2 servings', '2 份')} · ${_n(amount)} ${f.unit}'
+                          : packTotal != null && amount == packTotal
+                          ? '${t('Whole pack', '整包')} · ${_n(amount)} ${f.unit}'
                           : '${_n(amount)} ${f.unit}',
                     ),
                     selected: grams == amount,
@@ -1483,39 +1583,59 @@ class _NutritionPageState extends State<NutritionPage>
             ],
           ),
           const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-            onPressed: grams <= 0
-                ? null
-                : () => Navigator.pop(
-                    c,
-                    FoodEntry(
-                      id: const Uuid().v4(),
-                      day: day,
-                      meal: meal,
-                      name: '${f.name} · ${_n(grams)} ${f.unit}',
-                      kcal: n['kcal']!,
-                      protein: n['protein']!,
-                      carbs: n['carbs']!,
-                      fat: n['fat']!,
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                  onPressed: grams <= 0
+                      ? null
+                      : () => Navigator.pop(c, (entryFor(grams, n), false)),
+                  child: Text(
+                    grams <= 0
+                        ? t('Add to log', '加入紀錄')
+                        : '${t('Add', '加入')} · ${_n(n['kcal']!)} kcal',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              if (offerScanNext) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 52),
+                    ),
+                    onPressed: grams <= 0
+                        ? null
+                        : () => Navigator.pop(c, (entryFor(grams, n), true)),
+                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    label: Text(
+                      t('Scan next', '掃下一個'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-            child: Text(
-              grams <= 0
-                  ? t('Add to log', '加入紀錄')
-                  : '${t('Add', '加入')} · ${_n(n['kcal']!)} kcal',
-            ),
+                ),
+              ],
+            ],
           ),
         ],
       );
     });
-    if (mounted && entry != null) {
-      _save(() {
-        repo.saveFood(entry);
-        catalog.save(f, portion: valid(weight));
-        undoEntry(entry);
-      });
-    }
+    if (!mounted || result == null) return false;
+    final (entry, scanNext) = result;
+    final saved = _save(() {
+      repo.saveFood(entry);
+      catalog.save(f, portion: valid(weight));
+    });
+    // No undo bar while the scanner reopens — it would sit over the
+    // camera; the entry is in the log to delete if it was a mis-scan.
+    if (saved && !scanNext) undoEntry(entry);
+    return saved && scanNext;
   }
 
   bool get canScan =>
@@ -1574,94 +1694,105 @@ class _NutritionPageState extends State<NutritionPage>
   Future<ForgeFood?> barcode(FoodCatalog db) async {
     String raw = '';
     String? value;
+    // Straight to the camera — the scanner screen itself offers
+    // gallery / enter-digits, so no chooser tap in between. The
+    // digits panel only appears on request or without a camera.
+    var showDigits = !canScan;
     while (mounted) {
-      final action = await panel<String>(
-        t('Barcode', '商品條碼'),
-        (c, update) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (canScan) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
+      final String? action;
+      if (!showDigits) {
+        action = 'camera';
+      } else {
+        action = await panel<String>(
+          t('Barcode', '商品條碼'),
+          (c, update) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (canScan) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 52),
+                        ),
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        label: Text(t('Scan barcode', '掃描條碼')),
+                        onPressed: () => Navigator.pop(c, 'camera'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 52),
                       ),
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: Text(t('Scan barcode', '掃描條碼')),
-                      onPressed: () => Navigator.pop(c, 'camera'),
+                      icon: const Icon(Icons.photo_outlined),
+                      label: Text(t('Gallery', '相簿')),
+                      onPressed: () => Navigator.pop(c, 'photo'),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 52),
-                    ),
-                    icon: const Icon(Icons.photo_outlined),
-                    label: Text(t('Gallery', '相簿')),
-                    onPressed: () => Navigator.pop(c, 'photo'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            TextFormField(
-              key: ValueKey('barcode-${raw.isEmpty}'),
-              initialValue: raw,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => update(() => raw = v.trim()),
-              onFieldSubmitted: (v) {
-                if (validBarcode(v.trim())) Navigator.pop(c, v.trim());
-              },
-              decoration: InputDecoration(
-                labelText: t('Barcode number', '條碼數字'),
-                hintText: '4710…',
-                suffixIcon: raw.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: t('Clear', '清除'),
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                key: ValueKey('barcode-${raw.isEmpty}'),
+                initialValue: raw,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.search,
+                onChanged: (v) => update(() => raw = v.trim()),
+                onFieldSubmitted: (v) {
+                  if (validBarcode(v.trim())) Navigator.pop(c, v.trim());
+                },
+                decoration: InputDecoration(
+                  labelText: t('Barcode number', '條碼數字'),
+                  hintText: '4710…',
+                  suffixIcon: raw.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: t('Clear', '清除'),
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: const Icon(Icons.close),
+                          onPressed: () => update(() => raw = ''),
                         ),
-                        icon: const Icon(Icons.close),
-                        onPressed: () => update(() => raw = ''),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (raw.isNotEmpty && !validBarcode(raw))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    t(
-                      'That doesn’t look like an EAN/UPC code yet — check the digits.',
-                      '這還不像 EAN/UPC 條碼，請檢查數字。',
-                    ),
-                    style: TextStyle(color: Theme.of(c).colorScheme.error),
-                  ),
                 ),
               ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-              onPressed: validBarcode(raw) ? () => Navigator.pop(c, raw) : null,
-              child: Text(t('Look up', '查詢')),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              t(
-                'Looked up on this device first; only unknown codes go online.',
-                '先查本機資料；找不到才連線查詢。',
+              const SizedBox(height: 12),
+              if (raw.isNotEmpty && !validBarcode(raw))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      t(
+                        'That doesn’t look like an EAN/UPC code yet — check the digits.',
+                        '這還不像 EAN/UPC 條碼，請檢查數字。',
+                      ),
+                      style: TextStyle(color: Theme.of(c).colorScheme.error),
+                    ),
+                  ),
+                ),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                onPressed: validBarcode(raw)
+                    ? () => Navigator.pop(c, raw)
+                    : null,
+                child: Text(t('Look up', '查詢')),
               ),
-              style: Theme.of(c).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      );
+              const SizedBox(height: 10),
+              Text(
+                t(
+                  'Looked up on this device first; only unknown codes go online.',
+                  '先查本機資料；找不到才連線查詢。',
+                ),
+                style: Theme.of(c).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        );
+      }
       if (!mounted || action == null) return null;
       value = action == 'camera'
           ? await Navigator.push<String>(
@@ -1670,13 +1801,19 @@ class _NutritionPageState extends State<NutritionPage>
             )
           : action;
       if (!mounted || value == null) return null;
-      if (value == 'manual') continue;
+      if (value == 'manual') {
+        showDigits = true;
+        continue;
+      }
       if (value == 'photo') {
         try {
           final photo = await ImagePicker().pickImage(
             source: ImageSource.gallery,
           );
-          if (photo == null) continue;
+          if (photo == null) {
+            showDigits = true;
+            continue;
+          }
           value = await decodePhoto(await photo.readAsBytes())
               .timeout(const Duration(seconds: 15));
         } catch (_) {
@@ -1685,6 +1822,7 @@ class _NutritionPageState extends State<NutritionPage>
         if (!mounted) return null;
         if (value == null || !validBarcode(value)) {
           message(t('No valid barcode. Try typing it.', '未偵測到有效條碼，請手動輸入。'));
+          showDigits = true;
           continue;
         }
       }
@@ -1991,17 +2129,24 @@ class _NutritionPageState extends State<NutritionPage>
     return result;
   }
 
-  Future<void> add(int mode, [String meal = 'Breakfast']) => guard(() async {
-    final db = await FoodCatalog.open(widget.database);
+  Future<void> add(int mode, [String? meal]) => guard(() async {
+    final targetMeal = meal ?? autoMeal;
+    final db = await openCatalog();
     if (!mounted) return;
-    final Future<ForgeFood?> task = switch (mode) {
-      1 => barcode(db),
-      2 => scanLabel(db),
-      3 => recipe(db),
-      _ => pick(db),
-    };
-    final f = await task;
-    if (mounted && f != null) await logFood(f, meal);
+    // Barcode logging can loop: Add & scan next reopens the camera
+    // for the next item without returning to this page.
+    while (mounted) {
+      final Future<ForgeFood?> task = switch (mode) {
+        1 => barcode(db),
+        2 => scanLabel(db),
+        3 => recipe(db),
+        _ => pick(db, quickAddMeal: targetMeal),
+      };
+      final f = await task;
+      if (!mounted || f == null) return;
+      final scanNext = await logFood(f, targetMeal, offerScanNext: mode == 1);
+      if (!scanNext) return;
+    }
   });
   Future<void> options() async {
     final i = await menu(t('Nutrition tools', '營養工具'), [
@@ -2025,8 +2170,7 @@ class _NutritionPageState extends State<NutritionPage>
           return;
         }
         await guard(() async {
-          final count = await (await FoodCatalog.open(widget.database))
-              .refresh();
+          final count = await (await openCatalog()).refresh();
           if (mounted) message('${t("Imported", "已匯入")} $count');
         });
       case 2:
@@ -2472,7 +2616,11 @@ class _NutritionPageState extends State<NutritionPage>
                 const SizedBox(height: 16),
                 // Week view (read-only): 7-day average ending on the
                 // selected day; empty days are excluded, not zeroed.
-                NutritionWeekSummary(repo: repo, endDay: date),
+                NutritionWeekSummary(
+                  repo: repo,
+                  endDay: date,
+                  onSelectDay: (d) => setState(() => date = d),
+                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -2918,8 +3066,20 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      onTap: () => Navigator.pop(context, f),
-                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pop(context, (f, false)),
+                      trailing: IconButton(
+                        tooltip: tr(context, 'Quick add', '快速加入'),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        icon: Icon(
+                          Icons.add_circle,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 26,
+                        ),
+                        onPressed: () => Navigator.pop(context, (f, true)),
+                      ),
                     ),
                 ],
               ),
@@ -2955,7 +3115,11 @@ class _FoodDialogState extends State<_FoodDialog> {
     widget.existing?.carbs,
     widget.existing?.fat,
   ].map((v) => TextEditingController(text: v == null ? '' : _n(v))).toList();
-  late String meal = widget.existing?.meal ?? 'Breakfast';
+  late String meal =
+      widget.existing?.meal ??
+      (widget.day == WellnessRepository.dateKey(DateTime.now())
+          ? mealForTime(DateTime.now())
+          : 'Breakfast');
   double? multiplier;
   @override
   void dispose() {

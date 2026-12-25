@@ -1,5 +1,20 @@
 import 'package:flutter/widgets.dart';
 
+// Re-exported so part files that already import strings (the workout
+// history page is part of workout_page.dart) can use the day-state
+// chart helpers without a new import in their host library.
+export 'skip_log.dart'
+    show
+        DayLogState,
+        DayStateLegend,
+        DayStateMarker,
+        SkipKind,
+        SkipLog,
+        dayLogState,
+        dayStateColor,
+        dayStateLabel,
+        showSkipDaySheet;
+
 /// Text used by the features currently shipped in the app.
 class ForgeStrings {
   const ForgeStrings(this.locale);
@@ -182,6 +197,12 @@ class ForgeStrings {
   String get nextExercise => _zh ? '下一個動作' : 'Next exercise';
   String get previousSet => _zh ? '上一組' : 'Previous set';
   String get nextSet => _zh ? '下一組' : 'Next set';
+  String get loggedDay => _zh ? '已記錄' : 'Logged';
+  String get skippedDay => _zh ? '已跳過' : 'Skipped';
+  String get noRecordDay => _zh ? '未記錄' : 'No record';
+  String get skipDay => _zh ? '跳過這天' : 'Skip this day';
+  String get undoSkip => _zh ? '復原跳過' : 'Undo skip';
+  String get openDay => _zh ? '開啟這天' : 'Open this day';
   String get history => _zh ? '訓練紀錄' : 'Workout history';
   String get noHistory => _zh ? '尚無已完成的訓練。' : 'No completed workouts yet.';
   String get started => _zh ? '開始時間' : 'Started';

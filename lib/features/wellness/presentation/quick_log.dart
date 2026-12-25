@@ -96,7 +96,7 @@ extension _QuickLog on _NutritionPageState {
       ),
     );
     if (!mounted || input == null) return;
-    final db = await FoodCatalog.open(widget.database);
+    final db = await openCatalog();
     if (!mounted) return;
     final all = db.all();
     final phrases = FoodPhrase.parse(input);
@@ -107,9 +107,13 @@ extension _QuickLog on _NutritionPageState {
     ];
     final amounts = [
       for (final (i, q) in phrases.indexed)
-        foods[i] == null ? '' : q.amount(foods[i]!)?.toString() ?? '',
+        foods[i] == null
+            ? ''
+            // No amount typed: prefill the remembered portion so
+            // Add all works without typing grams.
+            : (q.amount(foods[i]!) ?? db.library.amount(foods[i]!)).toString(),
     ];
-    var meal = WellnessRepository.meals.first;
+    var meal = autoMeal;
     final ok = await panel<bool>(
       t('Confirm foods and portions', '確認食品與份量'),
       (c, update) => Column(
@@ -151,7 +155,8 @@ extension _QuickLog on _NutritionPageState {
                 if (c.mounted && chosen != null) {
                   update(() {
                     foods[i] = chosen;
-                    amounts[i] = q.amount(chosen)?.toString() ?? '';
+                    amounts[i] = (q.amount(chosen) ?? db.library.amount(chosen))
+                        .toString();
                   });
                 }
               },
@@ -191,8 +196,11 @@ extension _QuickLog on _NutritionPageState {
       for (final (i, food) in foods.indexed)
         portion(food!, valid(amounts[i])!, meal),
     ];
-    _save(
-      () => repo.applyMealTemplate(
+    _save(() {
+      for (final (i, food) in foods.indexed) {
+        db.save(food!, portion: valid(amounts[i]));
+      }
+      repo.applyMealTemplate(
         MealTemplate(
           id: const Uuid().v4(),
           name: 'Smart input',
@@ -200,8 +208,8 @@ extension _QuickLog on _NutritionPageState {
         ),
         day,
         meal,
-      ),
-    );
+      );
+    });
   }
 
   Future<void> editSaved(MealTemplate template, bool copy) async {
@@ -353,7 +361,7 @@ extension _QuickLog on _NutritionPageState {
         if (!history.any(
           (h) => h.name == f.name || h.name.startsWith('${f.name} ·'),
         ))
-          portion(f, library.amount(f), 'Breakfast'),
+          portion(f, library.amount(f), autoMeal),
     ];
     final yesterdayCount = repo
         .foods(
@@ -420,10 +428,14 @@ extension _QuickLog on _NutritionPageState {
               onPressed: busy
                   ? null
                   : () => guard(() async {
-                      final db = await FoodCatalog.open(widget.database);
+                      final db = await openCatalog();
                       if (!mounted) return;
-                      final f = await pick(db, favoritesOnly: true);
-                      if (mounted && f != null) await logFood(f, 'Breakfast');
+                      final f = await pick(
+                        db,
+                        favoritesOnly: true,
+                        quickAddMeal: autoMeal,
+                      );
+                      if (mounted && f != null) await logFood(f, autoMeal);
                     }),
             ),
             ActionChip(
@@ -518,7 +530,7 @@ extension _QuickLog on _NutritionPageState {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${_n(food.kcal)} kcal · P ${_n(food.protein)} g · ${_mealLabel(context, food.meal)}',
+                            '${_n(food.kcal)} kcal · P ${_n(food.protein)} g · ${_mealLabel(context, repeatMeal(food))}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -552,7 +564,7 @@ extension _QuickLog on _NutritionPageState {
     var entry = FoodEntry(
       id: const Uuid().v4(),
       name: food.name,
-      meal: food.meal,
+      meal: repeatMeal(food),
       day: day,
       kcal: food.kcal,
       protein: food.protein,
@@ -570,7 +582,7 @@ extension _QuickLog on _NutritionPageState {
             .where((f) => f.name == typed[1] && f.unit == typed[3] && f.hasCore)
             .toList();
         if (candidates.length == 1) {
-          await logFood(candidates.single, food.meal);
+          await logFood(candidates.single, repeatMeal(food));
           return;
         }
       }

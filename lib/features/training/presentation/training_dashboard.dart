@@ -611,6 +611,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     }
 
     final nights = days.map(hours).toList();
+    final skippedNights = SkipLog(db).skippedDays(SkipKind.sleep);
     final mins = nights.last == null ? null : (nights.last! * 60).round();
     String time(DateTime d) =>
         local.formatTimeOfDay(TimeOfDay.fromDateTime(d.toLocal()));
@@ -1188,16 +1189,33 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     child: Column(
                                       children: [
                                         Container(
+                                          // Three states: logged lime,
+                                          // skipped a taller grey stub,
+                                          // empty a faint 3px tick.
                                           height: h == null
-                                              ? 3
+                                              ? (skippedNights.contains(
+                                                      WellnessRepository.dateKey(
+                                                        days[i],
+                                                      ),
+                                                    )
+                                                    ? 12
+                                                    : 3)
                                               : (h * 4.5)
                                                     .clamp(3.0, 48.0)
                                                     .toDouble(),
                                           width: 9,
                                           decoration: BoxDecoration(
-                                            color: c.primary.withValues(
-                                              alpha: i == 6 ? 1.0 : .45,
-                                            ),
+                                            color: h == null
+                                                ? (skippedNights.contains(
+                                                        WellnessRepository.dateKey(
+                                                          days[i],
+                                                        ),
+                                                      )
+                                                      ? c.onSurfaceVariant
+                                                      : c.outlineVariant)
+                                                : c.primary.withValues(
+                                                    alpha: i == 6 ? 1.0 : .45,
+                                                  ),
                                             borderRadius: BorderRadius.circular(
                                               4,
                                             ),
@@ -1209,7 +1227,21 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                             local.narrowWeekdays[days[i]
                                                     .weekday %
                                                 7],
-                                            style: small,
+                                            style:
+                                                h == null &&
+                                                    skippedNights.contains(
+                                                      WellnessRepository.dateKey(
+                                                        days[i],
+                                                      ),
+                                                    )
+                                                ? small?.copyWith(
+                                                    color: c.onSurfaceVariant,
+                                                    decoration: TextDecoration
+                                                        .lineThrough,
+                                                    decorationColor:
+                                                        c.onSurfaceVariant,
+                                                  )
+                                                : small,
                                           ),
                                         ),
                                       ],

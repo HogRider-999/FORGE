@@ -11,6 +11,7 @@ import 'package:flutter/services.dart'
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 import '../../backup/presentation/backup_page.dart';
+import '../application/progression.dart';
 import '../application/workout_controller.dart';
 import 'exercise_page.dart';
 import 'exercise_picker.dart';
@@ -99,6 +100,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
   String? noteSession;
   final previousSets =
       <(String, ExerciseMeasurement, int, bool), WorkoutSet?>{};
+
+  /// Last-session sets + all-time record per exercise, for the
+  /// progression suggestion and PR marking. Finished history only, so
+  /// it cannot change mid-workout; cleared with the session.
+  final historyCache = <String, ExerciseHistory>{};
   late WorkoutView view;
   int focusIndex = 0;
   int focusSetIndex = 0;
@@ -169,6 +175,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final session = controller.active;
     if (session?.id != noteSession) {
       previousSets.clear();
+      historyCache.clear();
       noteSession = session?.id;
       note.text = session?.note ?? '';
       focusIndex = 0;
@@ -391,6 +398,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       }
       if (result.completed && existing?.completed != true) {
         _afterComplete(exercise);
+        _maybeCelebratePr(exercise, result);
       }
     });
   }
@@ -514,6 +522,121 @@ class _WorkoutPageState extends State<WorkoutPage> {
     );
   }
 
+  ExerciseHistory _historyFor(WorkoutExercise exercise) =>
+      historyCache.putIfAbsent(
+        exercise.exerciseId,
+        () => exerciseHistory(controller.workouts, exercise.exerciseId),
+      );
+
+  /// Next-load suggestion from last time; load/reps and bodyweight only
+  /// (assisted load works the other way, time/distance have no load step).
+  ProgressionSuggestion? _suggestionFor(WorkoutExercise exercise) {
+    if (exercise.measurement != ExerciseMeasurement.loadReps &&
+        exercise.measurement != ExerciseMeasurement.bodyweight) {
+      return null;
+    }
+    return suggestNext(
+      lastSets: _historyFor(exercise).lastSets,
+      targetRepsMin: exercise.targetRepsMin,
+      targetRepsMax: exercise.targetRepsMax,
+    );
+  }
+
+  /// One tap: put the suggested load/reps into every pending working
+  /// set. Completed and warm-up sets are never touched.
+  void _applySuggestion(
+    WorkoutExercise exercise,
+    ProgressionSuggestion suggestion,
+  ) {
+    if (widget.database.preference('haptic_enabled') != 'false') {
+      HapticFeedback.selectionClick();
+    }
+    _run(() {
+      for (final set in controller.sets(exercise.id)) {
+        if (set.completed || set.type == TrainingSetType.warmup) continue;
+        controller.updateSet(
+          WorkoutSet(
+            id: set.id,
+            loadKg: suggestion.loadKg ?? set.loadKg,
+            repetitions: suggestion.repetitions,
+            durationSeconds: set.durationSeconds,
+            distanceMeters: set.distanceMeters,
+            type: set.type,
+            rir: set.rir,
+            rpe: set.rpe,
+            failure: set.failure,
+            technique: set.technique,
+            note: set.note,
+          ),
+        );
+      }
+    });
+  }
+
+  /// How [set] stands against the record: the all-time best, raised by
+  /// any better set already completed in this workout, so only the best
+  /// set of the day carries the PR mark.
+  PrProximity _prStateFor(
+    WorkoutExercise exercise,
+    List<WorkoutSet> sets,
+    WorkoutSet set,
+  ) {
+    if (exercise.measurement != ExerciseMeasurement.loadReps ||
+        set.type == TrainingSetType.warmup) {
+      return PrProximity.none;
+    }
+    var record = _historyFor(exercise).record;
+    for (final other in sets) {
+      if (other.id == set.id ||
+          !other.completed ||
+          other.type == TrainingSetType.warmup ||
+          other.loadKg == null ||
+          other.loadKg! <= 0 ||
+          other.repetitions == null ||
+          other.repetitions! <= 0) {
+        continue;
+      }
+      final event = PrEvent(DateTime.now(), other.loadKg!, other.repetitions!);
+      if (record == null || event.beats(record)) record = event;
+    }
+    return prProximity(
+      loadKg: set.loadKg,
+      repetitions: set.repetitions,
+      record: record,
+    );
+  }
+
+  /// Restrained PR moment: one short line, no confetti. The set row
+  /// keeps a small PR mark afterwards (see the set table).
+  void _maybeCelebratePr(WorkoutExercise exercise, WorkoutSet set) {
+    if (!mounted ||
+        exercise.measurement != ExerciseMeasurement.loadReps ||
+        set.type == TrainingSetType.warmup) {
+      return;
+    }
+    final record = _historyFor(exercise).record;
+    if (record == null) return; // first-ever record needs no fanfare
+    final state = prProximity(
+      loadKg: set.loadKg,
+      repetitions: set.repetitions,
+      record: record,
+    );
+    if (state != PrProximity.newRecord) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 3),
+          content: Text(
+            '${tr(context, 'New PR', '新 PR')} · '
+            '${movementLabel(context, exercise.exerciseId, exercise.name)} '
+            '${_trimNum(set.loadKg!)} kg × ${set.repetitions}',
+          ),
+        ),
+      );
+  }
+
   /// Delete now, offer Undo — no confirmation dialog in the way.
   void _removeSetWithUndo(WorkoutExercise exercise, WorkoutSet set, int index) {
     final latest = controller
@@ -570,6 +693,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       controller.updateSet(effective.withCompletion(!set.completed));
       if (!set.completed) {
         _afterComplete(exercise);
+        _maybeCelebratePr(exercise, effective);
         if (view == WorkoutView.focus &&
             widget.database.preference('auto_advance_focus') != 'false') {
           final session = controller.active;
@@ -882,7 +1006,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
         builder: (_) => WorkoutHistoryPage(database: controller.database),
       ),
     );
-    if (mounted) setState(previousSets.clear);
+    if (mounted) {
+      setState(() {
+        previousSets.clear();
+        historyCache.clear();
+      });
+    }
   }
 
   void _changeView(WorkoutView? next) {
@@ -986,6 +1115,97 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
+  /// Last time → suggested next, one flat line. Labelled a suggestion
+  /// (not a prescription); applying only fills pending working sets.
+  Widget _suggestionRow(
+    WorkoutExercise exercise,
+    List<WorkoutSet> sets,
+    ProgressionSuggestion suggestion,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    String loadReps(double? load, int reps) =>
+        load == null ? '× $reps' : '${_trimNum(load)} kg × $reps';
+    final basis = suggestion.basisLoadKg == null
+        ? '× ${suggestion.basisRepetitions.join(',')}'
+        : '${_trimNum(suggestion.basisLoadKg!)} kg × '
+              '${suggestion.basisRepetitions.join(',')}';
+    final reason = switch (suggestion.kind) {
+      ProgressionKind.addLoad => tr(
+        context,
+        'all sets hit target last time',
+        '上次全組達標',
+      ),
+      ProgressionKind.addRep => tr(context, 'same load, +1 rep', '同重量多一下'),
+      ProgressionKind.hold => tr(context, 'hold the load', '維持重量'),
+    };
+    final pending = [
+      for (final x in sets)
+        if (!x.completed && x.type != TrainingSetType.warmup) x,
+    ];
+    final applied = pending.every(
+      (x) =>
+          x.repetitions == suggestion.repetitions &&
+          (suggestion.loadKg == null || x.loadKg == suggestion.loadKg),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(Icons.trending_up, size: 16, color: colors.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: tr(
+                context,
+                'Suggestion only — adjust to how you feel today',
+                '僅供參考，依當下狀況調整',
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${tr(context, 'Last', '上次')} $basis → ',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                    TextSpan(
+                      text:
+                          '${tr(context, 'Suggested', '建議')} '
+                          '${loadReps(suggestion.loadKg, suggestion.repetitions)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: ' · $reason',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: applied
+                ? null
+                : () => _applySuggestion(exercise, suggestion),
+            child: Text(
+              applied
+                  ? tr(context, 'Applied', '已套用')
+                  : tr(context, 'Apply', '套用'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _exerciseCard(
     WorkoutExercise exercise,
     ForgeStrings s,
@@ -1021,6 +1241,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
             previous == null
                 ? s.noPrevious
                 : s.previousResult(_setSummary(s, previous)),
+          ),
+          _prMark(
+            context,
+            _prStateFor(exercise, sets, entry),
+            completed: entry.completed,
           ),
         ],
       );
@@ -1249,6 +1474,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   ),
                 ],
               ),
+              if (_suggestionFor(exercise) case final suggestion?)
+                if (sets.any(
+                  (x) => !x.completed && x.type != TrainingSetType.warmup,
+                ))
+                  _suggestionRow(exercise, sets, suggestion),
               if (sets.isEmpty)
                 Text(
                   tr(
@@ -1291,6 +1521,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       _quickValue(exercise, set, field, value),
                   fillPrevious: (index, set) =>
                       _fillPrevious(exercise, index, set),
+                  prState: (set) => _prStateFor(exercise, sets, set),
                   removeSet: (index, set) =>
                       _removeSetWithUndo(exercise, set, index),
                   menu: (index, set) => _actions(
