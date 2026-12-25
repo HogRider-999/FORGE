@@ -200,6 +200,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                 Row(
                   children: [
                     IconButton(
+                      tooltip: tr(context, 'Previous day', '前一天'),
                       onPressed: () => setState(
                         () => date = DateTime(
                           date.year,
@@ -211,11 +212,17 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                     ),
                     Expanded(
                       child: TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                        ),
                         onPressed: pickDate,
                         child: Text(
                           MaterialLocalizations.of(context)
                               .formatMediumDate(date),
                           textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
@@ -225,6 +232,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                       icon: const Icon(Icons.add),
                     ),
                     IconButton(
+                      tooltip: tr(context, 'Next day', '後一天'),
                       onPressed: () => setState(
                         () => date = DateTime(
                           date.year,
@@ -274,34 +282,55 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                                   ? theme.colorScheme.onSurfaceVariant
                                   : theme.colorScheme.primary,
                               fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        );
-                      }
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(ctx, f.$2, f.$3),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
-                          ?delta,
-                        ],
+                        );
+                      }
+                    }
+                    // Tap a value to edit just that field; the full
+                    // form stays on the button below.
+                    return Semantics(
+                      button: true,
+                      label: '${tr(ctx, f.$2, f.$3)} ${_value(values[f.$1])}',
+                      child: InkWell(
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => edit(only: [f]),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr(ctx, f.$2, f.$3),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${_value(values[f.$1])}${values[f.$1] == null ? '' : ' ${f.$4}'}',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: values[f.$1] == null
+                                        ? theme.colorScheme.onSurfaceVariant
+                                        : null,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                ?delta,
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   }
@@ -333,10 +362,29 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
               if (widget.recovery) ...[
                 const SizedBox(height: 16),
                 ForgeSection(title: tr(context, 'Daily notes', '每日備註')),
-                Text(
-                  (values['note'] as String? ?? '').isEmpty
-                      ? tr(context, 'No notes', '沒有備註')
-                      : values['note'] as String,
+                InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => edit(),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        (values['note'] as String? ?? '').isEmpty
+                            ? tr(context, 'Add a note…', '加一則備註…')
+                            : values['note'] as String,
+                        style: (values['note'] as String? ?? '').isEmpty
+                            ? theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              )
+                            : theme.textTheme.bodyMedium?.copyWith(
+                                height: 1.45,
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
@@ -394,6 +442,9 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: color,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                           ],
@@ -469,11 +520,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
               ForgeSection(title: tr(context, 'History', '歷史紀錄')),
               if (history.isEmpty) ...[
                 Text(
-                  tr(
-                    context,
-                    'Your real measurements will appear here.',
-                    '實際紀錄將顯示在這裡。',
-                  ),
+                  tr(context, 'Nothing logged yet.', '尚無紀錄。'),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (!widget.recovery) ...[
@@ -487,6 +534,7 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
               for (final row in history) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  minTileHeight: 56,
                   title: Text(
                     row['day'] as String,
                     style: row['day'] == day
@@ -505,7 +553,11 @@ class _MetricsPageState extends State<MetricsPage> with WidgetsBindingObserver {
                         )
                         .join(' · '),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () {
                     selectDate(DateTime.parse(row['day'] as String));
                     edit();
@@ -554,6 +606,13 @@ class _MetricDialogState extends State<_MetricDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    // Keep Save reachable above the keyboard on small screens.
+    insetPadding: EdgeInsets.fromLTRB(
+      20,
+      24,
+      20,
+      16 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
     title: Text(tr(context, 'Daily measurements', '每日測量')),
     content: Form(
       key: form,
@@ -562,10 +621,9 @@ class _MetricDialogState extends State<_MetricDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              tr(
-                context,
-                'Leave a field blank if it was not measured.',
-                '未測量的欄位請留空。',
+              tr(context, 'Leave blank if not measured.', '沒測的欄位留空即可。'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             for (final f in widget.fields)
@@ -574,6 +632,10 @@ class _MetricDialogState extends State<_MetricDialog> {
                 child: TextFormField(
                   controller: controllers[f.$1],
                   keyboardType: TextInputType.numberWithOptions(decimal: !f.$7),
+                  textInputAction: TextInputAction.next,
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                   decoration: InputDecoration(
                     labelText: '${tr(context, f.$2, f.$3)} (${f.$4})',
                   ),
@@ -587,11 +649,15 @@ class _MetricDialogState extends State<_MetricDialog> {
                 ),
               ),
             if (widget.notes)
-              TextField(
-                controller: note,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Notes', '備註'),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextField(
+                  controller: note,
+                  maxLines: 3,
+                  textInputAction: TextInputAction.newline,
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Notes', '備註'),
+                  ),
                 ),
               ),
           ],

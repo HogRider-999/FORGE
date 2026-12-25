@@ -55,8 +55,10 @@ class _ConnectPageState extends State<ConnectPage> {
           ),
         );
       }
-    } catch (e) {
-      message('Export: $e');
+    } catch (_) {
+      if (mounted) {
+        message(tr(context, 'Export failed. Try again.', '匯出失敗，請再試一次。'));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -93,8 +95,16 @@ class _ConnectPageState extends State<ConnectPage> {
           plan = checked;
         });
       }
-    } catch (e) {
-      message('Import: $e');
+    } catch (_) {
+      if (mounted) {
+        message(
+          tr(
+            context,
+            'Could not read that plan file. Check it is a forge.plan.v1 JSON.',
+            '無法讀取該計畫檔，請確認是 forge.plan.v1 JSON。',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -140,8 +150,10 @@ class _ConnectPageState extends State<ConnectPage> {
           '計畫已套用，請至 Training 選擇新課表。',
         ),
       );
-    } catch (e) {
-      message('Apply: $e');
+    } catch (_) {
+      if (mounted) {
+        message(tr(context, 'Could not apply the plan.', '無法套用計畫。'));
+      }
     }
   }
 
@@ -152,7 +164,7 @@ class _ConnectPageState extends State<ConnectPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             ForgeHeading(
               title: 'FORGE Connect',
@@ -182,11 +194,16 @@ class _ConnectPageState extends State<ConnectPage> {
                     tr(context, 'Export assistant snapshot', '匯出助理資料快照'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  const SizedBox(height: 4),
                   Text(
                     tr(
                       context,
-                      'The active exercise catalog is always included. Choose which private history to share. Free-text health notes are excluded.',
-                      '一律包含可用動作庫；自行選擇要分享的私人紀錄。不包含健康備註。',
+                      'Exercise catalog always included. You choose the rest; health notes never leave.',
+                      '一律包含動作庫，其餘由你決定；健康備註不會匯出。',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.45,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -195,6 +212,10 @@ class _ConnectPageState extends State<ConnectPage> {
                     initialValue: days,
                     decoration: InputDecoration(
                       labelText: tr(context, 'History range', '紀錄範圍'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 16,
+                      ),
                     ),
                     items: [
                       for (final n in [7, 14, 28, 60, 90])
@@ -211,6 +232,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    minTileHeight: 60,
                     secondary: Icon(
                       Icons.fitness_center_outlined,
                       size: 20,
@@ -231,6 +253,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    minTileHeight: 60,
                     secondary: Icon(
                       Icons.restaurant_outlined,
                       size: 20,
@@ -253,6 +276,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    minTileHeight: 60,
                     secondary: Icon(
                       Icons.monitor_heart_outlined,
                       size: 20,
@@ -288,11 +312,16 @@ class _ConnectPageState extends State<ConnectPage> {
                         '將分享：$what · 最近 $days 天',
                       );
                     }(),
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
                     onPressed: busy ? null : export,
                     icon: const Icon(Icons.file_upload_outlined),
                     label: Text(tr(context, 'Export JSON', '匯出 JSON')),
@@ -309,15 +338,23 @@ class _ConnectPageState extends State<ConnectPage> {
                     tr(context, 'Import reviewed plan', '匯入計畫'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  const SizedBox(height: 4),
                   Text(
                     tr(
                       context,
-                      'Ask your assistant for a forge.plan.v1 JSON file. Review all changes before applying.',
-                      '請助理產生 forge.plan.v1 JSON，先檢查所有變更再套用。',
+                      'A forge.plan.v1 JSON from your assistant. Nothing applies until you confirm.',
+                      '助理產生的 forge.plan.v1 JSON；確認前不會套用任何變更。',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.45,
                     ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
                     onPressed: busy ? null : load,
                     icon: const Icon(Icons.file_download_outlined),
                     label: Text(tr(context, 'Choose plan JSON', '選擇計畫 JSON')),
@@ -344,6 +381,9 @@ class _ConnectPageState extends State<ConnectPage> {
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Text(
                               '${e.name} · ${e.sets} ${tr(context, 'sets', '組')}${e.min == null ? '' : ' × ${e.min}–${e.max}'}',
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
                       ],
@@ -357,22 +397,41 @@ class _ConnectPageState extends State<ConnectPage> {
                           '目前 → 建議營養目標',
                         ),
                       ),
+                      const SizedBox(height: 6),
                       for (final item in [
                         ('kcal', old?.kcal, draft.targets!.kcal),
                         ('Protein', old?.protein, draft.targets!.protein),
                         ('Carbs', old?.carbs, draft.targets!.carbs),
                         ('Fat', old?.fat, draft.targets!.fat),
                       ])
-                        Text(
-                          '${item.$1}: ${item.$2?.toStringAsFixed(0) ?? '—'} → ${item.$3.toStringAsFixed(0)}',
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(item.$1)),
+                              Text(
+                                '${item.$2?.toStringAsFixed(0) ?? '—'} → ${item.$3.toStringAsFixed(0)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                     ],
                     const SizedBox(height: 12),
                     FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
                       onPressed: busy ? null : apply,
                       child: Text(tr(context, 'Confirm & apply', '確認套用')),
                     ),
                     TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                      ),
                       onPressed: () => setState(() {
                         source = null;
                         plan = null;
@@ -387,10 +446,13 @@ class _ConnectPageState extends State<ConnectPage> {
             Text(
               tr(
                 context,
-                'Direct ChatGPT connection is not configured. You can use exported files without a plugin.',
-                '尚未連接 ChatGPT，可不透過 Plugin 直接使用匯出的檔案。',
+                'No direct ChatGPT link yet — exported files work without a plugin.',
+                '尚未直連 ChatGPT；匯出檔案不需 Plugin 也能用。',
               ),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.45,
+              ),
             ),
           ],
         ),

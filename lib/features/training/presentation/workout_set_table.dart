@@ -41,6 +41,8 @@ class _WorkoutSetTable extends StatelessWidget {
     required this.complete,
     required this.changeValue,
     required this.menu,
+    required this.fillPrevious,
+    required this.removeSet,
   });
   final List<WorkoutSet> sets;
   final ExerciseMeasurement measurement;
@@ -48,6 +50,12 @@ class _WorkoutSetTable extends StatelessWidget {
   final ValueChanged<WorkoutSet> edit, complete;
   final void Function(WorkoutSet, String, num?) changeValue;
   final Widget Function(int, WorkoutSet) menu;
+
+  /// Tap the previous result to copy it into this set (Strong-style).
+  final void Function(int, WorkoutSet) fillPrevious;
+
+  /// Swipe-to-delete; the caller offers Undo.
+  final void Function(int, WorkoutSet) removeSet;
 
   @override
   Widget build(BuildContext context) {
@@ -63,8 +71,8 @@ class _WorkoutSetTable extends StatelessWidget {
         Expanded(flex: 3, child: values[1]),
         for (final field in values.skip(2).take(values.length - 4))
           Expanded(flex: 2, child: field),
-        SizedBox(width: 39, child: values[values.length - 2]),
-        SizedBox(width: 39, child: values.last),
+        SizedBox(width: 44, child: values[values.length - 2]),
+        SizedBox(width: 44, child: values.last),
       ],
     );
     Widget input(
@@ -133,6 +141,7 @@ class _WorkoutSetTable extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
@@ -177,6 +186,12 @@ class _WorkoutSetTable extends StatelessWidget {
                                 child: Text(
                                   '${sign < 0 ? '−' : '+'} ${stepLabel(field.$3)} ${tr(context, field.$4, field.$5)}',
                                   maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -193,6 +208,7 @@ class _WorkoutSetTable extends StatelessWidget {
     );
     Widget done(WorkoutSet set) => _PressScale(
       child: IconButton(
+        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
         tooltip: set.completed ? s.done : s.pending,
         onPressed: () => complete(set),
         icon: Icon(
@@ -203,6 +219,77 @@ class _WorkoutSetTable extends StatelessWidget {
           size: 20,
         ),
       ),
+    );
+    // Previous result doubles as a one-tap fill for pending sets: dotted
+    // underline + primary tint signal it without extra words.
+    Widget previousCell(int i, WorkoutSet set) {
+      final prior = previous(i);
+      if (prior == null) {
+        return Text(
+          '—',
+          semanticsLabel: s.noPrevious,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        );
+      }
+      final summary = _setSummary(s, prior);
+      final style = theme.textTheme.bodySmall?.copyWith(
+        fontSize: 11,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: set.completed
+            ? theme.colorScheme.onSurfaceVariant
+            : theme.colorScheme.primary,
+        decoration: set.completed ? null : TextDecoration.underline,
+        decorationStyle: TextDecorationStyle.dotted,
+        decorationColor: theme.colorScheme.primary.withValues(alpha: .55),
+      );
+      if (set.completed) return Text(summary, style: style);
+      return Tooltip(
+        message: tr(context, 'Use previous values', '帶入上次數值'),
+        child: Semantics(
+          button: true,
+          label: '${tr(context, 'Use previous values', '帶入上次數值')}: $summary',
+          child: InkWell(
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => fillPrevious(i, set),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  summary,
+                  style: style,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget swipeToDelete(int i, WorkoutSet set, Widget child) => Dismissible(
+      key: ValueKey('set-row-${set.id}'),
+      direction: DismissDirection.endToStart,
+      movementDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      resizeDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.error.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+      ),
+      onDismissed: (_) => removeSet(i, set),
+      child: child,
     );
     Widget field(
       WorkoutSet set,
@@ -228,88 +315,101 @@ class _WorkoutSetTable extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, set) in sets.indexed) ...[
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: i == currentIndex
-                ? BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: .08),
-                    border: Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: .45),
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  )
-                : null,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        splashColor: Colors.transparent,
-                        highlightColor: Colors.transparent,
-                        onTap: () => edit(set),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                set.type == TrainingSetType.warmup
-                                    ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length} · ${tr(context, 'Warm-up', '暖身')}'
-                                    : s.setLabel(
-                                        sets
-                                            .take(i + 1)
-                                            .where(
-                                              (x) =>
-                                                  x.type !=
-                                                  TrainingSetType.warmup,
-                                            )
-                                            .length,
-                                      ),
-                                style: set.type == TrainingSetType.warmup
-                                    ? theme.textTheme.titleSmall?.copyWith(
-                                        color: const Color(0xFFFBBF24),
-                                      )
-                                    : theme.textTheme.titleSmall,
-                              ),
-                              Text(
-                                '${s.previousColumn}: ${previous(i) == null ? '—' : _setSummary(s, previous(i)!)}',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
+          swipeToDelete(
+            i,
+            set,
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: i == currentIndex
+                  ? BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: .08),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: .45),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    )
+                  : null,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          onTap: () => edit(set),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  set.type == TrainingSetType.warmup
+                                      ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length} · ${tr(context, 'Warm-up', '暖身')}'
+                                      : s.setLabel(
+                                          sets
+                                              .take(i + 1)
+                                              .where(
+                                                (x) =>
+                                                    x.type !=
+                                                    TrainingSetType.warmup,
+                                              )
+                                              .length,
+                                        ),
+                                  style: set.type == TrainingSetType.warmup
+                                      ? theme.textTheme.titleSmall?.copyWith(
+                                          color: const Color(0xFFFBBF24),
+                                        )
+                                      : theme.textTheme.titleSmall,
+                                ),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.history,
+                                      size: 15,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      semanticLabel: s.previousColumn,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(child: previousCell(i, set)),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    SizedBox(width: 48, child: done(set)),
-                    SizedBox(width: 48, child: menu(i, set)),
-                  ],
-                ),
-                Row(
-                  children: [
-                    if (load) field(set, 'load', set.loadKg, s.loadKg, false),
-                    if (reps) field(set, 'reps', set.repetitions, s.reps, true),
-                    if (measurement == ExerciseMeasurement.time)
-                      field(
-                        set,
-                        'duration',
-                        set.durationSeconds,
-                        s.seconds,
-                        true,
-                      ),
-                    if (measurement == ExerciseMeasurement.distance)
-                      field(
-                        set,
-                        'distance',
-                        set.distanceMeters,
-                        s.meters,
-                        false,
-                      ),
-                  ],
-                ),
-                if (i == currentIndex) steppers(set),
-              ],
+                      SizedBox(width: 48, child: done(set)),
+                      SizedBox(width: 48, child: menu(i, set)),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      if (load) field(set, 'load', set.loadKg, s.loadKg, false),
+                      if (reps)
+                        field(set, 'reps', set.repetitions, s.reps, true),
+                      if (measurement == ExerciseMeasurement.time)
+                        field(
+                          set,
+                          'duration',
+                          set.durationSeconds,
+                          s.seconds,
+                          true,
+                        ),
+                      if (measurement == ExerciseMeasurement.distance)
+                        field(
+                          set,
+                          'distance',
+                          set.distanceMeters,
+                          s.meters,
+                          false,
+                        ),
+                    ],
+                  ),
+                  if (i == currentIndex) steppers(set),
+                ],
+              ),
             ),
           ),
           const Divider(),
@@ -352,123 +452,123 @@ class _WorkoutSetTable extends StatelessWidget {
               ),
             ),
             for (final (i, set) in sets.indexed) ...[
-              InkWell(
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => edit(set),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: i == currentIndex
-                      ? BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: .08,
-                          ),
-                          border: Border.all(
+              swipeToDelete(
+                i,
+                set,
+                InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => edit(set),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: i == currentIndex
+                        ? BoxDecoration(
                             color: theme.colorScheme.primary.withValues(
-                              alpha: .45,
+                              alpha: .08,
                             ),
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        )
-                      : null,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    child: row([
-                      Text(
-                        set.type == TrainingSetType.warmup
-                            ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
-                            : '${sets.take(i + 1).where((x) => x.type != TrainingSetType.warmup).length}',
-                        style: set.type == TrainingSetType.warmup
-                            ? const TextStyle(
-                                color: Color(0xFFFBBF24),
-                                fontWeight: FontWeight.w600,
-                              )
-                            : TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                                color: i == currentIndex
-                                    ? theme.colorScheme.primary
-                                    : set.completed
-                                    ? theme.colorScheme.onSurfaceVariant
-                                    : null,
+                            border: Border.all(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: .45,
                               ),
-                        semanticsLabel: set.type == TrainingSetType.warmup
-                            ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
-                            : s.setLabel(
-                                sets
-                                    .take(i + 1)
-                                    .where(
-                                      (x) => x.type != TrainingSetType.warmup,
-                                    )
-                                    .length,
-                              ),
-                      ),
-                      if (previous(i) case final WorkoutSet prior)
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          )
+                        : null,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      child: row([
                         Text(
-                          _setSummary(s, prior),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
+                          set.type == TrainingSetType.warmup
+                              ? 'W${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
+                              : '${sets.take(i + 1).where((x) => x.type != TrainingSetType.warmup).length}',
+                          style: set.type == TrainingSetType.warmup
+                              ? const TextStyle(
+                                  color: Color(0xFFFBBF24),
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: i == currentIndex
+                                      ? theme.colorScheme.primary
+                                      : set.completed
+                                      ? theme.colorScheme.onSurfaceVariant
+                                      : null,
+                                ),
+                          semanticsLabel: set.type == TrainingSetType.warmup
+                              ? 'Warm-up ${sets.take(i + 1).where((x) => x.type == TrainingSetType.warmup).length}'
+                              : s.setLabel(
+                                  sets
+                                      .take(i + 1)
+                                      .where(
+                                        (x) => x.type != TrainingSetType.warmup,
+                                      )
+                                      .length,
+                                ),
+                        ),
+                        previousCell(i, set),
+                        if (load)
+                          input(set, 'load', set.loadKg, s.loadKg, false),
+                        if (reps)
+                          input(set, 'reps', set.repetitions, s.reps, true),
+                        if (measurement == ExerciseMeasurement.time)
+                          input(
+                            set,
+                            'duration',
+                            set.durationSeconds,
+                            s.seconds,
+                            true,
                           ),
-                        )
-                      else
-                        Text('—', semanticsLabel: s.noPrevious),
-                      if (load) input(set, 'load', set.loadKg, s.loadKg, false),
-                      if (reps)
-                        input(set, 'reps', set.repetitions, s.reps, true),
-                      if (measurement == ExerciseMeasurement.time)
-                        input(
-                          set,
-                          'duration',
-                          set.durationSeconds,
-                          s.seconds,
-                          true,
-                        ),
-                      if (measurement == ExerciseMeasurement.distance)
-                        input(
-                          set,
-                          'distance',
-                          set.distanceMeters,
-                          s.meters,
-                          false,
-                        ),
-                      _PressScale(
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          tooltip: set.completed ? s.done : s.pending,
-                          onPressed: () => complete(set),
-                          icon: AnimatedContainer(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 150),
-                            width: 33,
-                            height: 35,
-                            decoration: BoxDecoration(
-                              color: set.completed
-                                  ? theme.colorScheme.primary
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
+                        if (measurement == ExerciseMeasurement.distance)
+                          input(
+                            set,
+                            'distance',
+                            set.distanceMeters,
+                            s.meters,
+                            false,
+                          ),
+                        _PressScale(
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                            ),
+                            tooltip: set.completed ? s.done : s.pending,
+                            onPressed: () => complete(set),
+                            icon: AnimatedContainer(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 150),
+                              width: 33,
+                              height: 35,
+                              decoration: BoxDecoration(
                                 color: set.completed
                                     ? theme.colorScheme.primary
-                                    : theme.colorScheme.outline,
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: set.completed
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.outline,
+                                ),
                               ),
-                            ),
-                            child: Icon(
-                              Icons.check,
-                              size: 18,
-                              color: set.completed
-                                  ? theme.colorScheme.onPrimary
-                                  : theme.colorScheme.onSurfaceVariant,
+                              child: Icon(
+                                Icons.check,
+                                size: 18,
+                                color: set.completed
+                                    ? theme.colorScheme.onPrimary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      menu(i, set),
-                    ]),
+                        menu(i, set),
+                      ]),
+                    ),
                   ),
                 ),
               ),
@@ -542,6 +642,8 @@ class _QuickSetInputState extends State<_QuickSetInput> {
       focusNode: focus,
       onTapOutside: (_) => focus.unfocus(),
       textAlign: TextAlign.center,
+      // Keep the field (and the check button beside it) clear of the keyboard.
+      scrollPadding: const EdgeInsets.only(bottom: 140),
       keyboardType: TextInputType.numberWithOptions(decimal: !widget.integer),
       textInputAction: TextInputAction.done,
       inputFormatters: [
@@ -556,10 +658,16 @@ class _QuickSetInputState extends State<_QuickSetInput> {
           return n != null && n.isFinite && n >= 0 && n <= 1000000 ? next : old;
         }),
       ],
-      style: widget.large
-          ? Theme.of(context).textTheme.headlineMedium
-          : Theme.of(context).textTheme.bodyMedium,
+      style:
+          (widget.large
+                  ? Theme.of(context).textTheme.headlineMedium
+                  : Theme.of(context).textTheme.bodyMedium)
+              ?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
       decoration: InputDecoration(
+        constraints: const BoxConstraints(minHeight: 44),
         filled: true,
         fillColor: Theme.of(context).brightness == Brightness.dark
             ? const Color(0xff242925)
@@ -574,7 +682,7 @@ class _QuickSetInputState extends State<_QuickSetInput> {
         hintText: '—',
         contentPadding: EdgeInsets.symmetric(
           horizontal: 2,
-          vertical: widget.large ? 14 : 10,
+          vertical: widget.large ? 14 : 11,
         ),
       ),
       onTap: () => text.selection = TextSelection(

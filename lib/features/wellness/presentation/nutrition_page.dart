@@ -78,44 +78,75 @@ class NutritionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   tr(context, 'Nutrition', '營養'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,
                 ),
               ),
-              TextButton.icon(
-                onPressed: onWizard,
-                icon: const Icon(Icons.auto_awesome, size: 17),
-                label: Text(tr(context, 'TDEE estimate', '估算每日消耗')),
+              Flexible(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                  onPressed: onWizard,
+                  icon: const Icon(Icons.auto_awesome, size: 17),
+                  label: Text(
+                    tr(context, 'TDEE estimate', '估算每日消耗'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              SizedBox(
-                width: 106,
-                height: 106,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: target == null
-                            ? 0
-                            : (total.kcal / target.kcal)
-                                  .clamp(0.0, 1.0)
-                                  .toDouble(),
-                        strokeWidth: 7,
-                        backgroundColor: c.outlineVariant,
+              Semantics(
+                container: true,
+                excludeSemantics: true,
+                label: target == null
+                    ? '${_n(total.kcal)} kcal'
+                    : '${_n(total.kcal)} / ${_n(target.kcal)} kcal',
+                child: SizedBox(
+                  width: 106,
+                  height: 106,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          value: target == null || target.kcal <= 0
+                              ? 0
+                              : (total.kcal / target.kcal)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                          strokeWidth: 7,
+                          strokeCap: StrokeCap.round,
+                          color: remaining != null && remaining < 0
+                              ? c.error
+                              : c.primary,
+                          backgroundColor: c.outlineVariant.withValues(
+                            alpha: .55,
+                          ),
+                        ),
                       ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_n(total.kcal), style: theme.textTheme.titleLarge),
-                        Text('kcal', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _n(total.kcal),
+                                style: theme.textTheme.titleLarge,
+                              ),
+                              Text('kcal', style: theme.textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -125,11 +156,15 @@ class NutritionCard extends StatelessWidget {
                   children: [
                     Text(
                       tr(context, 'DAILY TARGET', '每日目標'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       target == null ? '—' : '${_n(target.kcal)} kcal',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
@@ -139,6 +174,8 @@ class NutritionCard extends StatelessWidget {
                           : remaining >= 0
                           ? '${_n(remaining)} ${tr(context, 'kcal left today', 'kcal 今日剩餘')}'
                           : '${_n(-remaining)} ${tr(context, 'kcal over today', 'kcal 今日超出')}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: remaining != null && remaining < 0
                             ? c.error
@@ -179,14 +216,25 @@ class NutritionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m.$2.$1, style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 5),
                       Text(
-                        '${_n(m.$2.$2)} g',
-                        style: theme.textTheme.titleMedium,
+                        m.$2.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 5),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${_n(m.$2.$2)} g',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                       Text(
                         m.$2.$3 == null ? '—' : '/ ${_n(m.$2.$3!)} g',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 7),
@@ -194,8 +242,13 @@ class NutritionCard extends StatelessWidget {
                         value: m.$2.$3 == null || m.$2.$3 == 0
                             ? 0
                             : (m.$2.$2 / m.$2.$3!).clamp(0.0, 1.0).toDouble(),
-                        color: m.$2.$4,
-                        backgroundColor: c.outlineVariant,
+                        minHeight: 5,
+                        color: m.$2.$3 != null && m.$2.$2 > m.$2.$3!
+                            ? c.error
+                            : m.$2.$4,
+                        backgroundColor: c.outlineVariant.withValues(
+                          alpha: .55,
+                        ),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ],
@@ -210,6 +263,9 @@ class NutritionCard extends StatelessWidget {
               if (onRecent != null) ...[
                 Expanded(
                   child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                     onPressed: onRecent,
                     icon: const Icon(Icons.history, size: 18),
                     label: Text(tr(context, 'Recent', '最近')),
@@ -219,6 +275,9 @@ class NutritionCard extends StatelessWidget {
               ],
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
                   onPressed: onManual,
                   icon: const Icon(Icons.add_circle_outline, size: 18),
                   label: Text(tr(context, 'Manual', '手動新增')),
@@ -694,16 +753,44 @@ class _NutritionPageState extends State<NutritionPage>
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: Theme.of(c).textTheme.titleLarge),
-                const SizedBox(height: 14),
-                StatefulBuilder(builder: body),
-              ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight:
+                  (MediaQuery.sizeOf(c).height -
+                      MediaQuery.viewInsetsOf(c).bottom) *
+                  .94,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(c).textTheme.titleLarge,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: tr(c, 'Close', '關閉'),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        onPressed: () => Navigator.pop(c),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  StatefulBuilder(builder: body),
+                ],
+              ),
             ),
           ),
         ),
@@ -717,7 +804,9 @@ class _NutritionPageState extends State<NutritionPage>
       children: [
         for (final (i, label) in items.indexed)
           ListTile(
-            title: Text(label),
+            minTileHeight: 52,
+            contentPadding: EdgeInsets.zero,
+            title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pop(c, i),
           ),
@@ -738,6 +827,7 @@ class _NutritionPageState extends State<NutritionPage>
       keyboardType: number
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
+      textInputAction: TextInputAction.next,
       decoration: InputDecoration(labelText: label),
       onChanged: change,
     ),
@@ -811,21 +901,41 @@ class _NutritionPageState extends State<NutritionPage>
           )
           .toList();
       // 空查詢先列最近記錄過的食品，不用打字就能點到最近吃的。
-      final hits = query.trim().isEmpty
-          ? FoodSearch.recentFirst(list).take(30)
-          : FoodSearch.search(list, query).map((h) => h.food);
+      final hits =
+          (query.trim().isEmpty
+                  ? FoodSearch.recentFirst(list).take(30)
+                  : FoodSearch.search(list, query).map((h) => h.food).take(50))
+              .toList();
       final hasRecent = hits.any((f) => f.lastUsedAt != null);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
             controller: queryController,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => FocusScope.of(c).unfocus(),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: t('Name, brand or alias', '名稱、品牌或俗名'),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: t('Clear search', '清除搜尋'),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      icon: const Icon(Icons.close),
+                      onPressed: () => update(() {
+                        query = '';
+                        queryController.clear();
+                      }),
+                    ),
             ),
             onChanged: (v) => update(() => query = v),
           ),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -834,6 +944,10 @@ class _NutritionPageState extends State<NutritionPage>
                   Padding(
                     padding: const EdgeInsets.only(right: 5),
                     child: ChoiceChip(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
                       label: Text(f == null ? t('All', '全部') : source(f)),
                       selected: filter == f,
                       onSelected: (_) => update(() => filter = f),
@@ -843,43 +957,81 @@ class _NutritionPageState extends State<NutritionPage>
             ),
           ),
           // 還沒輸入就不要顯示 No matches；有最近記錄就標「最近」，否則給提示。
+          const SizedBox(height: 10),
           if (query.trim().isEmpty && hasRecent)
             Text(t('Recent', '最近'), style: Theme.of(c).textTheme.titleSmall)
+          else if (query.trim().isEmpty && favoritesOnly && hits.isEmpty)
+            Text(
+              t(
+                'No favorites yet. Tap ☆ on any food to pin it here.',
+                '還沒有收藏。在食品上點星號就會出現在這裡。',
+              ),
+              style: Theme.of(c).textTheme.bodyMedium,
+            )
           else if (query.trim().isEmpty)
             Text(
               t(
-                'Type a food name to search, e.g. chicken or egg.',
-                '輸入食品名稱搜尋，例如雞胸肉或雞蛋。',
+                'Search by name — try chicken, egg or 豆漿.',
+                '輸入名稱搜尋，例如雞胸肉、雞蛋或豆漿。',
               ),
+              style: Theme.of(c).textTheme.bodyMedium,
             )
           else if (hits.isEmpty)
             Text(
               kIsWeb
-                  ? t('No matches. You can create a food.', '查無資料，可新增食品。')
+                  ? t('No matches for “$query”.', '查無「$query」。')
                   : t(
-                      'No matches. Create a food or import Taiwan FDA from the menu.',
-                      '查無資料。可建立食品或從選單匯入食藥署資料。',
+                      'No matches for “$query”. Create it, or import Taiwan FDA data from the tools menu.',
+                      '查無「$query」。可直接新增，或從工具選單匯入食藥署資料。',
                     ),
+              style: Theme.of(c).textTheme.bodyMedium,
             ),
-          TextButton.icon(
-            onPressed: () async {
-              final f = await review(db);
-              if (c.mounted && f != null) Navigator.pop(c, f);
-            },
-            icon: const Icon(Icons.add),
-            label: Text(t('Create food', '新增每 食品')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: hits.isEmpty && query.trim().isNotEmpty
+                ? FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    onPressed: () async {
+                      final f = await review(db);
+                      if (c.mounted && f != null) Navigator.pop(c, f);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: Text(t('Create food', '新增食品')),
+                  )
+                : TextButton.icon(
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: () async {
+                      final f = await review(db);
+                      if (c.mounted && f != null) Navigator.pop(c, f);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: Text(t('Create food', '新增食品')),
+                  ),
           ),
           for (final f in hits)
             ListTile(
+              minTileHeight: 58,
               contentPadding: EdgeInsets.zero,
-              title: Text(f.name),
+              title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
                 '${f.lastUsedAt == null ? '' : '${t('Recent', '最近')} · '}'
                 '${source(f.source)} · ${f.kcal100g == null ? "—" : _n(f.kcal100g!)} kcal / 100 ${f.unit}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               leading: IconButton(
-                tooltip: t('Favorite', '收藏'),
-                icon: Icon(library.starred(f) ? Icons.star : Icons.star_border),
+                tooltip: library.starred(f)
+                    ? t('Remove favorite', '取消收藏')
+                    : t('Favorite', '收藏'),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: Icon(
+                  library.starred(f) ? Icons.star : Icons.star_border,
+                  color: library.starred(f)
+                      ? Theme.of(c).colorScheme.primary
+                      : null,
+                ),
                 onPressed: () {
                   db.save(f, favorite: !library.starred(f));
                   update(() => library = db.library);
@@ -887,6 +1039,8 @@ class _NutritionPageState extends State<NutritionPage>
                 },
               ),
               trailing: PopupMenuButton<String>(
+                tooltip: t('More', '更多'),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'edit', child: Text(t('Edit', '編輯'))),
                   if (f.source != FoodSource.taiwanFda)
@@ -953,24 +1107,62 @@ class _NutritionPageState extends State<NutritionPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (scan != null) ...[
-            SizedBox(
-              height: 210,
-              child: InteractiveViewer(child: Image.memory(scan.original)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                height: 210,
+                width: double.infinity,
+                child: InteractiveViewer(child: Image.memory(scan.original)),
+              ),
             ),
+            const SizedBox(height: 10),
             Text(
               t(
-                'Verify all values against the label before saving.',
-                '儲存前請逐項核對標示及每份換算。',
+                'Check each value against the label before saving.',
+                '儲存前請逐項核對標示數值。',
               ),
+              style: Theme.of(c).textTheme.bodySmall,
             ),
-            if (scan.parsed.uncertain || !scan.parsed.hasCore)
-              Text(
-                t('Check columns, units and missing fields.', '請核對欄位、單位與缺漏數值。'),
-                style: TextStyle(color: Theme.of(c).colorScheme.error),
+            if (scan.parsed.uncertain || !scan.parsed.hasCore) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(c).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_outlined,
+                      size: 19,
+                      color: Theme.of(c).colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t(
+                          'Some fields look off — check columns, units and blanks.',
+                          '有些欄位可能有誤，請核對欄位、單位與缺漏。',
+                        ),
+                        style: TextStyle(
+                          color: Theme.of(c).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ],
             ExpansionTile(
+              tilePadding: EdgeInsets.zero,
               title: Text(t('Detected text', '辨識原文')),
-              children: [Text(scan.rawLines.join('\n'))],
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SelectableText(scan.rawLines.join('\n')),
+                ),
+              ],
             ),
           ],
           field(t('Food name', '食品名稱'), name, (v) => name = v, number: false),
@@ -981,25 +1173,34 @@ class _NutritionPageState extends State<NutritionPage>
             number: false,
           ),
           Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
               for (final u in ['g', 'ml'])
                 ChoiceChip(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   label: Text(u),
                   selected: unit == u,
                   onSelected: (_) => update(() => unit = u),
                 ),
               ChoiceChip(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 label: Text('100 $unit'),
                 selected: !perServing,
                 onSelected: (_) => update(() => perServing = false),
               ),
               ChoiceChip(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 label: Text(t('Per serving', '每份')),
                 selected: perServing,
                 onSelected: (_) => update(() => perServing = true),
               ),
             ],
           ),
+          const SizedBox(height: 12),
           field(t('Servings per pack', '每包份數'), pack, (v) => pack = v),
           for (final (i, k) in keys.indexed)
             field(
@@ -1017,8 +1218,30 @@ class _NutritionPageState extends State<NutritionPage>
             (v) => serving = v,
           ),
           if (error.isNotEmpty)
-            Text(error, style: TextStyle(color: Theme.of(c).colorScheme.error)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: Theme.of(c).colorScheme.error,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        error,
+                        style: TextStyle(color: Theme.of(c).colorScheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
             onPressed: () {
               final owner = db.library.byCode(barcode);
               if (barcode.isNotEmpty &&
@@ -1106,15 +1329,20 @@ class _NutritionPageState extends State<NutritionPage>
       final grams = valid(weight) ?? 0.0;
       final n = f.nutrientsForGrams(grams);
       final serving = f.servingGrams;
+      // Serving-based chips when the label gives a serving size (½/1/2
+      // servings is how people actually eat); plain grams otherwise.
       final quickAmounts = <double>[
-        50,
-        100,
-        150,
-        200,
-        if (serving != null &&
-            serving > 0 &&
-            ![50.0, 100.0, 150.0, 200.0].contains(serving))
+        if (serving != null && serving > 0) ...[
+          serving / 2,
           serving,
+          serving * 2,
+          100,
+        ] else ...[
+          50,
+          100,
+          150,
+          200,
+        ],
       ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1133,10 +1361,17 @@ class _NutritionPageState extends State<NutritionPage>
               children: [
                 for (final amount in quickAmounts)
                   ChoiceChip(
-                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
                     label: Text(
-                      amount == serving
+                      serving != null && amount == serving / 2
+                          ? '${t('½ serving', '半份')} · ${_n(amount)} ${f.unit}'
+                          : serving != null && amount == serving
                           ? '${t('1 serving', '1 份')} · ${_n(amount)} ${f.unit}'
+                          : serving != null && amount == serving * 2
+                          ? '${t('2 servings', '2 份')} · ${_n(amount)} ${f.unit}'
                           : '${_n(amount)} ${f.unit}',
                     ),
                     selected: grams == amount,
@@ -1148,25 +1383,62 @@ class _NutritionPageState extends State<NutritionPage>
               ],
             ),
           ),
-          DropdownButtonFormField<String>(
-            initialValue: meal,
-            items: [
+          if (weight.trim().isNotEmpty && grams <= 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                t('Enter an amount above 0.', '請輸入大於 0 的份量。'),
+                style: TextStyle(color: Theme.of(c).colorScheme.error),
+              ),
+            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
               for (final m in WellnessRepository.meals)
-                DropdownMenuItem(value: m, child: Text(_mealLabel(c, m))),
+                ChoiceChip(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
+                  label: Text(_mealLabel(c, m)),
+                  selected: meal == m,
+                  onSelected: (_) => update(() => meal = m),
+                ),
             ],
-            onChanged: (v) => meal = v ?? meal,
           ),
-          const SizedBox(height: 14),
-          Text(
-            [
-              'kcal',
-              'protein',
-              'carbs',
-              'fat',
-            ].map((k) => '${nutrient(k)} ${_n(n[k]!)}').join('  ·  '),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                _n(n['kcal']!),
+                style: Theme.of(c).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text('kcal', style: Theme.of(c).textTheme.bodySmall),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  'P ${_n(n['protein']!)} · C ${_n(n['carbs']!)} · '
+                  'F ${_n(n['fat']!)} g',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(c).textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
             onPressed: grams <= 0
                 ? null
                 : () => Navigator.pop(
@@ -1182,7 +1454,11 @@ class _NutritionPageState extends State<NutritionPage>
                       fat: n['fat']!,
                     ),
                   ),
-            child: Text(t('Add to log', '加入紀錄')),
+            child: Text(
+              grams <= 0
+                  ? t('Add to log', '加入紀錄')
+                  : '${t('Add', '加入')} · ${_n(n['kcal']!)} kcal',
+            ),
           ),
         ],
       );
@@ -1239,6 +1515,16 @@ class _NutritionPageState extends State<NutritionPage>
     }
   }
 
+  String _barcodeSourceLabel(String key) => switch (key) {
+    'cache' => t('Local library', '本機資料'),
+    'off' => 'Open Food Facts',
+    'offSearch' => t('Open Food Facts search', 'Open Food Facts 搜尋'),
+    'upc' => 'UPCitemdb',
+    'web' => t('Web search', '網頁搜尋'),
+    'nameSearch' => t('Nutrition by name', '以品名查營養素'),
+    _ => key,
+  };
+
   Future<ForgeFood?> barcode(FoodCatalog db) async {
     String raw = '';
     String? value;
@@ -1248,43 +1534,84 @@ class _NutritionPageState extends State<NutritionPage>
         (c, update) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (canScan)
-              Wrap(
+            if (canScan) ...[
+              Row(
                 children: [
-                  FilledButton.icon(
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: Text(t('Scan barcode', '掃描條碼')),
-                    onPressed: () => Navigator.pop(c, 'camera'),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 52),
+                      ),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: Text(t('Scan barcode', '掃描條碼')),
+                      onPressed: () => Navigator.pop(c, 'camera'),
+                    ),
                   ),
-                  TextButton.icon(
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 52),
+                    ),
                     icon: const Icon(Icons.photo_outlined),
                     label: Text(t('Gallery', '相簿')),
                     onPressed: () => Navigator.pop(c, 'photo'),
                   ),
                 ],
               ),
-            field(
-              t('Barcode number', '條碼數字'),
-              raw,
-              (v) => update(() => raw = v.trim()),
-              number: false,
+              const SizedBox(height: 16),
+            ],
+            TextFormField(
+              key: ValueKey('barcode-${raw.isEmpty}'),
+              initialValue: raw,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.search,
+              onChanged: (v) => update(() => raw = v.trim()),
+              onFieldSubmitted: (v) {
+                if (validBarcode(v.trim())) Navigator.pop(c, v.trim());
+              },
+              decoration: InputDecoration(
+                labelText: t('Barcode number', '條碼數字'),
+                hintText: '4710…',
+                suffixIcon: raw.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: t('Clear', '清除'),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => update(() => raw = ''),
+                      ),
+              ),
             ),
+            const SizedBox(height: 12),
             if (raw.isNotEmpty && !validBarcode(raw))
-              Text(
-                t(
-                  'Check EAN or UPC digits and checksum',
-                  '請檢查 EAN 或 UPC 位數及檢查碼',
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    t(
+                      'That doesn’t look like an EAN/UPC code yet — check the digits.',
+                      '這還不像 EAN/UPC 條碼，請檢查數字。',
+                    ),
+                    style: TextStyle(color: Theme.of(c).colorScheme.error),
+                  ),
                 ),
               ),
             FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
               onPressed: validBarcode(raw) ? () => Navigator.pop(c, raw) : null,
               child: Text(t('Look up', '查詢')),
             ),
+            const SizedBox(height: 10),
             Text(
               t(
-                'Only uncached codes go to Open Food Facts.',
-                '僅在本機找不到商品時將條碼送至 Open Food Facts。',
+                'Looked up on this device first; only unknown codes go online.',
+                '先查本機資料；找不到才連線查詢。',
               ),
+              style: Theme.of(c).textTheme.bodySmall,
             ),
           ],
         ),
@@ -1343,30 +1670,28 @@ class _NutritionPageState extends State<NutritionPage>
                     if (c2.mounted) Navigator.pop(c2, r);
                   });
             }
-            String label(String key) => switch (key) {
-              'cache' => t('Local library', '本機資料'),
-              'off' => 'Open Food Facts',
-              'offSearch' => t('Open Food Facts search', 'Open Food Facts 搜尋'),
-              'upc' => 'UPCitemdb',
-              'web' => t('Web search', '網頁搜尋'),
-              'nameSearch' => t('Nutrition by name', '以品名查營養素'),
-              _ => key,
-            };
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const LinearProgressIndicator(),
-                const SizedBox(height: 12),
-                Text(
-                  stage.isEmpty
-                      ? t('Checking product…', '正在查詢商品…')
-                      : '${t('Checking', '查詢中')} ${label(stage)}…',
+                const LinearProgressIndicator(minHeight: 5),
+                const SizedBox(height: 14),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    stage.isEmpty
+                        ? t('Checking product…', '正在查詢商品…')
+                        : '${t('Checking', '查詢中')} '
+                              '${_barcodeSourceLabel(stage)}…',
+                    style: Theme.of(c).textTheme.titleSmall,
+                  ),
                 ),
+                const SizedBox(height: 4),
                 Text(
                   t(
-                    'Not in the database? FORGE searches online by itself.',
-                    '資料庫沒有時，FORGE 會自己上網搜尋。',
+                    'Taiwan data first, then online sources. You confirm before anything is saved.',
+                    '先查台灣資料，再查線上來源；存之前一定由你確認。',
                   ),
+                  style: Theme.of(c).textTheme.bodySmall,
                 ),
               ],
             );
@@ -1397,6 +1722,7 @@ class _NutritionPageState extends State<NutritionPage>
     }
     final triedText = (result?.tried ?? const <String>[])
         .where((k) => k != 'cache')
+        .map(_barcodeSourceLabel)
         .join(' · ');
     final choice = await panel<int>(
       food != null
@@ -1409,17 +1735,46 @@ class _NutritionPageState extends State<NutritionPage>
       (c, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (triedText.isNotEmpty) Text('${t('Searched', '已搜尋')}: $triedText'),
+          if (candidates.isEmpty)
+            Text(
+              result?.status == BarcodeStatus.offline
+                  ? t(
+                      'You can still enter it manually or scan the label below.',
+                      '仍可手動輸入，或掃描下方營養標示。',
+                    )
+                  : t(
+                      'Enter it manually or scan the label — next scan finds it instantly.',
+                      '手動輸入或掃描標示即可，下次掃描馬上找到。',
+                    ),
+              style: Theme.of(c).textTheme.bodyMedium,
+            ),
           if (candidates.isNotEmpty)
             Text(
               t(
-                'Check the values before saving — similar products may differ.',
-                '存之前請確認數值，相似商品可能不同。',
+                'Pick the match — you’ll confirm the values before saving.',
+                '選出符合的商品，存之前會再讓你確認數值。',
+              ),
+              style: Theme.of(c).textTheme.bodyMedium,
+            ),
+          if (triedText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '${t('Searched', '已搜尋')}: $triedText',
+                style: Theme.of(c).textTheme.bodySmall
+                    ?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant),
               ),
             ),
+          const SizedBox(height: 8),
           for (final (i, cand) in candidates.indexed)
             ListTile(
-              title: Text(cand.$2.name),
+              minTileHeight: 58,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                cand.$2.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: Text(
                 [
                   cand.$1,
@@ -1427,17 +1782,25 @@ class _NutritionPageState extends State<NutritionPage>
                   if (cand.$2.kcal100g != null)
                     '${_n(cand.$2.kcal100g!)} kcal/100${cand.$2.unit}',
                 ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(c, i),
             ),
           ListTile(
+            minTileHeight: 52,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.edit_outlined),
             title: Text(t('Manual entry', '手動輸入')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pop(c, candidates.length),
           ),
           if (canScan)
             ListTile(
+              minTileHeight: 52,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.document_scanner_outlined),
               title: Text(t('Label OCR', '標示辨識')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(c, candidates.length + 1),
@@ -1656,7 +2019,21 @@ class _NutritionPageState extends State<NutritionPage>
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
               children: [
-                if (busy) Text(t('In progress…', '處理中…')),
+                if (busy) ...[
+                  // Static bar, not an indeterminate spinner: panels opened
+                  // via guard() keep busy=true the whole time they're up.
+                  Semantics(
+                    label: t('In progress', '處理中'),
+                    child: Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: c.primary.withValues(alpha: .45),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
 
                 Row(
                   children: [
@@ -1669,6 +2046,13 @@ class _NutritionPageState extends State<NutritionPage>
                     ),
                     for (final n in [-1, 1])
                       IconButton(
+                        tooltip: n < 0
+                            ? t('Previous day', '前一天')
+                            : t('Next day', '後一天'),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
                         onPressed: () => setState(
                           () => date = DateTime(
                             date.year,
@@ -1682,15 +2066,23 @@ class _NutritionPageState extends State<NutritionPage>
                       ),
                     IconButton(
                       onPressed: busy ? null : options,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       tooltip: t('Tools & database', '工具與資料庫'),
                       icon: const Icon(Icons.tune),
                     ),
                   ],
                 ),
-                TextButton.icon(
-                  onPressed: busy ? null : () => guard(_mealTemplates),
-                  icon: const Icon(Icons.bookmarks_outlined),
-                  label: Text(t('Meal templates', '餐點範本')),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: busy ? null : () => guard(_mealTemplates),
+                    icon: const Icon(Icons.bookmarks_outlined),
+                    label: Text(t('Meal templates', '餐點範本')),
+                  ),
                 ),
                 Material(
                   color: surface,
@@ -1700,9 +2092,12 @@ class _NutritionPageState extends State<NutritionPage>
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.search),
-                    title: Text(t('Search foods', '搜尋食品')),
+                    minTileHeight: 54,
+                    leading: Icon(Icons.search, color: c.onSurfaceVariant),
+                    title: Text(
+                      t('Search foods', '搜尋食品'),
+                      style: TextStyle(color: c.onSurfaceVariant),
+                    ),
                     onTap: busy ? null : () => add(0),
                   ),
                 ),
@@ -1728,18 +2123,27 @@ class _NutritionPageState extends State<NutritionPage>
                             splashColor: Colors.transparent,
                             highlightColor: Colors.transparent,
                             onTap: busy ? null : () => add(a.$3),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                              child: Column(
-                                children: [
-                                  Icon(a.$1, color: c.primary, size: 20),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    a.$2,
-                                    style: theme.textTheme.bodySmall,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 64),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 11,
+                                  horizontal: 4,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(a.$1, color: c.primary, size: 20),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      a.$2,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -1774,6 +2178,9 @@ class _NutritionPageState extends State<NutritionPage>
                                       fontSize: 35,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -1.2,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -1791,10 +2198,12 @@ class _NutritionPageState extends State<NutritionPage>
                                     builder: (_) {
                                       final left = goal.kcal - total.kcal;
                                       final over = left < 0;
+                                      final isToday =
+                                          day == dayKey(DateTime.now());
                                       return Text(
                                         over
-                                            ? '${_n(-left)} ${t('kcal over today', 'kcal 今日超出')}'
-                                            : '${_n(left)} ${t('kcal left today', 'kcal 今日剩餘')}',
+                                            ? '${_n(-left)} ${isToday ? t('kcal over today', 'kcal 今日超出') : t('kcal over', 'kcal 超出')}'
+                                            : '${_n(left)} ${isToday ? t('kcal left today', 'kcal 今日剩餘') : t('kcal left', 'kcal 剩餘')}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.labelLarge
@@ -1818,28 +2227,47 @@ class _NutritionPageState extends State<NutritionPage>
                                   ? 0.0
                                   : total.kcal / goal.kcal,
                             ),
-                            builder: (ctx, v, _) => SizedBox(
-                              width: 96,
-                              height: 96,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  SizedBox.expand(
-                                    child: CircularProgressIndicator(
-                                      value: v.clamp(0.0, 1.0).toDouble(),
-                                      strokeWidth: 8,
-                                      color: c.primary,
-                                      backgroundColor: c.outlineVariant,
+                            builder: (ctx, v, _) => Semantics(
+                              container: true,
+                              excludeSemantics: true,
+                              label: goal == null
+                                  ? '${_n(total.kcal)} kcal'
+                                  : '${_n(total.kcal)} / ${_n(goal.kcal)} kcal'
+                                        ' · ${(v * 100).round()}%',
+                              child: SizedBox(
+                                width: 96,
+                                height: 96,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    SizedBox.expand(
+                                      child: CircularProgressIndicator(
+                                        value: v.clamp(0.0, 1.0).toDouble(),
+                                        strokeWidth: 8,
+                                        strokeCap: StrokeCap.round,
+                                        color:
+                                            goal != null &&
+                                                total.kcal > goal.kcal
+                                            ? c.error
+                                            : c.primary,
+                                        backgroundColor: c.outlineVariant
+                                            .withValues(alpha: .55),
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    goal == null
-                                        ? '—'
-                                        : '${(v * 100).round()}%',
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ],
+                                    Text(
+                                      goal == null
+                                          ? '—'
+                                          : '${(v * 100).round()}%',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -1890,6 +2318,9 @@ class _NutritionPageState extends State<NutritionPage>
                                       style: const TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w700,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -1928,8 +2359,12 @@ class _NutritionPageState extends State<NutritionPage>
                                           : (m.$2 / m.$4!)
                                                 .clamp(0.0, 1.0)
                                                 .toDouble(),
-                                      color: Color(m.$3),
-                                      backgroundColor: c.outlineVariant,
+                                      minHeight: 5,
+                                      color: m.$4 != null && m.$2 > m.$4!
+                                          ? c.error
+                                          : Color(m.$3),
+                                      backgroundColor: c.outlineVariant
+                                          .withValues(alpha: .55),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                   ),
@@ -1961,11 +2396,17 @@ class _NutritionPageState extends State<NutritionPage>
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 52),
+                          ),
                           onPressed: busy ? null : () => _targets(wizard: true),
                           icon: const Icon(Icons.auto_awesome, size: 18),
                           label: Text(t('Create nutrition plan', '建立營養計畫')),
                         ),
                         TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
                           onPressed: busy ? null : () => _targets(),
                           child: Text(t('Set targets manually', '手動設定目標')),
                         ),
@@ -1979,18 +2420,41 @@ class _NutritionPageState extends State<NutritionPage>
                 Row(
                   children: [
                     Expanded(
+                      flex: 2,
                       child: Text(
                         t('Food log', '飲食紀錄'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
-                    TextButton(
-                      onPressed: _recent,
-                      child: Text(t('Recent', '最近')),
+                    Flexible(
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: _recent,
+                        child: Text(
+                          t('Recent', '最近'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                    TextButton(
-                      onPressed: () => _edit(),
-                      child: Text(t('Manual', '手動')),
+                    Flexible(
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () => _edit(),
+                        child: Text(
+                          t('Manual', '手動'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -2072,8 +2536,8 @@ class _NutritionPageState extends State<NutritionPage>
                                                       Text(
                                                         list.isEmpty
                                                             ? t(
-                                                                'Nothing yet · tap to add',
-                                                                '尚未記錄 · 點按新增',
+                                                                'Tap to add',
+                                                                '點按新增',
                                                               )
                                                             : t(
                                                                 '${list.length} ${list.length == 1 ? 'item' : 'items'}',
@@ -2111,39 +2575,62 @@ class _NutritionPageState extends State<NutritionPage>
                                           ),
                                         ),
                                       ),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            '${_n(sum((x) => x.kcal))} kcal',
-                                            style: list.isEmpty
-                                                ? theme.textTheme.bodySmall
-                                                : theme.textTheme.titleSmall
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                          ),
-                                          if (list.isNotEmpty)
+                                      Flexible(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
                                             Text(
-                                              t(
-                                                'P ${_n(sum((x) => x.protein))} · '
-                                                    'C ${_n(sum((x) => x.carbs))} · '
-                                                    'F ${_n(sum((x) => x.fat))} g',
-                                                '蛋白 ${_n(sum((x) => x.protein))} · '
-                                                    '碳水 ${_n(sum((x) => x.carbs))} · '
-                                                    '脂肪 ${_n(sum((x) => x.fat))} g',
-                                              ),
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                    color: c.onSurfaceVariant,
-                                                  ),
+                                              '${_n(sum((x) => x.kcal))} kcal',
+                                              maxLines: 1,
+                                              style:
+                                                  (list.isEmpty
+                                                          ? theme
+                                                                .textTheme
+                                                                .bodySmall
+                                                          : theme
+                                                                .textTheme
+                                                                .titleSmall
+                                                                ?.copyWith(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ))
+                                                      ?.copyWith(
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                      ),
                                             ),
-                                        ],
+                                            if (list.isNotEmpty)
+                                              Text(
+                                                t(
+                                                  'P ${_n(sum((x) => x.protein))} · '
+                                                      'C ${_n(sum((x) => x.carbs))} · '
+                                                      'F ${_n(sum((x) => x.fat))} g',
+                                                  '蛋白 ${_n(sum((x) => x.protein))} · '
+                                                      '碳水 ${_n(sum((x) => x.carbs))} · '
+                                                      '脂肪 ${_n(sum((x) => x.fat))} g',
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                      color: c.onSurfaceVariant,
+                                                    ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
                                       IconButton(
+                                        tooltip:
+                                            '${t('Add to', '加入')} '
+                                            '${_mealLabel(context, m)}',
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
                                         onPressed: busy
                                             ? null
                                             : () => add(0, m),
@@ -2158,9 +2645,12 @@ class _NutritionPageState extends State<NutritionPage>
                                 ),
                               ),
                               AnimatedSize(
+                                // 1ms, not zero: a zero-duration
+                                // AnimatedSize re-dirties itself in layout
+                                // when a swipe removes a row.
                                 duration:
                                     MediaQuery.disableAnimationsOf(context)
-                                    ? Duration.zero
+                                    ? const Duration(milliseconds: 1)
                                     : const Duration(milliseconds: 260),
                                 curve: Curves.easeOutCubic,
                                 alignment: Alignment.topCenter,
@@ -2203,17 +2693,31 @@ class _NutritionPageState extends State<NutritionPage>
                                               onDismissed: (_) =>
                                                   _swipeDelete(f),
                                               child: ListTile(
-                                                dense: true,
+                                                minTileHeight: 58,
                                                 contentPadding:
                                                     const EdgeInsets.only(
                                                       left: 12,
                                                     ),
-                                                title: Text(f.name),
+                                                title: Text(
+                                                  f.name,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
                                                 subtitle: Text(
                                                   '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                                 onTap: () => _edit(f),
                                                 trailing: IconButton(
+                                                  tooltip: t('Delete', '刪除'),
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        minWidth: 44,
+                                                        minHeight: 44,
+                                                      ),
                                                   icon: const Icon(
                                                     Icons.delete_outline,
                                                     size: 19,
@@ -2263,12 +2767,20 @@ class _RecentFoodDialog extends StatefulWidget {
 
 class _RecentFoodDialogState extends State<_RecentFoodDialog> {
   String query = '';
+  final controller = TextEditingController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final matches = widget.entries
         .where((f) => f.name.toLowerCase().contains(query.trim().toLowerCase()))
         .toList();
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(tr(context, 'Recent foods', '最近食品')),
       content: SizedBox(
         width: 440,
@@ -2277,9 +2789,26 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
               decoration: InputDecoration(
                 hintText: tr(context, 'Search logged foods', '搜尋已紀錄食品'),
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: tr(context, 'Clear search', '清除搜尋'),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                          query = '';
+                          controller.clear();
+                        }),
+                      ),
               ),
               onChanged: (v) => setState(() => query = v),
             ),
@@ -2290,21 +2819,47 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
                 children: [
                   if (matches.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        tr(
-                          context,
-                          'No matching foods. Log food manually first.',
-                          '沒有符合食品，請先手動新增。',
-                        ),
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.history,
+                            size: 28,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            query.trim().isEmpty
+                                ? tr(
+                                    context,
+                                    'Nothing logged yet. Add a food and it will show up here.',
+                                    '還沒有紀錄。新增食品後會出現在這裡。',
+                                  )
+                                : tr(
+                                    context,
+                                    'No matches for “$query”.',
+                                    '查無「$query」。',
+                                  ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
                     ),
                   for (final f in matches)
                     ListTile(
+                      minTileHeight: 56,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(f.name),
+                      title: Text(
+                        f.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
                         '${_n(f.kcal)} kcal · P ${_n(f.protein)} g',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       onTap: () => Navigator.pop(context, f),
                       trailing: const Icon(Icons.chevron_right),
@@ -2344,6 +2899,7 @@ class _FoodDialogState extends State<_FoodDialog> {
     widget.existing?.fat,
   ].map((v) => TextEditingController(text: v == null ? '' : _n(v))).toList();
   late String meal = widget.existing?.meal ?? 'Breakfast';
+  double? multiplier;
   @override
   void dispose() {
     name.dispose();
@@ -2355,6 +2911,7 @@ class _FoodDialogState extends State<_FoodDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
     title: Text(
       tr(
         context,
@@ -2370,6 +2927,8 @@ class _FoodDialogState extends State<_FoodDialog> {
           children: [
             TextFormField(
               controller: name,
+              autofocus: widget.existing == null,
+              textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: tr(context, 'Food name', '食品名稱'),
               ),
@@ -2379,6 +2938,7 @@ class _FoodDialogState extends State<_FoodDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: meal,
               decoration: InputDecoration(labelText: tr(context, 'Meal', '餐別')),
               items: WellnessRepository.meals
@@ -2399,10 +2959,15 @@ class _FoodDialogState extends State<_FoodDialog> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    for (final multiplier in [0.5, 1.0, 1.5, 2.0])
-                      ActionChip(
-                        label: Text('× $multiplier'),
-                        onPressed: () {
+                    for (final m in [0.5, 1.0, 1.5, 2.0])
+                      ChoiceChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        label: Text('× $m'),
+                        selected: multiplier == m,
+                        onSelected: (_) {
                           final original = widget.existing!;
                           final amounts = [
                             original.kcal,
@@ -2410,10 +2975,12 @@ class _FoodDialogState extends State<_FoodDialog> {
                             original.carbs,
                             original.fat,
                           ];
-                          for (var i = 0; i < values.length; i++) {
-                            values[i].text = (amounts[i] * multiplier)
-                                .toStringAsFixed(2);
-                          }
+                          setState(() {
+                            multiplier = m;
+                            for (var i = 0; i < values.length; i++) {
+                              values[i].text = _n(amounts[i] * m);
+                            }
+                          });
                         },
                       ),
                   ],
@@ -2432,7 +2999,13 @@ class _FoodDialogState extends State<_FoodDialog> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: InputDecoration(labelText: item.$2),
+                  textInputAction: item.$1 == 3
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: item.$2,
+                    suffixText: item.$1 == 0 ? 'kcal' : 'g',
+                  ),
                   validator: (v) {
                     final x = double.tryParse(v ?? '');
                     return x == null ||
@@ -2502,6 +3075,7 @@ class _TargetsDialogState extends State<_TargetsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
     title: Text(tr(context, 'Review & apply targets', '確認並套用目標')),
     content: Form(
       key: form,

@@ -86,35 +86,52 @@ class _ExercisePageState extends State<ExercisePage> {
     }
   }
 
-  Future<void> _archive(Exercise exercise) async {
+  void _archive(Exercise exercise) {
     final strings = ForgeStrings.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(strings.archivePrompt),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(strings.archive),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
     try {
       repository.archive(exercise.id);
       setState(_reload);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ForgeStrings.of(context).saveError)),
-        );
-      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.saveError)));
+      return;
     }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text(
+            '${movementLabel(context, exercise.id, exercise.name)} · '
+            '${tr(context, 'Archived', '已封存')}',
+          ),
+          action: SnackBarAction(
+            label: tr(context, 'Undo', '復原'),
+            onPressed: () {
+              try {
+                repository.save(
+                  Exercise(
+                    id: exercise.id,
+                    name: exercise.name,
+                    measurement: exercise.measurement,
+                    equipment: exercise.equipment,
+                    archived: false,
+                    muscle: exercise.muscle,
+                    favorite: exercise.favorite,
+                  ),
+                );
+                if (mounted) setState(_reload);
+              } catch (_) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(strings.saveError)));
+                }
+              }
+            },
+          ),
+        ),
+      );
   }
 
   /// Exercise detail: recent finished sessions with their best set.
@@ -202,7 +219,6 @@ class _ExercisePageState extends State<ExercisePage> {
                   for (final (session, best, done) in sessions)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      dense: true,
                       title: Text(
                         MaterialLocalizations.of(sheetContext)
                             .formatMediumDate(session.startedAt.toLocal()),
@@ -217,7 +233,12 @@ class _ExercisePageState extends State<ExercisePage> {
                       trailing: Text(
                         '${tr(sheetContext, 'Best', '最佳')} '
                         '${_bestSetLabel(strings, best)}',
-                        style: Theme.of(sheetContext).textTheme.titleSmall,
+                        style: Theme.of(sheetContext).textTheme.titleSmall
+                            ?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                       ),
                     ),
               ],
@@ -293,6 +314,7 @@ class _ExercisePageState extends State<ExercisePage> {
               child: TextField(
                 controller: searchController,
                 textInputAction: TextInputAction.search,
+                onSubmitted: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
                   labelText: strings.searchExercises,
                   prefixIcon: const Icon(Icons.search),
@@ -311,20 +333,57 @@ class _ExercisePageState extends State<ExercisePage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final count = Text(
+                    '${filtered.length} / ${items.length}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  );
+                  final repair = TextButton(
                     onPressed: _addCommon,
-                    child: Text(tr(context, 'Repair catalog', '修復動作庫')),
-                  ),
-                  FilledButton(
+                    child: Text(
+                      tr(context, 'Repair catalog', '修復動作庫'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                  final add = FilledButton(
                     onPressed: _edit,
-                    child: Text(strings.addExercise),
-                  ),
-                ],
+                    child: Text(
+                      strings.addExercise,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                  if (bounds.maxWidth < 340 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 19) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            count,
+                            const Spacer(),
+                            Flexible(child: repair),
+                          ],
+                        ),
+                        add,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      count,
+                      const Spacer(),
+                      Flexible(child: repair),
+                      const SizedBox(width: 8),
+                      Flexible(child: add),
+                    ],
+                  );
+                },
               ),
             ),
             Padding(
@@ -334,6 +393,10 @@ class _ExercisePageState extends State<ExercisePage> {
                 child: Row(
                   children: [
                     FilterChip(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 11,
+                      ),
                       label: Text(tr(context, 'Favorites', '收藏')),
                       selected: favoritesOnly,
                       onSelected: (v) => setState(() => favoritesOnly = v),
@@ -341,6 +404,10 @@ class _ExercisePageState extends State<ExercisePage> {
                     const SizedBox(width: 8),
                     for (final m in muscles) ...[
                       ChoiceChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text(gearLabel(context, m)),
                         selected: m == muscleFilter,
                         onSelected: (_) => setState(() => muscleFilter = m),
@@ -353,47 +420,35 @@ class _ExercisePageState extends State<ExercisePage> {
             ),
             if (equipmentOptions.length > 1)
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: equipmentFilter,
-                  decoration: InputDecoration(
-                    labelText: tr(context, 'Equipment', '器材'),
-                  ),
-                  items: equipmentOptions
-                      .map(
-                        (e) => DropdownMenuItem(
-                          value: e,
-                          child: Row(
-                            children: [
-                              EquipmentIcon(e, size: 20),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  gearLabel(context, e),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final e in equipmentOptions) ...[
+                        ChoiceChip(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 11,
                           ),
+                          avatar: e == 'All'
+                              ? null
+                              : EquipmentIcon(e, size: 18),
+                          label: Text(
+                            e == 'All'
+                                ? tr(context, 'All equipment', '所有器材')
+                                : gearLabel(context, e),
+                          ),
+                          selected: e == equipmentFilter,
+                          onSelected: (_) =>
+                              setState(() => equipmentFilter = e),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => equipmentFilter = v);
-                  },
+                        const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${filtered.length} / ${items.length} ${tr(context, "exercises", "個動作")}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ),
             Expanded(
               child: filtered.isEmpty
                   ? Center(
@@ -420,59 +475,97 @@ class _ExercisePageState extends State<ExercisePage> {
                       ),
                     )
                   : ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final exercise = filtered[index];
-                        return ListTile(
-                          leading: EquipmentIcon(
-                            exercise.equipment,
-                            exerciseId: exercise.id,
+                        return Dismissible(
+                          key: ValueKey('exercise-${exercise.id}'),
+                          direction: DismissDirection.endToStart,
+                          movementDuration:
+                              MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          resizeDuration:
+                              MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 20),
+                            color: Theme.of(context).colorScheme.error
+                                .withValues(alpha: .12),
+                            child: Icon(
+                              Icons.archive_outlined,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
-                          title: Text(
-                            movementLabel(context, exercise.id, exercise.name),
-                          ),
-                          subtitle: Text(
-                            [
-                              if (exercise.muscle.isNotEmpty)
-                                gearLabel(context, exercise.muscle),
-                              if (exercise.equipment.isNotEmpty)
-                                gearLabel(context, exercise.equipment),
-                              _measurementLabel(strings, exercise.measurement),
-                            ].join(' · '),
-                          ),
-                          onTap: () => _showDetail(exercise),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: tr(context, 'Favorite', '收藏'),
-                                icon: Icon(
-                                  exercise.favorite
-                                      ? Icons.star
-                                      : Icons.star_border,
+                          onDismissed: (_) => _archive(exercise),
+                          child: ListTile(
+                            leading: EquipmentIcon(
+                              exercise.equipment,
+                              exerciseId: exercise.id,
+                            ),
+                            title: Text(
+                              movementLabel(
+                                context,
+                                exercise.id,
+                                exercise.name,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                if (exercise.muscle.isNotEmpty)
+                                  gearLabel(context, exercise.muscle),
+                                if (exercise.equipment.isNotEmpty)
+                                  gearLabel(context, exercise.equipment),
+                                _measurementLabel(
+                                  strings,
+                                  exercise.measurement,
                                 ),
-                                onPressed: () {
-                                  try {
-                                    repository.setFavorite(
-                                      exercise.id,
-                                      !exercise.favorite,
-                                    );
-                                    setState(_reload);
-                                  } catch (_) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(strings.saveError),
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                tooltip: strings.archive,
-                                icon: const Icon(Icons.archive_outlined),
-                                onPressed: () => _archive(exercise),
-                              ),
-                            ],
+                              ].join(' · '),
+                            ),
+                            onTap: () => _showDetail(exercise),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: exercise.favorite
+                                      ? tr(context, 'Remove favorite', '取消收藏')
+                                      : tr(context, 'Favorite', '收藏'),
+                                  icon: Icon(
+                                    exercise.favorite
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: exercise.favorite
+                                        ? Theme.of(context).colorScheme.primary
+                                        : null,
+                                  ),
+                                  onPressed: () {
+                                    try {
+                                      repository.setFavorite(
+                                        exercise.id,
+                                        !exercise.favorite,
+                                      );
+                                      setState(_reload);
+                                    } catch (_) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            SnackBar(
+                                              content: Text(strings.saveError),
+                                            ),
+                                          );
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: strings.archive,
+                                  icon: const Icon(Icons.archive_outlined),
+                                  onPressed: () => _archive(exercise),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -610,16 +703,21 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
                     ? s.requiredField
                     : null,
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: equipment,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(labelText: s.equipment),
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: muscle,
+                textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: tr(context, 'Primary muscle', '主要肌群'),
                 ),
               ),
+              const SizedBox(height: 12),
               DropdownButtonFormField<ExerciseMeasurement>(
                 initialValue: measurement,
                 decoration: InputDecoration(labelText: s.measurement),

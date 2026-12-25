@@ -91,20 +91,43 @@ class _WarmupSheetState extends State<_WarmupSheet> {
         top: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .83,
+            maxHeight: (MediaQuery.sizeOf(context).height - inset) * .92,
           ),
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                tr(context, 'Warm-up generator', '暖身組生成器'),
+                tr(context, 'Warm-up sets', '暖身組'),
                 style: theme.textTheme.headlineSmall,
               ),
               const SizedBox(height: 4),
               Text(widget.exerciseName, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 16),
-              field(weight, tr(context, 'Working weight (kg)', '正式組重量 (kg)')),
+              Row(
+                children: [
+                  Expanded(
+                    child: field(
+                      weight,
+                      tr(context, 'Working weight (kg)', '正式組重量 (kg)'),
+                    ),
+                  ),
+                  for (final step in const [-2.5, 2.5])
+                    IconButton(
+                      tooltip: step < 0 ? '−2.5 kg' : '+2.5 kg',
+                      icon: Icon(step < 0 ? Icons.remove : Icons.add),
+                      onPressed: () {
+                        final current = double.tryParse(weight.text.trim());
+                        final next = ((current ?? 0) + step).clamp(0, 1000000);
+                        setState(
+                          () => weight.text = next == next.roundToDouble()
+                              ? next.toInt().toString()
+                              : '$next',
+                        );
+                      },
+                    ),
+                ],
+              ),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (_, b) => b.maxWidth < 310
@@ -139,23 +162,24 @@ class _WarmupSheetState extends State<_WarmupSheet> {
                         ],
                       ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                tr(
-                  context,
-                  'Set the actual empty-bar / machine minimum and available increment.',
-                  '請設定器材的空槓／最低重量及可用重量增量。',
-                ),
-                style: theme.textTheme.bodySmall,
-              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 8,
                 children: [
                   for (final p in [...warmupProfiles.keys, 'Custom'])
                     ChoiceChip(
-                      label: Text(p),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 11,
+                      ),
+                      label: Text(switch (p) {
+                        'Quick' => tr(context, 'Quick', '快速'),
+                        'Standard' => tr(context, 'Standard', '標準'),
+                        'Heavy ramp' => tr(context, 'Heavy ramp', '大重量'),
+                        'HIT' => tr(context, 'HIT', '高強度'),
+                        _ => tr(context, 'Custom', '自訂'),
+                      }),
                       selected: profile == p,
                       onSelected: (_) => setState(() => profile = p),
                     ),
@@ -197,24 +221,37 @@ class _WarmupSheetState extends State<_WarmupSheet> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  title: Text('${r.kg} kg × ${r.reps}'),
-                  trailing: Text('${r.percent}%'),
+                  title: Text(
+                    '${r.kg} kg × ${r.reps}',
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  trailing: Text(
+                    '${r.percent}%',
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               Text(
                 tr(
                   context,
-                  'Percentages refer to working weight, not 1RM. Rounded loads may differ. Keep warm-ups easy; use the 95% step only if needed, and reduce reps for very heavy working sets.',
-                  '百分比以正式組重量為基準，並非 1RM；取整後可能不同。暖身應遠離力竭，95% 組僅在需要時使用，低次數大重量正式組應降低暖身次數。',
+                  'Percentages are of working weight. Keep warm-ups easy.',
+                  '百分比以正式組重量為基準，暖身保持輕鬆。',
                 ),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              FilledButton(
-                onPressed: error != null || rows.isEmpty
-                    ? null
-                    : () => Navigator.pop(context, rows),
-                child: Text(
-                  '${tr(context, 'Insert', '插入')} ${rows.length} ${tr(context, 'warm-up sets', '組暖身')}',
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: error != null || rows.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, rows),
+                  child: Text(
+                    '${tr(context, 'Insert', '插入')} ${rows.length} ${tr(context, 'warm-up sets', '組暖身')}',
+                  ),
                 ),
               ),
             ],

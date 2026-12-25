@@ -4,6 +4,75 @@ import 'exercise_assets.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+/// Which layer of the icon fallback chain an exercise resolves to.
+///
+/// 1. [familyAsset]: movement-family PNG mapped from the catalog ID.
+/// 2. [genericAsset]: equipment-generic PNG (barbell, dumbbell, ...).
+/// 3. [vector]: drawn category glyph — Smith machine, grip trainer, trap
+///    bar, "Other", and any unknown/custom equipment land here, so a custom
+///    movement never renders blank.
+enum ExerciseIconKind { familyAsset, genericAsset, vector }
+
+/// The resolved icon strategy for one exercise/equipment pair. [asset] is
+/// the primary PNG stem under `assets/exercise_icons/`; [fallbackAsset] is
+/// the equipment-generic stem tried if the family PNG fails to load, before
+/// giving up to the [vectorKey] glyph.
+class ExerciseIconResolution {
+  const ExerciseIconResolution({
+    required this.kind,
+    required this.vectorKey,
+    this.asset,
+    this.fallbackAsset,
+  });
+  final ExerciseIconKind kind;
+  final String? asset;
+  final String? fallbackAsset;
+  final String vectorKey;
+
+  /// True when some layer will draw something readable.
+  bool get isReadable =>
+      (asset?.isNotEmpty ?? false) || kind == ExerciseIconKind.vector;
+}
+
+String _iconKey(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'[ _-]'), '');
+
+String? _genericAsset(String key) => switch (key) {
+  'barbell' || '槓鈴' => 'generic_barbell',
+  'dumbbell' || '啞鈴' => 'generic_dumbbell',
+  'cable' || '滑輪' || '繩索' => 'generic_cable',
+  'kettlebell' || '壺鈴' => 'generic_kettlebell',
+  'machine' || '固定器械' || '器械' => 'generic_machine',
+  'resistanceband' || 'band' || '彈力帶' => 'generic_band',
+  'bodyweight' || '徒手' || '自重' => 'generic_bodyweight',
+  _ => null,
+};
+
+/// Resolve [name] (equipment label, English or Traditional Chinese) plus an
+/// optional catalog [exerciseId] to a non-empty icon strategy. Unknown IDs
+/// and unknown equipment degrade one layer at a time instead of failing.
+ExerciseIconResolution resolveExerciseIcon(String name, {String? exerciseId}) {
+  final key = _iconKey(name);
+  final generic = _genericAsset(key);
+  final family = exerciseAssets[exerciseId?.trim().toLowerCase()];
+  if (family != null) {
+    return ExerciseIconResolution(
+      kind: ExerciseIconKind.familyAsset,
+      asset: family,
+      fallbackAsset: generic,
+      vectorKey: key,
+    );
+  }
+  if (generic != null) {
+    return ExerciseIconResolution(
+      kind: ExerciseIconKind.genericAsset,
+      asset: generic,
+      vectorKey: key,
+    );
+  }
+  return ExerciseIconResolution(kind: ExerciseIconKind.vector, vectorKey: key);
+}
+
 class ExerciseIcon extends StatelessWidget {
   const ExerciseIcon(
     this.name, {
@@ -19,53 +88,54 @@ class ExerciseIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final key = name.trim().toLowerCase().replaceAll(RegExp(r'[ _-]'), '');
     final color = IconTheme.of(context).color ?? colors.onSurfaceVariant;
-    final specific = exerciseAssets[exerciseId?.toLowerCase()];
-    final asset =
-        specific ??
-        switch (key) {
-          'barbell' || '槓鈴' => 'generic_barbell',
-          'dumbbell' || '啞鈴' => 'generic_dumbbell',
-          'cable' || '滑輪' || '繩索' => 'generic_cable',
-          'kettlebell' || '壺鈴' => 'generic_kettlebell',
-          'machine' || '固定器械' || '器械' => 'generic_machine',
-          'resistanceband' || 'band' || '彈力帶' => 'generic_band',
-          'bodyweight' || '徒手' || '自重' => 'generic_bodyweight',
-          _ => null,
-        };
+    final resolved = resolveExerciseIcon(name, exerciseId: exerciseId);
+
+    Widget vector() => switch (resolved.vectorKey) {
+      '' || 'all' || '全部' => Icon(Icons.grid_view_rounded, size: size),
+      'bodyweight' || '徒手' || '自重' => Icon(Icons.accessibility_new, size: size),
+      'other' || '其他' => Icon(Icons.category_outlined, size: size),
+      _ => CustomPaint(painter: _Gear(resolved.vectorKey, color)),
+    };
+    Widget png(String stem, Widget Function() onError) => Image.asset(
+      'assets/exercise_icons/$stem.png',
+      fit: BoxFit.contain,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
+      excludeFromSemantics: true,
+      // A missing/corrupt PNG degrades to the next layer, never a blank
+      // box or a crash: family -> equipment generic -> vector glyph.
+      errorBuilder: (_, _, _) => onError(),
+    );
+    final fallback = resolved.fallbackAsset;
+    final glyph = switch (resolved.asset) {
+      null => vector(),
+      final stem when fallback != null => png(
+        stem,
+        () => png(fallback, vector),
+      ),
+      final stem => png(stem, vector),
+    };
+
+    // The label must stay readable even for the empty "all equipment"
+    // filter and for custom equipment names typed by the user.
+    final trimmed = name.trim();
     return Semantics(
-      label: gearLabel(context, name),
+      container: true,
+      label: trimmed.isEmpty
+          ? gearLabel(context, 'All')
+          : gearLabel(context, trimmed),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          SizedBox.square(
-            dimension: size,
-            child: asset != null
-                ? Image.asset(
-                    'assets/exercise_icons/$asset.png',
-                    fit: BoxFit.contain,
-                    color: color,
-                    colorBlendMode: BlendMode.srcIn,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) =>
-                        CustomPaint(painter: _Gear(key, color)),
-                  )
-                : switch (key) {
-                    '' || 'all' => Icon(Icons.grid_view_rounded, size: size),
-                    'bodyweight' ||
-                    '徒手' ||
-                    '自重' => Icon(Icons.accessibility_new, size: size),
-                    'other' ||
-                    '其他' => Icon(Icons.category_outlined, size: size),
-                    _ => CustomPaint(painter: _Gear(key, color)),
-                  },
-          ),
+          SizedBox.square(dimension: size, child: glyph),
           if (favorite)
             Positioned(
               right: -6,
               top: -6,
-              child: Icon(Icons.star, size: 14, color: colors.primary),
+              child: ExcludeSemantics(
+                child: Icon(Icons.star, size: 14, color: colors.primary),
+              ),
             ),
         ],
       ),

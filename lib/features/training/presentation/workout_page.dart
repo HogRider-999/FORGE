@@ -20,16 +20,15 @@ import 'equipment_icon.dart';
 part 'workout_history_page.dart';
 part 'workout_set_table.dart';
 
-String setTypeLabel(BuildContext c, TrainingSetType type) =>
-    tr(c, type.name, switch (type) {
-      TrainingSetType.working => '正式組',
-      TrainingSetType.warmup => '暖身組',
-      TrainingSetType.top => '頂組',
-      TrainingSetType.backoff => '回退組',
-      TrainingSetType.drop => '遞減組',
-      TrainingSetType.restPause => '休息暫停組',
-      TrainingSetType.cluster => '叢集組',
-    });
+String setTypeLabel(BuildContext c, TrainingSetType type) => switch (type) {
+  TrainingSetType.working => tr(c, 'Working set', '正式組'),
+  TrainingSetType.warmup => tr(c, 'Warm-up set', '暖身組'),
+  TrainingSetType.top => tr(c, 'Top set', '頂組'),
+  TrainingSetType.backoff => tr(c, 'Back-off set', '回退組'),
+  TrainingSetType.drop => tr(c, 'Drop set', '遞減組'),
+  TrainingSetType.restPause => tr(c, 'Rest-pause set', '休息暫停組'),
+  TrainingSetType.cluster => tr(c, 'Cluster set', '叢集組'),
+};
 
 /// Elapsed workout time, always derived from the persisted [startedAt]
 /// timestamp so backgrounding or reloading never drifts. Ticks on its own
@@ -76,7 +75,9 @@ class _ElapsedClockState extends State<_ElapsedClock>
     String two(int n) => n.toString().padLeft(2, '0');
     return Text(
       '${two(seconds ~/ 3600)}:${two((seconds ~/ 60) % 60)}:${two(seconds % 60)}',
-      style: widget.style,
+      style: widget.style?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
   }
 }
@@ -230,6 +231,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
     );
     if (mounted && selected != null && selected.isNotEmpty) {
       _run(() => controller.addExercise(session.id, selected.first.id));
+      final added = controller.exercises(session.id).lastOrNull;
+      if (added != null && controller.sets(added.id).isEmpty) {
+        _appendSet(added);
+      }
       setState(() {
         focusIndex = controller.exercises(session.id).length - 1;
         focusSetIndex = 0;
@@ -464,16 +469,100 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
+  WorkoutSet _withPrevious(
+    WorkoutSet set,
+    WorkoutSet prior, {
+    required bool overwrite,
+  }) => WorkoutSet(
+    id: set.id,
+    loadKg: overwrite ? prior.loadKg : set.loadKg ?? prior.loadKg,
+    repetitions: overwrite
+        ? prior.repetitions
+        : set.repetitions ?? prior.repetitions,
+    durationSeconds: overwrite
+        ? prior.durationSeconds
+        : set.durationSeconds ?? prior.durationSeconds,
+    distanceMeters: overwrite
+        ? prior.distanceMeters
+        : set.distanceMeters ?? prior.distanceMeters,
+    completed: set.completed,
+    type: set.type,
+    rir: set.rir,
+    rpe: set.rpe,
+    failure: set.failure,
+    technique: set.technique,
+    note: set.note,
+  );
+
+  /// Copy last time's result into this set in one tap.
+  void _fillPrevious(WorkoutExercise exercise, int index, WorkoutSet set) {
+    final sets = controller.sets(exercise.id);
+    final latest = sets.where((v) => v.id == set.id).firstOrNull;
+    if (latest == null || latest.completed) return;
+    final prior = _comparable(exercise, sets, index);
+    if (prior == null) return;
+    if (widget.database.preference('haptic_enabled') != 'false') {
+      HapticFeedback.selectionClick();
+    }
+    _run(
+      () => controller.updateSet(_withPrevious(latest, prior, overwrite: true)),
+    );
+  }
+
+  /// Delete now, offer Undo — no confirmation dialog in the way.
+  void _removeSetWithUndo(WorkoutExercise exercise, WorkoutSet set, int index) {
+    final latest = controller
+        .sets(exercise.id)
+        .where((v) => v.id == set.id)
+        .firstOrNull;
+    if (latest == null) return;
+    _run(() => controller.removeSet(exercise.id, latest.id));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text(tr(context, 'Set deleted', '已刪除組別')),
+          action: SnackBarAction(
+            label: tr(context, 'Undo', '復原'),
+            onPressed: () => _run(() {
+              controller.addSet(exercise.id, latest);
+              final count = controller.sets(exercise.id).length;
+              controller.moveSet(
+                exercise.id,
+                latest.id,
+                index.clamp(0, count - 1),
+              );
+            }),
+          ),
+        ),
+      );
+  }
+
   void _toggleComplete(WorkoutExercise exercise, WorkoutSet set) {
     set =
         controller.sets(exercise.id).where((v) => v.id == set.id).firstOrNull ??
         set;
+    var effective = set;
     if (!set.completed && !_hasMeasurements(exercise, set)) {
-      _editSet(exercise, set);
-      return;
+      // Checking an empty set means "same as last time": fill the gaps from
+      // the previous result and complete in the same tap. Only fall back to
+      // the editor when there is nothing to copy.
+      final sets = controller.sets(exercise.id);
+      final index = sets.indexWhere((v) => v.id == set.id);
+      final prior = index < 0 ? null : _comparable(exercise, sets, index);
+      if (prior != null) {
+        effective = _withPrevious(set, prior, overwrite: false);
+      }
+      if (!_hasMeasurements(exercise, effective)) {
+        _editSet(exercise, set);
+        return;
+      }
     }
     _run(() {
-      controller.updateSet(set.withCompletion(!set.completed));
+      controller.updateSet(effective.withCompletion(!set.completed));
       if (!set.completed) {
         _afterComplete(exercise);
         if (view == WorkoutView.focus &&
@@ -826,6 +915,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     required bool canMoveDown,
     required ValueChanged<_ItemAction> onSelected,
   }) => PopupMenuButton<_ItemAction>(
+    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     tooltip: s.itemActions,
     onSelected: onSelected,
     itemBuilder: (context) => [
@@ -882,11 +972,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     int index,
   ) async {
     if (action == _ItemAction.remove) {
-      if (!await _confirmRemoval(ForgeStrings.of(context).removeSetPrompt) ||
-          !mounted) {
-        return;
-      }
-      _run(() => controller.removeSet(exercise.id, set.id));
+      _removeSetWithUndo(exercise, set, index);
       if (mounted) setState(() => focusSetIndex = 0);
     } else {
       final destination = index + (action == _ItemAction.up ? -1 : 1);
@@ -1125,28 +1211,34 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   if (!canWarm) const Spacer(),
                   if (!sets.any((x) => x.completed))
                     Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: TextButton.icon(
-                          onPressed: () => _swapExercise(sessionId, exercise),
-                          icon: const Icon(Icons.swap_horiz, size: 16),
-                          label: Text(
-                            tr(context, 'Swap', '換動作'),
-                            style: const TextStyle(fontSize: 12),
-                          ),
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 44),
+                        ),
+                        onPressed: () => _swapExercise(sessionId, exercise),
+                        icon: const Icon(Icons.swap_horiz, size: 16),
+                        label: Text(
+                          tr(context, 'Swap', '換動作'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),
                   Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: TextButton.icon(
-                        onPressed: _history,
-                        icon: const Icon(Icons.history, size: 16),
-                        label: Text(
-                          tr(context, 'History', '歷史'),
-                          style: const TextStyle(fontSize: 12),
-                        ),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 44),
+                      ),
+                      onPressed: _history,
+                      icon: const Icon(Icons.history, size: 16),
+                      label: Text(
+                        tr(context, 'History', '歷史'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -1182,6 +1274,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   complete: (set) => _toggleComplete(exercise, set),
                   changeValue: (set, field, value) =>
                       _quickValue(exercise, set, field, value),
+                  fillPrevious: (index, set) =>
+                      _fillPrevious(exercise, index, set),
+                  removeSet: (index, set) =>
+                      _removeSetWithUndo(exercise, set, index),
                   menu: (index, set) => _actions(
                     s,
                     canMoveUp: index > 0,
@@ -1315,11 +1411,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                 ),
                             ],
                           ),
-                        OutlinedButton.icon(
-                          onPressed: () => _editSet(exercise, entry),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: Text(
-                            tr(context, 'Edit weight / reps', '編輯重量／次數'),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => _editSet(exercise, entry),
+                            icon: const Icon(Icons.tune, size: 18),
+                            label: Text(tr(context, 'Set details', '組別細節')),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1339,10 +1436,17 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ],
                     ),
                   ),
-              TextButton.icon(
-                onPressed: () => _appendSet(exercise),
-                icon: const Icon(Icons.add, size: 17),
-                label: Text(s.addSet),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    minimumSize: const Size(0, 44),
+                  ),
+                  onPressed: () => _appendSet(exercise),
+                  icon: const Icon(Icons.add, size: 17),
+                  label: Text(s.addSet),
+                ),
               ),
             ],
           ],
@@ -1566,15 +1670,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                   child: Wrap(
                     spacing: 6,
+                    runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        tr(context, 'Set rest', '設定休息'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
                       for (final preset in const [60, 90, 120, 180])
                         ActionChip(
-                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 11,
+                          ),
                           label: Text(
                             preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
                           ),
@@ -1586,7 +1690,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           ),
                         ),
                       ActionChip(
-                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: const Text('−10s'),
                         onPressed: () =>
                             act(() => controller.adjustRest(id, -10)),
@@ -1594,7 +1701,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       // The end-of-rest buzz toggle lives here, where beginners
                       // actually look for it, not only buried in Settings.
                       FilterChip(
-                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 11,
+                        ),
                         avatar: const Icon(Icons.vibration, size: 16),
                         label: Text(tr(context, 'Vibrate', '震動提醒')),
                         selected:
@@ -1812,7 +1922,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 const Divider(height: 1),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                      14,
+                      8,
+                      14,
+                      16 + MediaQuery.viewInsetsOf(context).bottom,
+                    ),
                     children: [
                       if (widget.database.preference(
                                 'first_workout_hint_dismissed',
@@ -1842,15 +1959,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                 child: Text(
                                   tr(
                                     context,
-                                    'First workout? Add an exercise below, tap a set to enter weight and reps, then check it off — the rest timer starts by itself.',
-                                    '第一次訓練？在下方新增動作，點選一組輸入重量與次數，再打勾完成，休息計時會自動開始。',
+                                    'First workout? Add an exercise, enter weight and reps, then check the set off.',
+                                    '第一次訓練？新增動作、輸入重量與次數，再打勾完成這一組。',
                                   ),
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                               ),
                               IconButton(
                                 tooltip: tr(context, 'Got it', '知道了'),
-                                visualDensity: VisualDensity.compact,
                                 icon: const Icon(Icons.close, size: 18),
                                 onPressed: () => setState(
                                   () => widget.database.setPreference(
@@ -1887,8 +2003,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                 ),
                             ],
                             child: Padding(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 13,
+                              ),
                               child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Icon(
                                     Icons.view_agenda_outlined,
@@ -1919,31 +2039,29 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 4,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 13,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 13,
                           ),
-                          onPressed: () => _chooseExercise(session),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: Text(tr(context, 'Add exercise', '新增動作')),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
+                        onPressed: () => _chooseExercise(session),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(tr(context, 'Add exercise', '新增動作')),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1982,15 +2100,45 @@ class _RestDialogState extends State<_RestDialog> {
       title: Text(s.startRest),
       content: Form(
         key: form,
-        child: TextFormField(
-          controller: seconds,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: s.restSeconds),
-          validator: (value) {
-            final n = int.tryParse(value?.trim() ?? '');
-            return n == null || n < 1 || n > 86400 ? s.invalidRest : null;
-          },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in const [60, 90, 120, 180, 300])
+                  ActionChip(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    label: Text(
+                      preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    onPressed: () {
+                      FocusScope.of(context).unfocus();
+                      Navigator.pop(context, preset);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: seconds,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(labelText: s.restSeconds),
+              validator: (value) {
+                final n = int.tryParse(value?.trim() ?? '');
+                return n == null || n < 1 || n > 86400 ? s.invalidRest : null;
+              },
+            ),
+          ],
         ),
       ),
       actions: [

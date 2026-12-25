@@ -134,6 +134,7 @@ class _SleepLogCardState extends State<SleepLogCard> {
               ),
             ),
             TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: () {
                 setState(_load);
               },
@@ -190,9 +191,12 @@ class _SleepLogCardState extends State<SleepLogCard> {
                     ],
                   ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.nightlight_round,
-                  color: Color(0xffb7a8ff),
+                  // Pale lavender reads on dark; deepen it on light.
+                  color: theme.brightness == Brightness.dark
+                      ? const Color(0xffb7a8ff)
+                      : const Color(0xff6d5bd0),
                   size: 28,
                 ),
               ),
@@ -228,17 +232,27 @@ class _SleepLogCardState extends State<SleepLogCard> {
           const SizedBox(height: 8),
           if (!hasData)
             Text(
-              tr(context, 'No sleep logged for this day yet', '這天還沒有睡眠紀錄'),
+              tr(
+                context,
+                'Nothing logged yet — start the timer, or tap + to add a session.',
+                '尚無紀錄 — 開始計時，或點 + 手動新增。',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: c.onSurfaceVariant,
               ),
             )
           else ...[
-            LinearProgressIndicator(
-              value: (shownMinutes / 480).clamp(0.0, 1.0),
-              minHeight: 4,
-              backgroundColor: c.surfaceContainerHighest,
-              color: const Color(0xff8b7cf6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: (shownMinutes / 480).clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: c.surfaceContainerHighest,
+                color: theme.brightness == Brightness.dark
+                    ? const Color(0xff8b7cf6)
+                    : const Color(0xff6d5bd0),
+                semanticsLabel: tr(context, 'Sleep goal progress', '睡眠目標進度'),
+              ),
             ),
             const SizedBox(height: 6),
             Text(
@@ -263,7 +277,17 @@ class _SleepLogCardState extends State<SleepLogCard> {
             ),
             key: const ValueKey('sleep-owl'),
             onPressed: _toggle,
-            child: Text(action),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _active ? Icons.stop_rounded : Icons.bedtime_outlined,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: Text(action, textAlign: TextAlign.center)),
+              ],
+            ),
           ),
           if (bed.isNotEmpty || wake.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -274,12 +298,16 @@ class _SleepLogCardState extends State<SleepLogCard> {
                 if (bed.isNotEmpty)
                   Text(
                     '${tr(context, "Target bedtime", "預計就寢")} $bed',
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 if (wake.isNotEmpty)
                   Text(
                     '${tr(context, "Target wake-up", "預計起床")} $wake',
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
               ],
             ),

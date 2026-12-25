@@ -303,4 +303,9 @@ class ForgeStrings {
   String get newerDatabase => _zh
       ? '資料由較新版本的 FORGE 建立。請更新應用程式後再開啟。'
       : 'This data was created by a newer version of FORGE. Update the app to open it.';
+  String get setTargetsPrompt => _zh ? '目標未設定，點此設定' : 'No target set — set one';
+  String get createNutritionPlan => _zh ? '建立營養計畫' : 'Create nutrition plan';
+  String get noPhaseYet => _zh ? '尚未建立營養階段' : 'No nutrition phase yet';
+  String get manualTargetsNoPhase =>
+      _zh ? '已設定手動目標 · 尚未建立階段' : 'Manual targets set · no phase yet';
 }

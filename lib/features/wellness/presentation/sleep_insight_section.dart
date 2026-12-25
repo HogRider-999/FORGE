@@ -79,35 +79,39 @@ class SleepInsightSection extends StatelessWidget {
       VoidCallback? onTap,
       bool accent = false,
     }) {
-      final body = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: c.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: accent ? c.primary : c.onSurface,
-              ),
-            ),
-            if (note != null) ...[
-              const SizedBox(height: 3),
+      final body = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                note,
+                name,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: onTap == null ? c.onSurfaceVariant : c.primary,
+                  color: c.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: accent ? c.primary : c.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (note != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  note,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: onTap == null ? c.onSurfaceVariant : c.primary,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       );
       if (onTap == null) return body;
@@ -137,42 +141,47 @@ class SleepInsightSection extends StatelessWidget {
       highlightColor: Colors.transparent,
       borderRadius: BorderRadius.circular(8),
       onTap: () => editSession(s),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    fmtDay(DateTime.parse(s.day)),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${stamp(s.startedAt)} – ${stamp(s.endedAt)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (keyFor(s.startedAt.toLocal()) != s.day)
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      '${tr(context, 'Bedtime', '入睡')} · ${fmtDay(s.startedAt.toLocal())}',
+                      fmtDay(DateTime.parse(s.day)),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${stamp(s.startedAt)} – ${stamp(s.endedAt)}',
                       style: theme.textTheme.bodySmall,
                     ),
-                ],
+                    if (keyFor(s.startedAt.toLocal()) != s.day)
+                      Text(
+                        '${tr(context, 'Bedtime', '入睡')} · ${fmtDay(s.startedAt.toLocal())}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                duration(s.hours),
-                textAlign: TextAlign.end,
-                style: theme.textTheme.titleSmall,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  duration(s.hours),
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 18),
-          ],
+              Icon(Icons.chevron_right, size: 18, color: c.onSurfaceVariant),
+            ],
+          ),
         ),
       ),
     );
@@ -190,6 +199,7 @@ class SleepInsightSection extends StatelessWidget {
               final s = recent[i];
               return ListTile(
                 contentPadding: EdgeInsets.zero,
+                minTileHeight: 56,
                 title: Text(fmtDay(DateTime.parse(s.day))),
                 subtitle: Text(
                   '${stamp(s.startedAt)} – ${stamp(s.endedAt)}\n${duration(s.hours)}',
@@ -269,6 +279,8 @@ class SleepInsightSection extends StatelessWidget {
               average == null ? '—' : duration(average),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w700,
+                letterSpacing: -.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(height: 8),
@@ -276,8 +288,8 @@ class SleepInsightSection extends StatelessWidget {
               Text(
                 tr(
                   context,
-                  'Log a night to start seeing your consistency.',
-                  '記錄一晚睡眠，就能開始看你的規律。',
+                  'Log a night to see your pattern.',
+                  '記錄一晚，就能開始看規律。',
                 ),
                 style: theme.textTheme.bodySmall,
               )
@@ -343,6 +355,9 @@ class SleepInsightSection extends StatelessWidget {
                                           values[i]?.toStringAsFixed(1) ?? '—',
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
                                                 color: i == 6
                                                     ? c.primary
                                                     : null,

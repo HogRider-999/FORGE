@@ -257,7 +257,9 @@ class AppUpdates {
         barrierDismissible: true,
         barrierLabel: tr(context, 'Skip this time', '跳過這次'),
         barrierColor: Colors.black.withValues(alpha: .35),
-        transitionDuration: const Duration(milliseconds: 260),
+        transitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
         transitionBuilder: (ctx, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
         pageBuilder: (ctx, _, _) => _UpdateGlassDialog(
@@ -428,7 +430,7 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final ink = dark ? Colors.white : const Color(0xff171717);
-    final muted = ink.withValues(alpha: .62);
+    final muted = ink.withValues(alpha: dark ? .66 : .72);
     const lime = Color(0xffa3e635);
     final size = MediaQuery.sizeOf(context);
     final changes = release.changes.isEmpty
@@ -447,6 +449,7 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
           fontWeight: weight,
           height: 1.35,
           decoration: TextDecoration.none,
+          fontFeatures: const [FontFeature.tabularFigures()],
         );
     return PopScope(
       canPop: phase != _UpdatePhase.downloading,
@@ -647,6 +650,11 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
                                       ? 1
                                       : progress,
                                   minHeight: 8,
+                                  semanticsLabel: tr(
+                                    context,
+                                    'Download progress',
+                                    '下載進度',
+                                  ),
                                   backgroundColor: ink.withValues(alpha: .15),
                                   valueColor: const AlwaysStoppedAnimation(
                                     lime,
@@ -667,16 +675,21 @@ class _UpdateGlassDialogState extends State<_UpdateGlassDialog> {
                             ],
                             if (phase == _UpdatePhase.error) ...[
                               const SizedBox(height: 16),
-                              Text(
-                                tr(
-                                  context,
-                                  'Download failed. Check your connection and try again.',
-                                  '下載失敗，請檢查網路後再試一次。',
-                                ),
-                                style: style(
-                                  13,
-                                  FontWeight.w500,
-                                  const Color(0xfff87171),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  tr(
+                                    context,
+                                    'Download failed. Check your connection and try again.',
+                                    '下載失敗，請檢查網路後再試一次。',
+                                  ),
+                                  style: style(
+                                    13,
+                                    FontWeight.w500,
+                                    dark
+                                        ? const Color(0xfff87171)
+                                        : const Color(0xffb91c1c),
+                                  ),
                                 ),
                               ),
                             ],
@@ -805,6 +818,7 @@ class _UpdateTileState extends State<UpdateTile> {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
+    minTileHeight: 60,
     leading: const Icon(Icons.system_update),
     title: Text(
       checking
@@ -815,7 +829,10 @@ class _UpdateTileState extends State<UpdateTile> {
       future: installed,
       builder: (context, snapshot) {
         final v = snapshot.data;
-        return Text(v == null ? 'FORGE' : 'FORGE ${v.version} (#${v.code})');
+        return Text(
+          v == null ? 'FORGE' : 'FORGE ${v.version} (#${v.code})',
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+        );
       },
     ),
     trailing: Icon(checking ? Icons.hourglass_top : Icons.refresh),

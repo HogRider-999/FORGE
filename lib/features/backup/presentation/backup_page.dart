@@ -155,10 +155,15 @@ class _BackupPageState extends State<BackupPage> {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           title: Text(strings.importData),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   strings.backupCounts(
@@ -167,14 +172,28 @@ class _BackupPageState extends State<BackupPage> {
                     preview.counts['training_sets']!,
                   ),
                 ),
+                const SizedBox(height: 6),
                 Text(
                   '${tr(context, 'Food entries', '飲食紀錄')}: ${preview.counts['food_entries'] ?? 0}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
                 Text(
                   '${tr(context, 'Daily metrics', '每日測量')}: ${preview.counts['daily_metrics'] ?? 0}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
                 const SizedBox(height: 16),
-                Text(strings.importConfirm),
+                Text(
+                  strings.importConfirm,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
+                  ),
+                ),
               ],
             ),
           ),
@@ -217,7 +236,7 @@ class _BackupPageState extends State<BackupPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
             Builder(
               builder: (ctx) {
@@ -240,8 +259,10 @@ class _BackupPageState extends State<BackupPage> {
                                 : Icons.check_circle_outline,
                             size: 22,
                             color: stale
-                                ? Theme.of(ctx).colorScheme.error
-                                : Theme.of(ctx).colorScheme.onSurfaceVariant,
+                                ? (Theme.of(ctx).brightness == Brightness.dark
+                                      ? const Color(0xfffbbf24)
+                                      : const Color(0xffb45309))
+                                : Theme.of(ctx).colorScheme.primary,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -258,20 +279,30 @@ class _BackupPageState extends State<BackupPage> {
                                 last == null
                                     ? tr(
                                         ctx,
-                                        'No backup exported yet. Export one now to keep your data safe.',
-                                        '尚未匯出過備份，建議現在匯出一份保護資料。',
+                                        'No backup yet — export one to protect your data.',
+                                        '尚無備份 — 匯出一份保護資料。',
                                       )
                                     : stale
                                     ? tr(
                                         ctx,
-                                        'Last backup was over 30 days ago (${last.year}/${last.month}/${last.day}). Time for a new one.',
-                                        '上次備份已超過 30 天（${last.year}/${last.month}/${last.day}），建議重新匯出。',
+                                        'Over 30 days old (${last.year}/${last.month}/${last.day}). Export a fresh one.',
+                                        '已超過 30 天（${last.year}/${last.month}/${last.day}），建議重新匯出。',
                                       )
                                     : tr(
                                         ctx,
                                         'Last backup: ${last.year}/${last.month}/${last.day}',
                                         '上次備份：${last.year}/${last.month}/${last.day}',
                                       ),
+                                style: Theme.of(ctx).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(ctx)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      height: 1.45,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                               ),
                             ],
                           ),
@@ -307,14 +338,24 @@ class _BackupPageState extends State<BackupPage> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(s.backupNotice),
+                  Text(
+                    s.backupNotice,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
                   if (kIsWeb) ...[
                     const SizedBox(height: 6),
                     Text(
                       tr(
                         context,
-                        'Safari can remove website data. Keep a backup outside the browser, especially before clearing storage.',
-                        'Safari 可能清除網站資料，請定期將備份存到瀏覽器之外。',
+                        'Safari can clear website data — keep a backup outside the browser.',
+                        'Safari 可能清除網站資料，請把備份存到瀏覽器之外。',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        height: 1.45,
                       ),
                     ),
                   ],
@@ -322,12 +363,18 @@ class _BackupPageState extends State<BackupPage> {
                   // One clear primary action; the readable-JSON variant
                   // is a quiet secondary, not a competing first choice.
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
                     onPressed: busy ? null : _export,
                     icon: const Icon(Icons.file_upload_outlined, size: 18),
                     label: Text(s.exportData),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
                     onPressed: busy ? null : _import,
                     icon: const Icon(Icons.file_download_outlined, size: 18),
                     label: Text(s.importData),
@@ -335,12 +382,18 @@ class _BackupPageState extends State<BackupPage> {
                   if (safetyAvailable) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
                       onPressed: busy ? null : _exportSafety,
                       icon: const Icon(Icons.shield_outlined, size: 18),
                       label: Text(s.exportSafety),
                     ),
                   ],
                   TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
                     onPressed: busy ? null : () => _export(json: true),
                     child: Text(
                       tr(
@@ -360,7 +413,13 @@ class _BackupPageState extends State<BackupPage> {
                   children: [
                     // Indeterminate motion only when the user allows it.
                     if (!MediaQuery.disableAnimationsOf(context)) ...[
-                      const LinearProgressIndicator(minHeight: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 5,
+                          semanticsLabel: s.working,
+                        ),
+                      ),
                       const SizedBox(height: 10),
                     ],
                     Text(s.working),

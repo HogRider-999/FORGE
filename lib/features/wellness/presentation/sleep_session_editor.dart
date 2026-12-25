@@ -127,27 +127,60 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
   @override
   Widget build(BuildContext context) {
     final local = MaterialLocalizations.of(context), theme = Theme.of(context);
-    Widget controls(String label, DateTime value, bool bedtime) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 6),
-        OutlinedButton(
-          onPressed: () => pick(bedtime, true),
-          child: Text(
-            local.formatMediumDate(value),
-            textAlign: TextAlign.center,
+    Widget controls(String label, DateTime value, bool bedtime) {
+      final dateButton = OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+        onPressed: () => pick(bedtime, true),
+        child: Text(
+          local.formatMediumDate(value),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+        ),
+      );
+      final timeButton = OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+        onPressed: () => pick(bedtime, false),
+        child: Text(
+          local.formatTimeOfDay(TimeOfDay.fromDateTime(value)),
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 6),
-        OutlinedButton(
-          onPressed: () => pick(bedtime, false),
-          child: Text(local.formatTimeOfDay(TimeOfDay.fromDateTime(value))),
-        ),
-      ],
-    );
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          // No LayoutBuilder here: AlertDialog measures intrinsic
+          // dimensions, which LayoutBuilder cannot provide.
+          MediaQuery.sizeOf(context).width < 360 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 20
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [dateButton, const SizedBox(height: 8), timeButton],
+                )
+              : Row(
+                  children: [
+                    Expanded(flex: 3, child: dateButton),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 2, child: timeButton),
+                  ],
+                ),
+        ],
+      );
+    }
+
     final d = end.difference(start);
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       title: Text(
         widget.session == null
             ? tr(context, 'Add sleep session', '新增睡眠紀錄')
@@ -180,10 +213,13 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
             ),
             if (!d.isNegative) ...[
               const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: (d.inMinutes / 480).clamp(0.0, 1.0),
-                minHeight: 4,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: (d.inMinutes / 480).clamp(0.0, 1.0),
+                  minHeight: 5,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -201,21 +237,47 @@ class _SleepSessionEditorState extends State<_SleepSessionEditor> {
             Text(
               tr(
                 context,
-                'Saved under the wake-up date. Conflicting manual daily durations are retained.',
-                '依起床日期歸檔；有衝突的手動每日時數會保留。',
+                'Counts toward the wake-up date. A conflicting manual total is kept.',
+                '依起床日歸檔；衝突的手動總時數會保留。',
               ),
               style: theme.textTheme.bodySmall,
             ),
             if (error != null) ...[
-              const SizedBox(height: 8),
-              Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
             if (widget.session != null)
-              TextButton(
-                onPressed: remove,
-                child: Text(
-                  tr(context, 'Delete session', '刪除睡眠紀錄'),
-                  style: TextStyle(color: theme.colorScheme.error),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: remove,
+                  child: Text(
+                    tr(context, 'Delete session', '刪除睡眠紀錄'),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ),
               ),
           ],

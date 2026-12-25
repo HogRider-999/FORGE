@@ -198,8 +198,8 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                     title: tr(context, 'Offline preset programs', '離線預設課表'),
                     subtitle: tr(
                       context,
-                      'Preview any 7-day plan, choose A/B/C per day, and create an editable local copy.',
-                      '預覽七日課表、為每個訓練日選擇 A/B/C 變體，並建立可編輯的本機課表。',
+                      'Pick a plan, tweak A/B/C, make it yours.',
+                      '選一份課表，調整 A/B/C，變成自己的版本。',
                     ),
                     actions: [
                       IconButton(
@@ -267,7 +267,11 @@ class _PresetProgramsPageState extends State<PresetProgramsPage> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Focus on ${program.localizedFocus(zh)}',
+                                tr(
+                                  context,
+                                  'Focus on ${program.localizedFocus(zh)}',
+                                  '重點：${program.localizedFocus(zh)}',
+                                ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -618,11 +622,7 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      tr(
-                        context,
-                        'Shifts each training day cyclically from its default; edit any day below independently.',
-                        '依各日預設循環切換 A/B/C；下方仍可逐日獨立調整。',
-                      ),
+                      tr(context, 'Or set each day below.', '也可以在下方逐日調整。'),
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
@@ -666,8 +666,8 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                       Text(
                         tr(
                           context,
-                          'Choose a substitute before creating the program, or tap Use program to resolve them.',
-                          '建立課表前請先選擇替代動作，或點擊「使用此課表」一併替換。',
+                          'Pick substitutes, or tap Use program.',
+                          '先選替代動作，或直接點「使用此課表」。',
                         ),
                         style: theme.textTheme.bodySmall,
                       ),
@@ -790,15 +790,9 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(s.restDay, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
             Text(
-              tr(
-                context,
-                'Recovery day — cannot start a workout.',
-                '恢復日 — 無法從此日開始訓練。',
-              ),
-              style: theme.textTheme.bodySmall,
+              tr(context, 'Recovery', '恢復日'),
+              style: theme.textTheme.titleMedium,
             ),
           ],
         ),
@@ -833,7 +827,11 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Focus on ${variant.localizedFocus(zh)}',
+            tr(
+              context,
+              'Focus on ${variant.localizedFocus(zh)}',
+              '重點：${variant.localizedFocus(zh)}',
+            ),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -937,8 +935,8 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                     child: Text(
                       tr(
                         context,
-                        'Working sets only (warm-ups excluded). Optional techniques are off by default; enable at most one per session.',
-                        '僅計算正式組（不含熱身組）。選用強度技巧預設關閉，每次訓練建議最多啟用一項。',
+                        'Working sets only. Optional techniques are off by default.',
+                        '僅計算正式組；選用技巧預設關閉。',
                       ),
                       style: theme.textTheme.bodySmall,
                     ),
@@ -988,7 +986,9 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
               Text(displayName),
               Text(
                 '${ex.sets} × ${ex.repsLabel} · ${tr(context, 'Rest ${ex.restSeconds}s', '休息 ${ex.restSeconds} 秒')} · RIR ${ex.rir}',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               if (substitutedId != null && issue == null)
                 Text(
@@ -1019,7 +1019,7 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
                       TextButton(
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(48, 36),
+                          minimumSize: const Size(48, 44),
                         ),
                         onPressed: _creating
                             ? null
@@ -1045,11 +1045,23 @@ class _PresetProgramDetailPageState extends State<PresetProgramDetailPage> {
         ),
         SizedBox(
           width: 52,
-          child: Text('${ex.sets}', textAlign: TextAlign.center),
+          child: Text(
+            '${ex.sets}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
         ),
         SizedBox(
           width: 68,
-          child: Text(ex.repsLabel, textAlign: TextAlign.end),
+          child: Text(
+            ex.repsLabel,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
         ),
       ],
     );

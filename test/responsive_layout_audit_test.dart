@@ -6,12 +6,14 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/app/account_flow.dart';
 import 'package:forge/app/app_shell.dart';
 import 'package:forge/core/strings.dart';
 import 'package:forge/core/theme.dart';
 import 'package:forge/features/backup/presentation/backup_page.dart';
 import 'package:forge/features/connect/presentation/connect_page.dart';
 import 'package:forge/features/training/presentation/exercise_page.dart';
+import 'package:forge/features/training/presentation/exercise_picker.dart';
 import 'package:forge/features/training/presentation/preset_programs_page.dart';
 import 'package:forge/features/training/presentation/program_page.dart';
 import 'package:forge/features/training/presentation/progress_page.dart';
@@ -519,5 +521,161 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+
+    // Library/picker and settings-style lists were not covered above:
+    // exercise picker (583 + a long custom movement), preset list,
+    // workout history, account/settings review list, and the quick-log
+    // smart-input panel, at the tightest width and text scale, en + zh.
+    for (final locale in [
+      const Locale('en'),
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    ]) {
+      testWidgets(
+        'Picker, preset list, history, settings list, quick log at 320px, '
+        'scale 1.6, ${locale.languageCode}',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 800);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          final db = _seededDb();
+          addTearDown(db.close);
+          ExerciseRepository(db).save(
+            const Exercise(
+              id: 'custom-long',
+              name:
+                  'My extremely long custom movement name for overflow '
+                  'testing at large text scale',
+              measurement: ExerciseMeasurement.loadReps,
+              equipment: 'Some unknown custom equipment',
+              archived: false,
+              muscle: 'Full body',
+              favorite: true,
+            ),
+          );
+          WellnessRepository(db).saveFood(
+            FoodEntry(
+              id: 'long-food',
+              day: WellnessRepository.dateKey(DateTime.now()),
+              meal: 'Lunch',
+              name: 'A very long manual food name that keeps going on',
+              kcal: 1234,
+              protein: 123,
+              carbs: 123,
+              fat: 45,
+            ),
+          );
+          void assertClean(String label) {
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '$label at 320/1.6/${locale.languageCode}',
+            );
+          }
+
+          // Exercise picker: filter chips, rows, selection bar.
+          await tester.pumpWidget(
+            _harness(
+              textScale: 1.6,
+              locale: locale,
+              child: ExercisePicker(
+                exercises: ExerciseRepository(db).list(),
+                destination: 'A very long destination program name',
+              ),
+            ),
+          );
+          await tester.pump();
+          assertClean('ExercisePicker');
+          for (var i = 0; i < 2; i++) {
+            final row = find.byType(ListTile).at(i);
+            await tester.ensureVisible(row);
+            await tester.pump();
+            await tester.tap(row);
+            await tester.pump();
+            assertClean('ExercisePicker selected $i');
+          }
+          await tester.drag(find.byType(ListView), const Offset(0, -900));
+          await tester.pump();
+          assertClean('ExercisePicker scrolled');
+
+          // Preset program list (detail page is covered above).
+          await tester.pumpWidget(
+            _harness(
+              textScale: 1.6,
+              locale: locale,
+              child: PresetProgramsPage(database: db, catalogJson: presetJson),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          assertClean('PresetProgramsPage');
+          if (find.byType(Scrollable).evaluate().isNotEmpty) {
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, -600),
+            );
+            await tester.pump();
+            assertClean('PresetProgramsPage scrolled');
+          }
+
+          // Workout history list.
+          await tester.pumpWidget(
+            _harness(
+              textScale: 1.6,
+              locale: locale,
+              child: Scaffold(body: WorkoutHistoryPage(database: db)),
+            ),
+          );
+          await tester.pump();
+          assertClean('WorkoutHistoryPage');
+
+          // Account/settings review list.
+          await tester.pumpWidget(
+            _harness(
+              textScale: 1.6,
+              locale: locale,
+              child: AccountFlow(
+                database: db,
+                onLanguage: (_) {},
+                onDone: () {},
+                editing: true,
+              ),
+            ),
+          );
+          await tester.pump();
+          assertClean('AccountFlow editing');
+          if (find.byType(Scrollable).evaluate().isNotEmpty) {
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, -600),
+            );
+            await tester.pump();
+            assertClean('AccountFlow editing scrolled');
+          }
+
+          // Quick-log cards (long manual food) + smart-input panel.
+          await tester.pumpWidget(
+            _harness(
+              textScale: 1.6,
+              locale: locale,
+              child: Scaffold(body: NutritionPage(database: db)),
+            ),
+          );
+          await tester.pump();
+          assertClean('NutritionPage quick log');
+          final smart = find.text(
+            locale.languageCode == 'zh' ? '智慧輸入' : 'Smart input',
+          );
+          await tester.ensureVisible(smart.first);
+          await tester.pump();
+          await tester.tap(smart.first);
+          await tester.pumpAndSettle();
+          assertClean('Smart input panel');
+
+          await tester.pumpWidget(const SizedBox.shrink());
+        },
+      );
+    }
   });
 }

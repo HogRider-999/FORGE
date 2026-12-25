@@ -119,8 +119,9 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
+                        color: colors.surface,
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: colors.outlineVariant),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,8 +167,13 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                       n +
                       workouts.sets(e.id).where((set) => set.completed).length,
                 );
+                final startedLocal = session.startedAt.toLocal();
                 final meta = [
-                  _localDate(context, session.startedAt),
+                  if (startedLocal.year == DateTime.now().year)
+                    MaterialLocalizations.of(context)
+                        .formatTimeOfDay(TimeOfDay.fromDateTime(startedLocal))
+                  else
+                    _localDate(context, session.startedAt),
                   if (minutes != null && minutes > 0)
                     tr(context, '$minutes min', '$minutes 分鐘'),
                   tr(
@@ -177,74 +183,81 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                   ),
                   if (session.programName != null) session.programName!,
                 ].join('  ·  ');
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: ListTile(
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: colors.surface,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: colors.outlineVariant),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    leading: SizedBox(
-                      width: 52,
-                      child: Text(
-                        MaterialLocalizations.of(context)
-                            .formatShortMonthDay(session.startedAt.toLocal()),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    ),
-                    title: Text(
-                      session.templateName ?? tr(context, 'Workout', '訓練'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
                       ),
-                    ),
-                    subtitle: Text(
-                      session.note.isEmpty ? meta : '$meta\n${session.note}',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Icon(
-                      Icons.chevron_right,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => WorkoutRecordPage(
-                            workouts: workouts,
-                            session: session,
+                      leading: SizedBox(
+                        width: 52,
+                        child: Text(
+                          MaterialLocalizations.of(context)
+                              .formatShortMonthDay(session.startedAt.toLocal()),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      );
-                      if (mounted) {
-                        setState(() {
-                          if (!workouts.history().any(
-                            (item) => DateUtils.isSameDay(
-                              selected,
-                              item.startedAt.toLocal(),
+                      ),
+                      title: Text(
+                        session.templateName ?? tr(context, 'Workout', '訓練'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      subtitle: Text(
+                        session.note.isEmpty ? meta : '$meta\n${session.note}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => WorkoutRecordPage(
+                              workouts: workouts,
+                              session: session,
                             ),
-                          )) {
-                            selected = null;
-                          }
-                        });
-                      }
-                    },
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() {
+                            if (!workouts.history().any(
+                              (item) => DateUtils.isSameDay(
+                                selected,
+                                item.startedAt.toLocal(),
+                              ),
+                            )) {
+                              selected = null;
+                            }
+                          });
+                        }
+                      },
+                    ),
                   ),
                 );
               },
@@ -369,24 +382,26 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
         for (final set in sets)
           if (set.completed) (exercise, set),
     ];
+    final durationMinutes =
+        session.finishedAt?.difference(session.startedAt).inMinutes ?? 0;
+    final volumeKg = completedRows
+        .where(
+          (r) =>
+              r.$1.measurement == ExerciseMeasurement.loadReps &&
+              r.$2.type != TrainingSetType.warmup,
+        )
+        .fold<double>(
+          0,
+          (n, r) => n + (r.$2.loadKg ?? 0) * (r.$2.repetitions ?? 0),
+        );
     final copyText = _workoutCopyText(
       context,
       strings: s,
       name: session.templateName ?? tr(context, 'Workout', '訓練'),
       startedAt: session.startedAt,
-      durationMinutes:
-          session.finishedAt?.difference(session.startedAt).inMinutes ?? 0,
+      durationMinutes: durationMinutes,
       totalSets: completedRows.length,
-      volumeKg: completedRows
-          .where(
-            (r) =>
-                r.$1.measurement == ExerciseMeasurement.loadReps &&
-                r.$2.type != TrainingSetType.warmup,
-          )
-          .fold<double>(
-            0,
-            (n, r) => n + (r.$2.loadKg ?? 0) * (r.$2.repetitions ?? 0),
-          ),
+      volumeKg: volumeKg,
       entries: entries,
     );
     return Scaffold(
@@ -401,27 +416,52 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Text('${s.started}: ${_localDate(context, session.startedAt)}'),
-          if (session.programName != null) Text(session.programName!),
-          if (session.templateName != null)
-            Text(
-              session.templateName!,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          Text(
+            session.templateName ?? tr(context, 'Workout', '訓練'),
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              _localDate(context, session.startedAt),
+              if (durationMinutes > 0)
+                tr(context, '$durationMinutes min', '$durationMinutes 分鐘'),
+              tr(
+                context,
+                '${completedRows.length} ${completedRows.length == 1 ? 'set' : 'sets'}',
+                '${completedRows.length} 組',
+              ),
+              if (volumeKg > 0)
+                '${volumeKg == volumeKg.roundToDouble() ? volumeKg.toStringAsFixed(0) : volumeKg.toStringAsFixed(1)} kg',
+              if (session.programName != null) session.programName!,
+            ].join('  ·  '),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: _CopySummaryButton(text: copyText),
           ),
           if (busy) const LinearProgressIndicator(),
           ListTile(
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 48,
             title: Text(s.notes),
-            subtitle: note.isEmpty ? null : Text(note),
-            trailing: const Icon(Icons.edit_outlined),
+            subtitle: note.isEmpty
+                ? Text(
+                    tr(context, 'Add a note', '新增備註'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                : Text(note),
+            trailing: const Icon(Icons.edit_outlined, size: 20),
             onTap: busy ? null : editNote,
           ),
-          for (final exercise in exercises) ...[
+          const Divider(height: 1),
+          for (final (exerciseIndex, exercise) in exercises.indexed) ...[
+            if (exerciseIndex > 0) const Divider(height: 1),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -433,14 +473,23 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                 Expanded(
                   child: Text(
                     movementLabel(context, exercise.exerciseId, exercise.name),
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
             ),
-            if (workouts.sets(exercise.id).isEmpty) Text(s.noSets),
+            if (workouts.sets(exercise.id).isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: Text(
+                  s.noSets,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             for (final (index, entry) in workouts.sets(exercise.id).indexed)
               ListTile(
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: 48,
                 onTap: busy
                     ? null
                     : () async {
@@ -455,7 +504,12 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                         );
                         if (mounted && value != null) await apply(set: value);
                       },
-                title: Text(s.setLabel(index + 1)),
+                title: Text(
+                  s.setLabel(index + 1),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
                 subtitle: Text(
                   [
                     _setSummary(s, entry),
@@ -466,14 +520,19 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                     if (entry.technique.isNotEmpty) entry.technique,
                     if (entry.note.isNotEmpty) entry.note,
                   ].join(' · '),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
                 trailing: Icon(
-                  entry.completed
-                      ? Icons.check_circle_outline
-                      : Icons.circle_outlined,
+                  entry.completed ? Icons.check_circle : Icons.circle_outlined,
+                  color: entry.completed
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   semanticLabel: entry.completed ? s.done : s.pending,
                 ),
               ),
+            const SizedBox(height: 8),
           ],
         ],
       ),

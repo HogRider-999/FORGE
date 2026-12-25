@@ -192,53 +192,57 @@ class _ProgramPageState extends State<ProgramPage> {
           key: const PageStorageKey('programs-list'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _create,
-                icon: const Icon(Icons.add),
-                label: Text(s.addProgram),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-              child: Text(
-                tr(
-                  context,
-                  'Build your own schedule day by day.',
-                  '自己逐日排訓練日與動作。',
-                ),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.auto_awesome_motion_outlined),
-              label: Text(tr(context, 'Presets', '預設課表')),
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        PresetProgramsPage(database: widget.database),
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final create = FilledButton.icon(
+                  onPressed: _create,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    s.addProgram,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 );
-                if (mounted) {
-                  setState(_reload);
+                final presets = OutlinedButton.icon(
+                  icon: const Icon(
+                    Icons.auto_awesome_motion_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    tr(context, 'Presets', '預設課表'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            PresetProgramsPage(database: widget.database),
+                      ),
+                    );
+                    if (mounted) {
+                      setState(_reload);
+                    }
+                  },
+                );
+                if (bounds.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 19) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [create, const SizedBox(height: 8), presets],
+                  );
                 }
+                return Row(
+                  children: [
+                    Expanded(child: create),
+                    const SizedBox(width: 10),
+                    Expanded(child: presets),
+                  ],
+                );
               },
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-              child: Text(
-                tr(
-                  context,
-                  'Start from a ready-made plan, then edit your copy.',
-                  '從現成課表開始，再改成自己的版本。',
-                ),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
+            const SizedBox(height: 8),
             if (active.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -281,7 +285,12 @@ class _ProgramPageState extends State<ProgramPage> {
                   ),
                 ),
                 title: Text(labels.program(program)),
-                subtitle: Text(_programSummary(s, program)),
+                subtitle: Text(
+                  _programSummary(s, program),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
                 onTap: () => _open(program),
                 trailing: PopupMenuButton<_ProgramAction>(
                   tooltip: s.itemActions,
@@ -588,16 +597,19 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
         children: [
           if (canClear)
             SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               onPressed: () =>
                   Navigator.pop(context, const _SlotChoice(clear: true)),
               child: Text(s.notScheduled),
             ),
           SimpleDialogOption(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             onPressed: () => Navigator.pop(context, const _SlotChoice()),
             child: Text(s.restDay),
           ),
           for (final template in templates)
             SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               onPressed: () =>
                   Navigator.pop(context, _SlotChoice(templateId: template.id)),
               child: Text(labels.day(template)),
@@ -756,6 +768,7 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
               tr(context, '≈$estMinutes min', '約 $estMinutes 分鐘'),
             if (topMuscles.isNotEmpty) topMuscles,
           ].join(' · '),
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
         ),
         onTap: () => _openTemplate(template),
         trailing: _orderMenu(
@@ -901,77 +914,92 @@ class ProgramDetailPageState extends State<ProgramDetailPage> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
-                      Row(
-                        children: [
-                          for (var day = 1; day <= 7; day++)
-                            Expanded(
-                              child: Builder(
-                                builder: (ctx) {
-                                  final slot = slots
-                                      .where((x) => x.weekday == day)
-                                      .firstOrNull;
-                                  final isToday = DateTime.now().weekday == day;
-                                  final colors = Theme.of(ctx).colorScheme;
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
-                                    ),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: () => _setWeekday(day, templates),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          color: slot == null
-                                              ? colors.surfaceContainerHigh
-                                              : slot.isRest
-                                              ? colors.surface
-                                              : colors.primary.withValues(
-                                                  alpha: .16,
+                      LayoutBuilder(
+                        builder: (context, bounds) => bounds.maxWidth < 7 * 44
+                            ? const SizedBox.shrink()
+                            : Row(
+                                children: [
+                                  for (var day = 1; day <= 7; day++)
+                                    Expanded(
+                                      child: Builder(
+                                        builder: (ctx) {
+                                          final slot = slots
+                                              .where((x) => x.weekday == day)
+                                              .firstOrNull;
+                                          final isToday =
+                                              DateTime.now().weekday == day;
+                                          final colors = Theme.of(ctx)
+                                              .colorScheme;
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 2,
+                                            ),
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              onTap: () =>
+                                                  _setWeekday(day, templates),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 8,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  color: slot == null
+                                                      ? colors
+                                                            .surfaceContainerHigh
+                                                      : slot.isRest
+                                                      ? colors.surface
+                                                      : colors.primary
+                                                            .withValues(
+                                                              alpha: .16,
+                                                            ),
+                                                  border: Border.all(
+                                                    color: isToday
+                                                        ? colors.primary
+                                                        : colors.outlineVariant,
+                                                    width: isToday ? 2 : 1,
+                                                  ),
                                                 ),
-                                          border: Border.all(
-                                            color: isToday
-                                                ? colors.primary
-                                                : colors.outlineVariant,
-                                            width: isToday ? 2 : 1,
-                                          ),
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            Text(
-                                              MaterialLocalizations.of(ctx)
-                                                  .narrowWeekdays[day % 7],
-                                              style: Theme.of(ctx)
-                                                  .textTheme
-                                                  .labelLarge,
+                                                child: Column(
+                                                  children: [
+                                                    Text(
+                                                      MaterialLocalizations.of(
+                                                        ctx,
+                                                      ).narrowWeekdays[day % 7],
+                                                      style: Theme.of(ctx)
+                                                          .textTheme
+                                                          .labelLarge,
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Icon(
+                                                      slot == null
+                                                          ? Icons.remove
+                                                          : slot.isRest
+                                                          ? Icons
+                                                                .bedtime_outlined
+                                                          : Icons
+                                                                .fitness_center,
+                                                      size: 16,
+                                                      color:
+                                                          slot != null &&
+                                                              !slot.isRest
+                                                          ? colors.primary
+                                                          : colors
+                                                                .onSurfaceVariant,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                             ),
-                                            const SizedBox(height: 2),
-                                            Icon(
-                                              slot == null
-                                                  ? Icons.remove
-                                                  : slot.isRest
-                                                  ? Icons.bedtime_outlined
-                                                  : Icons.fitness_center,
-                                              size: 16,
-                                              color:
-                                                  slot != null && !slot.isRest
-                                                  ? colors.primary
-                                                  : colors.onSurfaceVariant,
-                                            ),
-                                          ],
-                                        ),
+                                          );
+                                        },
                                       ),
                                     ),
-                                  );
-                                },
+                                ],
                               ),
-                            ),
-                        ],
                       ),
                       for (var day = 1; day <= 7; day++)
                         ListTile(
@@ -1307,14 +1335,6 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
         ),
       );
     } else if (action == _OrderAction.remove) {
-      if (!await _confirm(
-            context,
-            ForgeStrings.of(context).removeTemplateExercisePrompt,
-            ForgeStrings.of(context).remove,
-          ) ||
-          !mounted) {
-        return;
-      }
       try {
         repository.removeTemplateExercise(widget.templateId, item.id);
         setState(() {});
@@ -1467,12 +1487,20 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       ActionChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text(tr(context, '−1 set', '每項 −1 組')),
                         onPressed: () => _run(
                           () => repository.adjustAllTargetSets(template.id, -1),
                         ),
                       ),
                       ActionChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text(tr(context, '+1 set', '每項 +1 組')),
                         onPressed: () => _run(
                           () => repository.adjustAllTargetSets(template.id, 1),
@@ -1537,7 +1565,7 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                             ReorderableDragStartListener(
                               index: index,
                               child: const Padding(
-                                padding: EdgeInsets.all(8),
+                                padding: EdgeInsets.all(10),
                                 child: Icon(Icons.drag_handle),
                               ),
                             ),
@@ -1608,9 +1636,18 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                                       ),
                                 icon: const Icon(Icons.remove_circle_outline),
                               ),
-                              Text(
-                                '${item.targetSets}',
-                                style: Theme.of(ctx).textTheme.titleMedium,
+                              SizedBox(
+                                width: 28,
+                                child: Text(
+                                  '${item.targetSets}',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(ctx).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
                               ),
                               IconButton(
                                 tooltip: tr(ctx, 'More sets', '增加組數'),
@@ -1626,6 +1663,10 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                                 icon: const Icon(Icons.add_circle_outline),
                               ),
                               ActionChip(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 11,
+                                ),
                                 label: Text(
                                   item.repsLabel == '—'
                                       ? '${item.targetSets} × ${tr(ctx, 'reps', '次數')}'
@@ -1647,7 +1688,12 @@ class _ForgeDayEditorState extends State<ForgeDayEditor> {
                               children: [
                                 Text(
                                   '${tr(ctx, 'Previous', '上次')}: ${_previousLabel(previousSet)}',
-                                  style: Theme.of(ctx).textTheme.bodySmall,
+                                  style: Theme.of(ctx).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
                                 ),
                                 if (previousSet.repetitions != null &&
                                     previousSet.repetitions! > 0)
@@ -1748,16 +1794,34 @@ class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
             children: [
               Text(widget.existing.name),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: count,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: s.targetSets),
-                validator: (value) {
-                  final n = int.tryParse(value?.trim() ?? '');
-                  return n == null || n < 1 || n > 20
-                      ? s.invalidTargetSets
-                      : null;
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: count,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(labelText: s.targetSets),
+                      validator: (value) {
+                        final n = int.tryParse(value?.trim() ?? '');
+                        return n == null || n < 1 || n > 20
+                            ? s.invalidTargetSets
+                            : null;
+                      },
+                    ),
+                  ),
+                  for (final step in const [-1, 1])
+                    IconButton(
+                      tooltip: step < 0
+                          ? tr(context, 'Fewer sets', '減少組數')
+                          : tr(context, 'More sets', '增加組數'),
+                      icon: Icon(step < 0 ? Icons.remove : Icons.add),
+                      onPressed: () {
+                        final current = int.tryParse(count.text.trim()) ?? 3;
+                        count.text = '${(current + step).clamp(1, 20)}';
+                      },
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               Align(
@@ -1776,6 +1840,10 @@ class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
                   children: [
                     for (final reps in const [5, 8, 10, 12, 15])
                       ChoiceChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text('$reps'),
                         selected:
                             int.tryParse(repsMin.text.trim()) == reps &&
@@ -1783,6 +1851,21 @@ class TrainingTargetsDialogState extends State<TrainingTargetsDialog> {
                         onSelected: (_) => setState(() {
                           repsMin.text = '$reps';
                           repsMax.text = '$reps';
+                        }),
+                      ),
+                    for (final range in const [(6, 8), (8, 12), (12, 15)])
+                      ChoiceChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
+                        label: Text('${range.$1}–${range.$2}'),
+                        selected:
+                            int.tryParse(repsMin.text.trim()) == range.$1 &&
+                            int.tryParse(repsMax.text.trim()) == range.$2,
+                        onSelected: (_) => setState(() {
+                          repsMin.text = '${range.$1}';
+                          repsMax.text = '${range.$2}';
                         }),
                       ),
                   ],

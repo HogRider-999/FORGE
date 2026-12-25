@@ -4,10 +4,12 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 import '../application/phase_plan.dart';
 import '../data/weekly_plan.dart';
 import 'metrics_page.dart';
+import 'nutrition_page.dart';
 
 class PlanProgress extends StatefulWidget {
   const PlanProgress({super.key, required this.repo});
@@ -53,7 +55,42 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final repo = widget.repo, plans = repo.plans, now = DateTime.now();
     if (plans.isEmpty) {
-      return const SizedBox.shrink();
+      // No phase yet: say so and offer creation instead of showing
+      // nothing (or a fabricated target). Manual targets, if set,
+      // still apply outside phases via targetsForDay.
+      final s = ForgeStrings.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(context, 'Weekly weight · kg', '每週體重 · kg'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            repo.targets == null ? s.noPhaseYet : s.manualTargetsNoPhase,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: EdgeInsets.zero,
+            ),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => PlanEditor(repo: repo, day: now),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
+            child: Text(s.createNutritionPlan),
+          ),
+        ],
+      );
     }
     final p =
         plans.where((p) => p.phase.start == selection).firstOrNull ??
@@ -96,7 +133,13 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
                 ),
             ],
           ),
-        Text('${dayKey(p.phase.start)} – ${dayKey(p.end)}'),
+        Text(
+          '${dayKey(p.phase.start)} – ${dayKey(p.end)}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
         PhaseGraph(
           key: ValueKey(p.phase.start),
           plan: p.phase,
@@ -106,6 +149,10 @@ class _Progress extends State<PlanProgress> with WidgetsBindingObserver {
           targets: repo.targetsForDay,
         ),
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: EdgeInsets.zero,
+          ),
           onPressed: () async {
             await Navigator.push(
               context,
@@ -177,9 +224,11 @@ class _Graph extends State<PhaseGraph> {
         ? widget.targets?.call(weeks[i + 1].start)
         : null;
     final c = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final color = switch (p.goal) {
-      PhaseGoal.bulk => Colors.teal,
-      PhaseGoal.cut => Colors.indigoAccent,
+      PhaseGoal.bulk =>
+        dark ? const Color(0xff2dd4bf) : const Color(0xff0f766e),
+      PhaseGoal.cut => dark ? const Color(0xffa5b4fc) : const Color(0xff4f46e5),
       PhaseGoal.maintain => c.primary,
     };
     return Column(
@@ -239,7 +288,10 @@ class _Graph extends State<PhaseGraph> {
                 ),
                 Text(
                   '${t('Range', '範圍')} ${lo.toStringAsFixed(1)}–${hi.toStringAsFixed(1)} kg',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             );
@@ -247,38 +299,53 @@ class _Graph extends State<PhaseGraph> {
         ),
         const SizedBox(height: 4),
         LayoutBuilder(
-          builder: (context, b) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => setState(
-              () => selected =
-                  start +
-                  ((d.localPosition.dx - 8) / (b.maxWidth - 16) * n)
-                      .round()
-                      .clamp(1, n) -
-                  1,
+          builder: (context, b) => Semantics(
+            label: t(
+              'Week ${i + 1}, target ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : ', actual ${w.averageKg!.toStringAsFixed(1)} kg'}',
+              '第 ${i + 1} 週，目標 ${w.targetKg.toStringAsFixed(1)} kg${w.averageKg == null ? '' : '，實測 ${w.averageKg!.toStringAsFixed(1)} kg'}',
             ),
-            child: CustomPaint(
-              size: Size(b.maxWidth, 110),
-              painter: _Lines(
-                p.targetAt(start),
-                weeks.sublist(start, start + n),
-                color,
-                c.onSurface,
-                grid: c.outlineVariant,
-                selected: i - start,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => setState(
+                () => selected =
+                    start +
+                    ((d.localPosition.dx - 8) / (b.maxWidth - 16) * n)
+                        .round()
+                        .clamp(1, n) -
+                    1,
+              ),
+              child: CustomPaint(
+                size: Size(b.maxWidth, 110),
+                painter: _Lines(
+                  p.targetAt(start),
+                  weeks.sublist(start, start + n),
+                  color,
+                  c.onSurface,
+                  grid: c.outlineVariant,
+                  selected: i - start,
+                ),
               ),
             ),
           ),
         ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
             IconButton(
+              tooltip: t('Previous week', '上一週'),
               onPressed: i > 0 ? () => setState(() => selected = i - 1) : null,
               icon: const Icon(Icons.chevron_left),
             ),
-            Text(t('Week ${i + 1}', '第 ${i + 1} 週')),
+            Expanded(
+              child: Text(
+                t('Week ${i + 1}', '第 ${i + 1} 週'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
             IconButton(
+              tooltip: t('Next week', '下一週'),
               onPressed: i < weeks.length - 1
                   ? () => setState(() => selected = i + 1)
                   : null,
@@ -287,7 +354,11 @@ class _Graph extends State<PhaseGraph> {
           ],
         ),
         Text(
-          '${dayKey(w.start)} – ${dayKey(w.end.isAfter(end) ? end : w.end)} · ${w.targetKg.toStringAsFixed(2)} kg',
+          '${dayKey(w.start)} – ${dayKey(w.end.isAfter(end) ? end : w.end)} · ${t('Target', '目標')} ${w.targetKg.toStringAsFixed(2)} kg',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: c.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
         const SizedBox(height: 6),
         Text(
@@ -300,15 +371,24 @@ class _Graph extends State<PhaseGraph> {
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: w.averageKg == null ? c.onSurfaceVariant : color,
             fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         if (widget.targets != null) ...[
           Text(
             '${w.current && !calendarDay(widget.today).isAfter(end) ? t("Provisional · ", "暫定 · ") : ""}${w.samples} ${t("days", "天")} · ${w.averageKg == null ? "—" : "${w.averageKg!.toStringAsFixed(2)} kg (Δ ${(w.averageKg! - w.targetKg).toStringAsFixed(2)} kg)"}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: c.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
           if (next != null)
             Text(
               '${t("Next week", "下週")} · ${weeks[i + 1].targetKg.toStringAsFixed(2)} kg · ${next.kcal.round()} kcal',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: c.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
         ],
       ],
@@ -428,21 +508,34 @@ class _TextChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    return InkWell(
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? c.primary : c.onSurfaceVariant,
-            decoration: selected ? TextDecoration.underline : null,
-            decorationColor: c.primary,
-            decorationThickness: 2,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? c.primary : c.onSurfaceVariant,
+                  decoration: selected ? TextDecoration.underline : null,
+                  decorationColor: c.primary,
+                  decorationThickness: 2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           ),
         ),
       ),

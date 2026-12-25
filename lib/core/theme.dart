@@ -104,6 +104,7 @@ class ForgeTheme {
           fontSize: 12.5,
           height: 1.35,
           color: muted,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
         labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         labelMedium: type.labelMedium?.copyWith(
@@ -187,6 +188,8 @@ class ForgeTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.padded,
           overlayColor: Colors.transparent,
           shape: buttonShape,
           foregroundColor: accent,
@@ -200,6 +203,8 @@ class ForgeTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.padded,
           foregroundColor: muted,
           overlayColor: Colors.transparent,
         ),
@@ -207,9 +212,10 @@ class ForgeTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
+        constraints: const BoxConstraints(minHeight: 52),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 12,
+          vertical: 14,
         ),
         border: border,
         enabledBorder: border,
@@ -290,6 +296,7 @@ class ForgeTheme {
         collapsedShape: Border(),
       ),
       listTileTheme: ListTileThemeData(
+        minTileHeight: 52,
         tileColor: Colors.transparent,
         selectedTileColor: Colors.transparent,
         iconColor: muted,
@@ -323,6 +330,8 @@ class ForgeTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          tapTargetSize: MaterialTapTargetSize.padded,
           overlayColor: Colors.transparent,
           backgroundColor: elevated,
           foregroundColor: muted,

@@ -30,7 +30,10 @@ class WeeklyPlan {
     DateTime? through,
     this.inputs = const {},
     this.maintenance = const [],
-  }) : end = through ?? phase.end {
+  }) // [through] is an early-termination calendar day; normalize away any
+    // time-of-day so contains()/overlap compare whole days, exactly as
+    // phase.start is normalized. Targets keep all phase.weeks rows.
+    : end = calendarDay(through ?? phase.end) {
     if (targets.length != phase.weeks ||
         end.isAfter(phase.end) ||
         end.isBefore(phase.start)) {
@@ -41,14 +44,36 @@ class WeeklyPlan {
     }
   }
   final PhasePlan phase;
+
+  /// Inclusive last day: phase.end, or the early-termination day.
   final DateTime end;
   final List<NutritionTargets> targets;
   final Map<String, String> inputs;
   final List<double> maintenance;
-  int index(DateTime day) =>
-      calendarDay(day).difference(phase.start).inDays ~/ 7;
+
+  /// Zero-based week index of [day] (floor division, so the day before
+  /// the phase starts is -1, not 0). Callers gate on [contains] first.
+  int index(DateTime day) {
+    final days = calendarDay(day).difference(phase.start).inDays;
+    return days >= 0 ? days ~/ 7 : -((-days + 6) ~/ 7);
+  }
+
   bool contains(DateTime day) =>
       !calendarDay(day).isBefore(phase.start) && !calendarDay(day).isAfter(end);
+
+  /// Inclusive-day overlap against another plan. Uses the (possibly
+  /// early-terminated) [end], so days freed by terminating early can host
+  /// the next phase; starting the day after [end] does not overlap.
+  bool overlaps(WeeklyPlan other) =>
+      phaseDateRangesOverlap(phase.start, end, other.phase.start, other.end);
+  bool overlapsAny(Iterable<WeeklyPlan> existing) => existing.any(overlaps);
+
+  /// Weekly target/actual rows truncated at [end], so an early-terminated
+  /// plan's graph data never includes days after termination.
+  List<PhaseWeek> schedule({
+    required DateTime today,
+    required Map<DateTime, double> dailyKg,
+  }) => phase.schedule(today: today, dailyKg: dailyKg, through: end);
   Map<String, Object> toJson() => {
     'start': dayKey(phase.start),
     'end': dayKey(end),
@@ -132,10 +157,7 @@ extension Plans on WellnessRepository {
           throw StateError('Past week');
         }
       }
-    } else if (plans.any(
-      (p) =>
-          !p.end.isBefore(next.phase.start) && !p.phase.start.isAfter(next.end),
-    )) {
+    } else if (next.overlapsAny(plans)) {
       throw StateError('Overlapping phases');
     }
     database.setPreferences({

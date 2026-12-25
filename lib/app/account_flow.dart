@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/forge_components.dart';
+import '../features/wellness/data/weekly_plan.dart';
 import '../infrastructure/forge_database.dart';
 
 /// Toggle between English and Traditional Chinese, reporting failures.
@@ -28,6 +29,7 @@ class AccountLanguage extends StatelessWidget {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     // Shows the CURRENT language; tapping switches to the other one.
     return TextButton.icon(
+      style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
       onPressed: () => toggleAccountLanguage(context, onLanguage),
       icon: const Icon(Icons.translate, size: 18),
       label: Text(zh ? '繁體中文' : 'English'),
@@ -110,6 +112,7 @@ class _AccountFlowState extends State<AccountFlow> {
 
   bool reviewing = false;
   void advance() {
+    draft['nickname'] = (draft['nickname'] ?? '').trim();
     jump(reviewing || widget.editing ? fields.length : step + 1);
   }
 
@@ -242,6 +245,7 @@ class _AccountFlowState extends State<AccountFlow> {
         color: c.surface,
         clipBehavior: Clip.antiAlias,
         child: ListTile(
+          minTileHeight: 60,
           key: id == null ? null : ValueKey(id),
           splashColor: Colors.transparent,
           hoverColor: Colors.transparent,
@@ -265,7 +269,9 @@ class _AccountFlowState extends State<AccountFlow> {
             label,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          subtitle: subtitle == null ? null : Text(subtitle),
+          subtitle: subtitle == null
+              ? null
+              : Text(subtitle, style: const TextStyle(height: 1.4)),
           trailing: Icon(
             selected ? Icons.check_circle : Icons.chevron_right,
             color: selected ? c.primary : c.onSurfaceVariant,
@@ -329,12 +335,7 @@ class _AccountFlowState extends State<AccountFlow> {
         ],
       ),
       title(t('Sign in', '登入')),
-      note(
-        t(
-          'All four options open the same local account on this device.',
-          '目前所有登入方式都會開啟這台裝置上的同一個本機帳號。',
-        ),
-      ),
+      note(t('Every option opens the same local account.', '所有方式都開啟同一個本機帳號。')),
       KeyedSubtree(
         key: const ValueKey('login-local'),
         child: action(
@@ -401,9 +402,11 @@ class _AccountFlowState extends State<AccountFlow> {
     ),
     const SizedBox(height: 14),
     OutlinedButton(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
       onPressed: fill,
       child: Text(t('Preview defaults', '預覽預設值')),
     ),
+    const SizedBox(height: 10),
     note(
       t(
         '07:00 wake-up · 23:00 bedtime · Maintain for 12 weeks. Keep your current program or start Upper / Lower.',
@@ -473,27 +476,33 @@ class _AccountFlowState extends State<AccountFlow> {
       _ => t('A block you can finish beats a perfect one.', '能完成的週期，勝過完美的計畫。'),
     };
     return [
-      Row(
-        children: [
-          for (var i = 0; i < fields.length; i++) ...[
-            if (i > 0) const SizedBox(width: 5),
-            Expanded(
-              child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 300),
-                height: 5,
-                decoration: BoxDecoration(
-                  color: i <= step
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.outlineVariant
-                            .withValues(alpha: .6),
-                  borderRadius: BorderRadius.circular(99),
+      Semantics(
+        label: t(
+          'Step ${step + 1} of ${fields.length}',
+          '第 ${step + 1} / ${fields.length} 步',
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < fields.length; i++) ...[
+              if (i > 0) const SizedBox(width: 5),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: i <= step
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outlineVariant
+                              .withValues(alpha: .6),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
       const SizedBox(height: 14),
       Text(
@@ -521,10 +530,18 @@ class _AccountFlowState extends State<AccountFlow> {
         TextField(
           controller: nickname,
           maxLength: 24,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.nickname],
           decoration: InputDecoration(
             labelText: t('Optional nickname', '暱稱（選填）'),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 16,
+            ),
           ),
-          onChanged: (s) => draft[key] = s.trim(),
+          // Keep the raw text while typing; trimming mid-word would
+          // eat spaces. advance() trims before moving on.
+          onChanged: (s) => draft[key] = s,
           onSubmitted: (_) => advance(),
         ),
       if (key == 'wake' || key == 'bed')
@@ -540,9 +557,15 @@ class _AccountFlowState extends State<AccountFlow> {
       if (key == 'weeks') ...[
         Wrap(
           spacing: 8,
+          runSpacing: 8,
           children: [
             for (final w in [4, 8, 12, 16, 24])
               ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                labelPadding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 4,
+                ),
                 label: Text(zh ? '$w 週' : '$w weeks'),
                 selected: n == w,
                 onSelected: (_) => setState(() => draft[key] = '$w'),
@@ -572,13 +595,22 @@ class _AccountFlowState extends State<AccountFlow> {
           subtitle: key == 'plan' ? planSubtitle(item.key) : null,
         ),
       if (defaults.containsKey(key))
-        TextButton(
-          onPressed: () => setState(() => draft[key] = defaults[key]!),
-          child: Text(t('Use default', '使用預設值')),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: EdgeInsets.zero,
+            ),
+            onPressed: () => setState(() => draft[key] = defaults[key]!),
+            child: Text(t('Use default', '使用預設值')),
+          ),
         ),
       const SizedBox(height: 18),
       action(t('Continue', '繼續'), advance),
+      const SizedBox(height: 6),
       TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: () {
           draft[key] = '';
           if (key == 'nickname') nickname.clear();
@@ -593,26 +625,68 @@ class _AccountFlowState extends State<AccountFlow> {
     ];
   }
 
+  /// True when a confirmed phase is current or upcoming and the new
+  /// answers differ from it. Saving answers never overwrites that
+  /// phase; they only prefill the next plan draft.
+  bool get phaseDiffers {
+    try {
+      final repo = WellnessRepository(widget.database);
+      final today = calendarDay(DateTime.now());
+      final active =
+          repo.planForDay(today) ??
+          repo.plans.where((p) => !p.end.isBefore(today)).firstOrNull;
+      if (active == null) return false;
+      return (draft['goal'] ?? '').isNotEmpty &&
+              draft['goal'] != active.phase.goal.name ||
+          (draft['start'] ?? '').isNotEmpty &&
+              draft['start'] != dayKey(active.phase.start) ||
+          (int.tryParse(draft['weeks'] ?? '') ?? 0) != 0 &&
+              int.parse(draft['weeks']!) != active.phase.weeks;
+    } catch (_) {
+      return false;
+    }
+  }
+
   List<Widget> review() {
     final end = LocalAccount.lastDay(draft['start'], draft['weeks']);
     return [
       title(t('Your plan', '你的計畫')),
-      for (final (i, key) in fields.indexed)
+      for (final (i, key) in fields.indexed) ...[
+        if (i > 0) const Divider(height: 1),
         ListTile(
           splashColor: Colors.transparent,
           hoverColor: Colors.transparent,
           contentPadding: EdgeInsets.zero,
+          minTileHeight: 60,
           title: Text(titles[i]),
-          subtitle: Text(value(key)),
-          trailing: const Icon(Icons.edit_outlined, size: 20),
+          subtitle: Text(
+            value(key),
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          trailing: Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           onTap: () {
             reviewing = true;
             jump(i);
           },
         ),
+      ],
       if (end != null)
         note('${t("End date", "結束日期")} · ${WellnessRepository.dateKey(end)}'),
+      if (phaseDiffers)
+        note(
+          t(
+            'Your current nutrition phase stays unchanged. These answers only prefill the next plan.',
+            '目前的營養階段不會被更動；這些答案只會預填下一期計畫。',
+          ),
+        ),
       OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         onPressed: fill,
         child: Text(t('Fill empty fields with defaults', '以預設值補齊空白項目')),
       ),
@@ -642,12 +716,20 @@ class _AccountFlowState extends State<AccountFlow> {
               constraints: const BoxConstraints(maxWidth: 520),
               child: ListView(
                 key: ValueKey(step),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 children: [
                   Row(
                     children: [
                       if (step != -2)
                         IconButton(
+                          tooltip: t('Back', '返回'),
                           onPressed: back,
                           icon: const Icon(Icons.arrow_back),
                         ),
@@ -704,6 +786,12 @@ class ResetAccountTile extends StatelessWidget {
         return StatefulBuilder(
           builder: (ctx, refresh) => AlertDialog(
             scrollable: true,
+            insetPadding: EdgeInsets.fromLTRB(
+              20,
+              24,
+              20,
+              16 + MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
             title: Text(tr(c, 'Erase local account?', '清除本機帳號？')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -720,6 +808,10 @@ class ResetAccountTile extends StatelessWidget {
                 TextField(
                   autocorrect: false,
                   enableSuggestions: false,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    if (valid) Navigator.pop(c, true);
+                  },
                   decoration: InputDecoration(
                     labelText: tr(c, 'Type RESET to confirm', '輸入「重設」確認'),
                   ),
@@ -774,6 +866,7 @@ class ResetAccountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
+    minTileHeight: 56,
     leading: const Icon(Icons.restart_alt),
     textColor: Theme.of(context).colorScheme.error,
     iconColor: Theme.of(context).colorScheme.error,

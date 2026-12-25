@@ -119,6 +119,7 @@ class _LibraryState extends State<_StudioLibrary> {
         children: [
           for (final day in widget.days)
             SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               onPressed: () => Navigator.pop(c, day),
               child: Text(labels.day(day)),
             ),
@@ -215,12 +216,15 @@ class _LibraryState extends State<_StudioLibrary> {
               children: [
                 TextField(
                   controller: search,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   decoration: InputDecoration(
                     hintText: t('Search exercises', '搜尋動作'),
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: query.isEmpty
                         ? null
                         : IconButton(
+                            tooltip: t('Clear search', '清除搜尋'),
                             onPressed: () {
                               search.clear();
                               setState(() {
@@ -244,6 +248,10 @@ class _LibraryState extends State<_StudioLibrary> {
                       menu(true),
                       menu(false),
                       FilterChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text(t('Favorites', '收藏')),
                         selected: starred,
                         onSelected: (v) => setState(() {
@@ -253,6 +261,10 @@ class _LibraryState extends State<_StudioLibrary> {
                       ),
                       const SizedBox(width: 8),
                       FilterChip(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         label: Text(t('Custom', '自訂')),
                         selected: custom,
                         onSelected: (v) => setState(() {
@@ -267,6 +279,7 @@ class _LibraryState extends State<_StudioLibrary> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: t('Clear selection', '清除已選取動作'),
                         onPressed: () => setState(picks.clear),
                         icon: const Icon(Icons.close),
                       ),
@@ -288,7 +301,28 @@ class _LibraryState extends State<_StudioLibrary> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(t('No matches', '沒有符合的動作')),
+              child: Column(
+                children: [
+                  Text(t('No matches', '沒有符合的動作')),
+                  if (query.isNotEmpty ||
+                      muscle.isNotEmpty ||
+                      equipment.isNotEmpty ||
+                      starred ||
+                      custom)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        query = '';
+                        search.clear();
+                        muscle = '';
+                        equipment = '';
+                        starred = false;
+                        custom = false;
+                        filter();
+                      }),
+                      child: Text(t('Clear search & filters', '清除搜尋與篩選')),
+                    ),
+                ],
+              ),
             ),
           ),
         SliverList.builder(
@@ -321,7 +355,11 @@ class _LibraryState extends State<_StudioLibrary> {
                 ].where((x) => x.isNotEmpty).join(' · '),
               ),
               trailing: IconButton(
-                tooltip: s.addExercise,
+                tooltip: selected
+                    ? t('Remove selection', '取消選取')
+                    : picks.isEmpty
+                    ? s.addExercise
+                    : t('Select', '選取'),
                 icon: Icon(
                   selected ? Icons.check_circle : Icons.add_circle_outline,
                 ),

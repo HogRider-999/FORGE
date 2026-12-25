@@ -142,8 +142,10 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(s.e1rmHint, style: theme.textTheme.bodySmall),
+        if (estimatedMax) ...[
+          const SizedBox(height: 2),
+          Text(s.e1rmHint, style: theme.textTheme.bodySmall),
+        ],
         const SizedBox(height: 10),
         if (chosen != null) ...[
           DropdownButtonFormField<String>(
@@ -197,6 +199,7 @@ class _ProgressPageState extends State<ProgressPage> {
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: color,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -224,7 +227,11 @@ class _ProgressPageState extends State<ProgressPage> {
                         : delta < 0
                         ? '−'
                         : '±'}${format(delta.abs())} kg (${pct.abs().toStringAsFixed(0)}%)',
-                    color: delta == 0 ? null : colors.primary,
+                    color: delta > 0
+                        ? colors.primary
+                        : delta < 0
+                        ? colors.onSurfaceVariant
+                        : null,
                   ),
                 ],
               );
@@ -262,14 +269,7 @@ class _ProgressPageState extends State<ProgressPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            ForgeHeading(
-              title: s.progress,
-              subtitle: tr(
-                context,
-                'Training history and performance',
-                '訓練歷史與表現',
-              ),
-            ),
+            ForgeHeading(title: s.progress),
             if (all.isEmpty) ...[
               const SizedBox(height: 12),
               Text(
@@ -285,36 +285,49 @@ class _ProgressPageState extends State<ProgressPage> {
               children: [
                 for (var i = 0; i < labels.length; i++)
                   Expanded(
-                    child: InkWell(
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      onTap: () => setState(() => tab = i),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              labels[i],
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: i == tab
-                                    ? colors.primary
-                                    : colors.onSurfaceVariant,
+                    child: Semantics(
+                      button: true,
+                      selected: i == tab,
+                      label: labels[i],
+                      child: InkWell(
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        onTap: () => setState(() => tab = i),
+                        child: Column(
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 46),
+                              child: Center(
+                                child: ExcludeSemantics(
+                                  child: Text(
+                                    labels[i],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: i == tab
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: i == tab
+                                          ? colors.primary
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          AnimatedContainer(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 220),
-                            curve: Curves.easeOut,
-                            height: 2,
-                            color: i == tab
-                                ? colors.primary
-                                : colors.outlineVariant,
-                          ),
-                        ],
+                            AnimatedContainer(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOut,
+                              height: 2,
+                              color: i == tab
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -382,7 +395,8 @@ class _ProgressPageState extends State<ProgressPage> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${week.length} ${tr(ctx, week.length == 1 ? 'session' : 'sessions', '堂')} · $weekMinutes min · '
+                          '${week.length} ${tr(ctx, week.length == 1 ? 'session' : 'sessions', '堂')} · '
+                          '$weekMinutes ${tr(ctx, 'min', '分鐘')} · '
                           '$active14/14 ${tr(ctx, 'active days', '天有訓練')}',
                           style: theme.textTheme.bodyMedium,
                         ),
@@ -420,8 +434,8 @@ class _ProgressPageState extends State<ProgressPage> {
                         Text(
                           tr(
                             ctx,
-                            'Filled = trained · ring = today (last 14 days)',
-                            '實心＝有訓練 · 外圈＝今天（近 14 天）',
+                            'Last 14 days · ring = today',
+                            '近 14 天 · 外圈＝今天',
                           ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
@@ -496,10 +510,18 @@ class _ProgressPageState extends State<ProgressPage> {
               for (final x in sessions.take(3))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(x.templateName ?? s.history),
+                  minTileHeight: 52,
+                  title: Text(
+                    x.templateName ?? s.history,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   subtitle: Text(
                     MaterialLocalizations.of(context)
                         .formatMediumDate(x.startedAt.toLocal()),
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => detail(x),
@@ -512,15 +534,23 @@ class _ProgressPageState extends State<ProgressPage> {
               for (final x in all) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(x.templateName ?? s.history),
+                  minTileHeight: 52,
+                  title: Text(
+                    x.templateName ?? s.history,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   subtitle: Text(
                     MaterialLocalizations.of(context)
                         .formatMediumDate(x.startedAt.toLocal()),
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => detail(x),
                 ),
-                const Divider(),
+                const Divider(height: 1),
               ],
               TextButton(
                 onPressed: () async {
@@ -540,28 +570,15 @@ class _ProgressPageState extends State<ProgressPage> {
                 title: tr(context, 'Heaviest completed sets', '最重完成組'),
               ),
               if (records.isEmpty)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr(
-                        context,
-                        'Log weighted sets to see records.',
-                        '完成重量訓練組後會顯示紀錄。',
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr(
-                        context,
-                        'Your heaviest set for each exercise will be celebrated here.',
-                        '每個動作的最重一組，都會在這裡被記錄下來。',
-                      ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                Text(
+                  tr(
+                    context,
+                    'Log a weighted set and your heaviest set per exercise lands here.',
+                    '完成重量訓練組後，每個動作的最重一組會顯示在這裡。',
+                  ),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               if (records.isNotEmpty)
                 Builder(
@@ -584,7 +601,12 @@ class _ProgressPageState extends State<ProgressPage> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(top.name, style: theme.textTheme.titleMedium),
+                        Text(
+                          top.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
                         Text(
                           '${format(top.kg)} kg × ${top.reps}',
                           style: theme.textTheme.headlineMedium?.copyWith(
@@ -611,7 +633,13 @@ class _ProgressPageState extends State<ProgressPage> {
                                     ),
                                   ),
                                 ),
-                                Expanded(child: Text(ranked[i].name)),
+                                Expanded(
+                                  child: Text(
+                                    ranked[i].name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
                                 Text(
                                   '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
@@ -646,31 +674,25 @@ class _ProgressPageState extends State<ProgressPage> {
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
                     value: workingSets == 0 ? 0 : failureSets / workingSets,
-                    minHeight: 4,
+                    minHeight: 5,
+                    borderRadius: BorderRadius.circular(99),
                     backgroundColor: colors.surfaceContainerHighest,
                   ),
+                  const SizedBox(height: 6),
                   Text(
                     tr(
                       context,
-                      'Recorded flags, not a recovery or stimulus score.',
-                      '實際紀錄標記，不代表恢復或刺激評分。',
+                      'Based on your failure flags — not a recovery score.',
+                      '依力竭標記統計，不代表恢復評分。',
                     ),
                     style: theme.textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 4),
-                  Text(s.rpeHint, style: theme.textTheme.bodySmall),
                 ],
               ),
               const SizedBox(height: 18),
-              ForgeSection(
-                title: tr(context, 'Primary muscle group sets', '主要肌群組數'),
-              ),
+              ForgeSection(title: tr(context, 'Sets by muscle group', '各肌群組數')),
               Text(
-                tr(
-                  context,
-                  'Non-warm-up sets grouped by current exercise metadata.',
-                  '依目前動作肌群分類統計非暖身組。',
-                ),
+                tr(context, 'Non-warm-up sets only.', '僅統計非暖身組。'),
                 style: theme.textTheme.bodySmall,
               ),
               if (muscleCounts.isEmpty)
@@ -684,25 +706,34 @@ class _ProgressPageState extends State<ProgressPage> {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(m.key)),
+                          Expanded(
+                            child: Text(
+                              m.key,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
                           Text(
                             '${m.value}${workingSets == 0 ? '' : ' · ${(m.value / workingSets * 100).round()}%'}',
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
                       LinearProgressIndicator(
                         value: workingSets == 0 ? 0 : m.value / workingSets,
-                        minHeight: 4,
+                        minHeight: 5,
+                        borderRadius: BorderRadius.circular(99),
                         backgroundColor: colors.surfaceContainerHighest,
                       ),
                     ],
                   ),
                 ),
               const SizedBox(height: 18),
-              ForgeSection(
-                title: tr(context, 'Completed sets by exercise', '各動作完成組數'),
-              ),
+              ForgeSection(title: tr(context, 'Sets by exercise', '各動作組數')),
               if (counts.isEmpty)
                 Text(
                   tr(
@@ -721,9 +752,19 @@ class _ProgressPageState extends State<ProgressPage> {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(names[e.key] ?? e.key)),
+                          Expanded(
+                            child: Text(
+                              names[e.key] ?? e.key,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
                           Text(
                             '${e.value}${workingSets == 0 ? '' : ' · ${(e.value / workingSets * 100).round()}%'}',
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                       ),
@@ -732,7 +773,8 @@ class _ProgressPageState extends State<ProgressPage> {
                         value:
                             e.value /
                             counts.values.reduce((a, b) => a > b ? a : b),
-                        minHeight: 4,
+                        minHeight: 5,
+                        borderRadius: BorderRadius.circular(99),
                         backgroundColor: colors.surfaceContainerHighest,
                       ),
                     ],
@@ -759,21 +801,33 @@ class _TextChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    return InkWell(
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? c.primary : c.onSurfaceVariant,
-            decoration: selected ? TextDecoration.underline : null,
-            decorationColor: c.primary,
-            decorationThickness: 2,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: 1,
+            child: ExcludeSemantics(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? c.primary : c.onSurfaceVariant,
+                  decoration: selected ? TextDecoration.underline : null,
+                  decorationColor: c.primary,
+                  decorationThickness: 2,
+                ),
+              ),
+            ),
           ),
         ),
       ),

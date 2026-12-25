@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-25 — Night batch: roadmap P0-02/03/04 + P1 (local only, not yet pushed)
+
+- P0-02 Phase/WeeklyPlan boundaries: added `finalKgAtRate` (weeks+rate derives end weight), `phaseDirectionMatches`, `phaseDateRangesOverlap`, `WeeklyPlan.overlaps/overlapsAny`, `schedule(through:)` early-termination truncation, `deltaKg`/`provisional`/`coverage` (n/7); fixed `through` time normalization and `index()` floor division for days before start. Missing weeks stay null (no zero fill), future records excluded.
+- P0-03 Onboarding wiring: latest questionnaire goal/start/weeks re-prefill the plan draft (start only when it does not overlap an existing phase), draft fingerprint `_q`, review notices that the confirmed phase is never overwritten, PopScope back keeps a resumable draft, skip never blocks.
+- P0-04 Same-source targets: Today/Progress show explicit unset state with create entry (no blank, no zero targets); Nutrition remaining-kcal copy is date-aware; historical dates use their own week's targets via `targetsForDay`.
+- P1: testable three-layer `resolveExerciseIcon` (family PNG -> equipment generic -> vector, 331/217/35 of 583 IDs), non-empty semantics label; 320px/1.6x audit extended to picker/preset list/history/settings list/quick-log; manual-food reuse tests; fixed `_FoodDialog` meal dropdown 194px overflow at 320px/1.6x (`isExpanded`).
+- Verification: `dart format lib test` clean, `flutter analyze` no issues, `flutter test` 168/168 passed (baseline 137, +31 new). No schema change, no workflow change, no new binary assets.
+- Not verified: physical Android device (back gesture in PlanEditor draft, Progress create entry, Today unset button with device fonts), iPhone Safari PWA. Known open: manual same-day food entries are reusable via recent/quick only, not searchable in FoodLibrary; rate-mode target line is S+rate*k with final week clamped to end weight (existing behavior).
+
 ## 2026-12-22 — Nutrition 0.6.0
 
 - flutter pub get, dart format lib test integration_test, flutter analyze and flutter test -r expanded passed (102 tests). flutter test integration_test -d emulator-5582 -r expanded passed (15) before final camera permission retry and input validation refinements. Final Android emulator checks covered permission denial, retry, background/resume, offline barcode reuse and upgrade.
@@ -90,3 +99,26 @@
 - `flutter build apk --release`: passed; output `build/app/outputs/flutter-apk/app-release.apk` (110.1 MB).
 - APK installation and OCR behavior on a physical Android device were not tested. Release currently uses the debug signing configuration.
 - The requested `docs/PRD.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `DATABASE.md`, `DESIGN_SYSTEM.md`, and `TESTING.md` were absent from the working tree.
+
+## Night round 2 — full-page polish (2026-12-25)
+
+- Every page polished toward paid-app standard (Strong/Hevy/MyFitnessPal):
+  Today, Training, active workout/set table/rest, program editor, exercise
+  library/picker/detail, Progress/Analytics/PR, Nutrition ring/macros/meals/
+  quick log/search/barcode/OCR entry, Physique, Recovery/Sleep (moon kept),
+  More/Settings, Onboarding, Plan editor/Phase graph, History, Backup/Connect,
+  glass update dialog (micro-tuned only).
+- Shared layer: 44dp minimum touch targets (icon/text/segmented buttons),
+  52dp list tiles and inputs, tabular figures in small text, Settings rows
+  52dp with semantics.
+- Interaction: fewer taps to log a set/meal (previous-value fill, swipe
+  delete + Undo, quick chips), instant search with clear, keyboard-safe
+  dialogs/sheets, drafts checkpointed on back navigation, explicit empty
+  states, light-mode contrast fixes, Reduce animation respected,
+  320px / 1.6x text audited per page.
+- Fixed during integration: sleep session editor used LayoutBuilder inside
+  AlertDialog (intrinsic-dimension crash); replaced with MediaQuery width.
+- Verification: dart format lib test clean, flutter analyze no issues,
+  flutter test 198/198 passed (168 baseline + 30 new polish tests).
+- Not pushed/committed; no schema, workflow, or binary changes. Physical
+  device checks still pending (gestures, haptics, iPhone Safari PWA).

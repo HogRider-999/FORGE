@@ -55,6 +55,14 @@ class _EntranceState extends State<_Entrance>
     vsync: this,
     duration: const Duration(milliseconds: 520),
   );
+  late final CurvedAnimation _anim = CurvedAnimation(
+    parent: _c,
+    curve: Interval(
+      (widget.index * .09).clamp(0.0, .45),
+      1,
+      curve: Curves.easeOutCubic,
+    ),
+  );
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -67,24 +75,20 @@ class _EntranceState extends State<_Entrance>
 
   @override
   void dispose() {
+    _anim.dispose();
     _c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final start = (widget.index * .09).clamp(0.0, .45);
-    final anim = CurvedAnimation(
-      parent: _c,
-      curve: Interval(start, 1, curve: Curves.easeOutCubic),
-    );
     return FadeTransition(
-      opacity: anim,
+      opacity: _anim,
       child: SlideTransition(
         position: Tween(
           begin: const Offset(0, .035),
           end: Offset.zero,
-        ).animate(anim),
+        ).animate(_anim),
         child: widget.child,
       ),
     );
@@ -343,8 +347,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(height: 4),
                     Text(
                       '${_plural(c, items.length, 'exercise', 'exercises', '個動作')} · ${_plural(c, items.fold<int>(0, (sum, x) => sum + x.$3), 'set', 'sets', '組')}',
+                      style: Theme.of(c).textTheme.bodySmall,
                     ),
                     if (template != null)
                       Text(
@@ -357,14 +363,32 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           for (final (i, x) in items.indexed)
                             Row(
                               children: [
-                                Expanded(child: Text(x.$2)),
+                                Expanded(
+                                  child: Text(
+                                    x.$2,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                                 IconButton(
                                   onPressed: x.$3 <= 1
                                       ? null
                                       : () => adjust(i, -1),
                                   icon: const Icon(Icons.remove),
                                 ),
-                                Text('${x.$3}'),
+                                SizedBox(
+                                  width: 28,
+                                  child: Text(
+                                    '${x.$3}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                                 IconButton(
                                   onPressed: x.$3 >= 20
                                       ? null
@@ -407,7 +431,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 decimal: true,
               ),
               decoration: InputDecoration(labelText: day, suffixText: 'kg'),
+              textInputAction: TextInputAction.done,
               onChanged: (v) => update(() => value = v),
+              onFieldSubmitted: (_) {
+                if (n != null && n.isFinite && n >= 1 && n <= 500) {
+                  Navigator.pop(c, n);
+                }
+              },
             ),
             actions: [
               TextButton(
@@ -523,7 +553,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
           final template = templates[next?.templateId];
           if (template != null) {
             nextHint =
-                '${t('Next', '下一堂')} · ${_weekdayName(context, date.weekday)} · ${labels.day(template)}';
+                '${t('Next', '下一次')} · ${_weekdayName(context, date.weekday)} · ${labels.day(template)}';
           }
         }
       } else if (current.schedule == ProgramSchedule.rotating &&
@@ -537,7 +567,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
           final next = ordered[(start + step) % ordered.length];
           final template = templates[next.templateId];
           if (!next.isRest && template != null) {
-            nextHint = '${t('Next', '下一堂')} · ${labels.day(template)}';
+            nextHint = '${t('Next', '下一次')} · ${labels.day(template)}';
             break;
           }
         }
@@ -612,13 +642,19 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     }
 
     // Flat surface, hairline border: hierarchy from type and spacing.
-    Widget card(VoidCallback tap, List<Widget> children) => Padding(
+    Widget card(
+      VoidCallback tap,
+      List<Widget> children, {
+      bool accent = false,
+    }) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: c.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: c.outlineVariant),
+          side: BorderSide(
+            color: accent ? c.primary.withValues(alpha: .45) : c.outlineVariant,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -640,6 +676,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         Expanded(
           child: Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
@@ -722,6 +760,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -.8,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -752,7 +791,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               ),
               _Entrance(
                 index: 2,
-                child: card(choose, [
+                child: card(choose, accent: true, [
                   label(s.training),
                   const SizedBox(height: 12),
                   if (programName.isNotEmpty || goal.isNotEmpty)
@@ -805,6 +844,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.8,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                   Text(
@@ -826,10 +866,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   if (finishedToday != null)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
+                        minimumSize: const Size(0, 48),
                       ),
                       onPressed: opening ? null : choose,
                       icon: const Icon(Icons.play_arrow_rounded),
@@ -838,10 +875,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   else ...[
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
+                        minimumSize: const Size(0, 52),
                       ),
                       onPressed: opening ? null : startWorkout,
                       icon: const Icon(Icons.play_arrow_rounded),
@@ -851,6 +885,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             : scheduled != null
                             ? '${t('Start', '開始')} ${labels.day(scheduled)}'
                             : t('Choose workout', '選擇訓練'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (scheduled != null)
@@ -884,6 +920,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -.8,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                             children: [
                               TextSpan(
@@ -897,22 +934,28 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                       ),
                       if (target != null)
-                        Text(
-                          target.kcal - total.kcal >= 0
-                              ? t(
-                                  '${number(target.kcal - total.kcal)} kcal left',
-                                  '還可吃 ${number(target.kcal - total.kcal)} kcal',
-                                )
-                              : t(
-                                  '${number(total.kcal - target.kcal)} kcal over',
-                                  '超出 ${number(total.kcal - target.kcal)} kcal',
-                                ),
-                          style: TextStyle(
-                            color: target.kcal - total.kcal >= 0
-                                ? c.primary
-                                : c.error,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            target.kcal - total.kcal >= 0
+                                ? t(
+                                    '${number(target.kcal - total.kcal)} kcal left',
+                                    '還剩 ${number(target.kcal - total.kcal)} kcal',
+                                  )
+                                : t(
+                                    '${number(total.kcal - target.kcal)} kcal over',
+                                    '超出 ${number(total.kcal - target.kcal)} kcal',
+                                  ),
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              color: target.kcal - total.kcal >= 0
+                                  ? c.primary
+                                  : c.error,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                     ],
@@ -949,15 +992,26 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           t('Protein', '蛋白質'),
                           total.protein,
                           target?.protein,
-                          0xffb1ef45,
+                          theme.brightness == Brightness.dark
+                              ? 0xffb1ef45
+                              : 0xff4d7c0f,
                         ),
                         (
                           t('Carbs', '碳水'),
                           total.carbs,
                           target?.carbs,
-                          0xffefb966,
+                          theme.brightness == Brightness.dark
+                              ? 0xffefb966
+                              : 0xffb45309,
                         ),
-                        (t('Fat', '脂肪'), total.fat, target?.fat, 0xff97baff),
+                        (
+                          t('Fat', '脂肪'),
+                          total.fat,
+                          target?.fat,
+                          theme.brightness == Brightness.dark
+                              ? 0xff97baff
+                              : 0xff1d4ed8,
+                        ),
                       ])
                         Expanded(
                           child: Padding(
@@ -991,6 +1045,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                       : '${number(m.$2)} / ${number(m.$3!)} g',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: 7),
@@ -1015,7 +1072,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     OutlinedButton.icon(
                       onPressed: () => nutrition('wizard'),
                       icon: const Icon(Icons.flag_outlined, size: 17),
-                      label: Text(t('Set nutrition targets', '設定營養目標')),
+                      label: Text(s.setTargetsPrompt),
                     ),
                   ],
                 ]),
@@ -1037,18 +1094,17 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           height: 44,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                const Color(0xff8b7cf6).withValues(alpha: .35),
-                                const Color(0xff8b7cf6).withValues(alpha: .12),
-                              ],
-                            ),
+                            color:
+                                (theme.brightness == Brightness.dark
+                                        ? const Color(0xff8b7cf6)
+                                        : const Color(0xff6d28d9))
+                                    .withValues(alpha: .16),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.nightlight_round,
-                            color: Color(0xffb7a8ff),
+                            color: theme.brightness == Brightness.dark
+                                ? const Color(0xffb7a8ff)
+                                : const Color(0xff6d28d9),
                             size: 24,
                           ),
                         ),
@@ -1066,6 +1122,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 style: const TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
+                                  letterSpacing: -.5,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                               Text(
@@ -1075,6 +1133,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                           last.day ==
                                               WellnessRepository.dateKey(anchor)
                                     ? '${time(last.startedAt)} – ${time(last.endedAt)}'
+                                    : mins == null
+                                    ? t('Tap to log sleep', '點按記錄睡眠')
                                     : local.formatMediumDate(anchor),
                                 style: small,
                               ),
@@ -1083,42 +1143,47 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                         const SizedBox(width: 6),
                         SizedBox(
-                          width: 110,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              for (final (i, h) in nights.indexed)
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        height: h == null
-                                            ? 3
-                                            : (h * 4.5)
-                                                  .clamp(3.0, 48.0)
-                                                  .toDouble(),
-                                        width: 9,
-                                        decoration: BoxDecoration(
-                                          color: c.primary.withValues(
-                                            alpha: i == 6 ? 1.0 : .45,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
+                          width: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                              ? 84
+                              : 110,
+                          child: ExcludeSemantics(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (final (i, h) in nights.indexed)
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          height: h == null
+                                              ? 3
+                                              : (h * 4.5)
+                                                    .clamp(3.0, 48.0)
+                                                    .toDouble(),
+                                          width: 9,
+                                          decoration: BoxDecoration(
+                                            color: c.primary.withValues(
+                                              alpha: i == 6 ? 1.0 : .45,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 5),
-                                      FittedBox(
-                                        child: Text(
-                                          local.narrowWeekdays[days[i].weekday %
-                                              7],
-                                          style: small,
+                                        const SizedBox(height: 5),
+                                        FittedBox(
+                                          child: Text(
+                                            local.narrowWeekdays[days[i]
+                                                    .weekday %
+                                                7],
+                                            style: small,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -1128,7 +1193,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       LinearProgressIndicator(
                         value: (mins / 480).clamp(0.0, 1.0),
                         minHeight: 5,
-                        color: const Color(0xff8b7cf6),
+                        color: theme.brightness == Brightness.dark
+                            ? const Color(0xff8b7cf6)
+                            : const Color(0xff6d28d9),
                         backgroundColor: c.outlineVariant.withValues(
                           alpha: .55,
                         ),

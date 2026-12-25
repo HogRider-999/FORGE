@@ -86,7 +86,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, value),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
                     if (!muscles) ...[
@@ -198,6 +198,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     ];
     final filtered =
         query.isNotEmpty || muscle != null || equipment != null || scope != 0;
+    const chipPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 11);
     // Most-populated muscle groups first, so the chips beginners reach for
     // are visible without scrolling (or opening a dialog at all).
     final muscleCounts = <String, int>{};
@@ -270,6 +271,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
                                 showCheckmark: false,
+                                padding: chipPadding,
                                 side: BorderSide.none,
                                 backgroundColor: colors.surfaceContainerLow,
                                 selectedColor: colors.primary.withValues(
@@ -286,6 +288,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
                                   showCheckmark: false,
+                                  padding: chipPadding,
                                   side: BorderSide.none,
                                   backgroundColor: colors.surfaceContainerLow,
                                   selectedColor: colors.primary.withValues(
@@ -302,29 +305,6 @@ class _ExercisePickerState extends State<ExercisePicker> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          ActionChip(
-                            side: BorderSide.none,
-                            backgroundColor: colors.surfaceContainerLow,
-                            avatar: EquipmentIcon(equipment ?? '', size: 18),
-                            label: Text(
-                              equipment != null
-                                  ? gearLabel(context, equipment!)
-                                  : tr(context, 'All equipment', '所有器材'),
-                            ),
-                            onPressed: () => filter(false),
-                          ),
-                          if (filtered)
-                            TextButton(
-                              onPressed: _reset,
-                              child: Text(tr(context, 'Reset', '重設')),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -334,6 +314,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
                                   showCheckmark: false,
+                                  padding: chipPadding,
                                   side: BorderSide.none,
                                   backgroundColor: colors.surfaceContainerLow,
                                   selectedColor: colors.primary.withValues(
@@ -344,76 +325,43 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                   onSelected: (_) => setState(() => scope = i),
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${matches.length} ${tr(context, matches.length == 1 ? 'exercise' : 'exercises', '個動作')} · ${selected.length} ${tr(context, 'selected', '已選取')}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      if (selected.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            for (final e in selected.values.take(3))
-                              ActionChip(
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ActionChip(
+                                padding: chipPadding,
                                 side: BorderSide.none,
                                 backgroundColor: colors.surfaceContainerLow,
-                                avatar: const Icon(Icons.close, size: 16),
-                                label: Text(
-                                  movementLabel(context, e.id, e.name),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                avatar: EquipmentIcon(
+                                  equipment ?? '',
+                                  size: 18,
                                 ),
-                                onPressed: () => _toggle(e),
+                                label: Text(
+                                  equipment != null
+                                      ? gearLabel(context, equipment!)
+                                      : tr(context, 'Equipment', '器材'),
+                                ),
+                                onPressed: () => filter(false),
                               ),
-                            if (selected.length > 3)
+                            ),
+                            if (filtered)
                               TextButton(
-                                onPressed: () async {
-                                  await showDialog<void>(
-                                    context: context,
-                                    builder: (dialogContext) => SimpleDialog(
-                                      title: Text(
-                                        tr(
-                                          dialogContext,
-                                          'Selected exercises',
-                                          '已選動作',
-                                        ),
-                                      ),
-                                      children: [
-                                        for (final item in selected.values)
-                                          SimpleDialogOption(
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    movementLabel(
-                                                      context,
-                                                      item.id,
-                                                      item.name,
-                                                    ),
-                                                  ),
-                                                ),
-                                                const Icon(Icons.close),
-                                              ],
-                                            ),
-                                            onPressed: () {
-                                              Navigator.pop(dialogContext);
-                                              if (mounted) _toggle(item);
-                                            },
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                                child: Text('+${selected.length - 3}'),
+                                onPressed: _reset,
+                                child: Text(tr(context, 'Reset', '重設')),
                               ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Text(
+                                '${matches.length}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                      ],
+                      ),
                       const SizedBox(height: 10),
                     ],
                   );
@@ -505,7 +453,14 @@ class _ExercisePickerState extends State<ExercisePicker> {
                           ),
                           subtitle: meta.isEmpty
                               ? null
-                              : Text(meta, style: theme.textTheme.bodySmall),
+                              : Text(
+                                  meta,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                           trailing: Icon(
                             checked ? Icons.check : Icons.add,
                             size: 22,

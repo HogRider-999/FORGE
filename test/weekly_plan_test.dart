@@ -8,6 +8,7 @@ import 'package:forge/infrastructure/forge_database.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  boundaryTests();
   test('Corrupt nutrition preferences cannot pass restore validation', () {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
@@ -163,4 +164,125 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+void boundaryTests() {
+  const a = NutritionTargets(2000, 100, 220, 70);
+  WeeklyPlan make(DateTime start, int weeks, {DateTime? through}) => WeeklyPlan(
+    PhasePlan(
+      goal: PhaseGoal.maintain,
+      start: start,
+      weeks: weeks,
+      initialKg: 60,
+      finalKg: 60,
+    ),
+    List.filled(weeks, a),
+    through: through,
+  );
+
+  test('Through is a calendar day; index floors before the start', () {
+    final p = make(
+      DateTime(2028, 2, 23),
+      2,
+      through: DateTime(2028, 3, 1, 1), // early morning still counts Mar 1
+    );
+    expect(p.end, DateTime.utc(2028, 3, 1));
+    expect(p.contains(DateTime(2028, 3, 1, 23, 59)), isTrue);
+    expect(p.contains(DateTime(2028, 3, 2)), isFalse);
+    expect(p.toJson()['end'], '2028-03-01');
+    final late = make(
+      DateTime(2028, 2, 23),
+      2,
+      through: DateTime(2028, 3, 1, 23, 59),
+    );
+    expect(late.end, p.end);
+
+    expect(p.index(DateTime(2028, 2, 22)), -1);
+    expect(p.index(DateTime(2028, 2, 16)), -1);
+    expect(p.index(DateTime(2028, 2, 15)), -2);
+    expect(p.index(DateTime(2028, 2, 23)), 0);
+    expect(p.index(DateTime(2028, 2, 29)), 0);
+    expect(p.index(DateTime(2028, 3, 1)), 1);
+
+    // Invalid termination / target rows are rejected.
+    expect(
+      () => make(DateTime(2028, 2, 23), 2, through: DateTime(2028, 2, 22)),
+      throwsArgumentError,
+    );
+    expect(
+      () => make(DateTime(2028, 2, 23), 2, through: DateTime(2028, 3, 8)),
+      throwsArgumentError, // nominal end is Mar 7
+    );
+    expect(
+      () => WeeklyPlan(
+        PhasePlan(
+          goal: PhaseGoal.maintain,
+          start: DateTime(2028, 2, 23),
+          weeks: 2,
+          initialKg: 60,
+          finalKg: 60,
+        ),
+        [a],
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('Overlap uses the terminated end, freeing later days', () {
+    final terminated = make(
+      DateTime(2028, 2, 23),
+      4, // nominal end Mar 21
+      through: DateTime(2028, 3, 1),
+    );
+    expect(terminated.phase.end, DateTime.utc(2028, 3, 21));
+    expect(terminated.overlaps(make(DateTime(2028, 3, 1), 1)), isTrue);
+    expect(terminated.overlaps(make(DateTime(2028, 3, 2), 1)), isFalse);
+    expect(
+      make(
+        DateTime(2028, 3, 2),
+        1,
+      ).overlapsAny([make(DateTime(2028, 1, 1), 1), terminated]),
+      isFalse,
+    );
+    expect(make(DateTime(2028, 2, 29), 1).overlapsAny([terminated]), isTrue);
+
+    // applyPlan enforces the same rule and leaves versions untouched on
+    // rejection; the freed day after termination accepts the next phase.
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WellnessRepository(db);
+    repo.applyPlan(terminated, now: DateTime(2028, 2, 23));
+    expect(
+      () => repo.applyPlan(
+        make(DateTime(2028, 3, 1), 1),
+        now: DateTime(2028, 2, 23),
+      ),
+      throwsStateError,
+    );
+    expect(repo.versions, hasLength(1));
+    repo.applyPlan(make(DateTime(2028, 3, 2), 1), now: DateTime(2028, 2, 23));
+    expect(repo.plans, hasLength(2));
+    expect(repo.targetsForDay(DateTime(2028, 3, 2))!.kcal, a.kcal);
+  });
+
+  test('WeeklyPlan.schedule truncates graph data at termination', () {
+    final p = make(DateTime(2026, 12, 28), 4, through: DateTime(2027, 1, 6));
+    final rows = p.schedule(
+      today: DateTime(2027, 2, 1),
+      dailyKg: {
+        DateTime(2027, 1, 4): 60.0,
+        DateTime(2027, 1, 5): 61.0,
+        DateTime(2027, 1, 6): 62.0,
+        DateTime(2027, 1, 7): 99.0, // after termination: excluded
+        DateTime(2027, 1, 20): 99.0,
+      },
+    );
+    expect(rows, hasLength(2));
+    expect(rows.first.averageKg, isNull); // missing week stays a gap
+    expect(rows.first.deltaKg, isNull);
+    expect(rows.last.end, DateTime.utc(2027, 1, 6));
+    expect(rows.last.samples, 3);
+    expect(rows.last.averageKg, closeTo(61, 1e-9));
+    expect(rows.last.deltaKg, closeTo(1, 1e-9)); // maintain target 60
+  });
 }
