@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/forge_components.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -2119,6 +2120,13 @@ class _NutritionPageState extends State<NutritionPage>
                       icon: const Icon(Icons.tune),
                     ),
                   ],
+                ),
+                SkipLogRow(
+                  db: widget.database,
+                  kind: SkipKind.nutrition,
+                  day: day,
+                  logged: foods.isNotEmpty,
+                  onChanged: () => setState(() {}),
                 ),
                 Align(
                   alignment: Alignment.centerLeft,

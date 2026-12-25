@@ -27,10 +27,29 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Ship arm64 only: the fat APK carried arm64 + arm32 + x86_64 native
+        // libraries (~118 MB of the ~124 MB download). Andrew's phone and
+        // virtually every Android device since ~2017 are arm64; 32-bit-only
+        // devices can no longer install FORGE.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Compress native libraries inside the APK instead of storing
+            // them uncompressed: download drops from ~47 MB to ~23 MB.
+            // Trade-off: libraries are extracted at install time, using
+            // more on-device storage and a slightly slower install.
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

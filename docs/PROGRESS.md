@@ -1,5 +1,32 @@
 # Progress
 
+## 2026-12-25 — APK slimming (local only, not yet pushed)
+
+- Andrew asked why every update downloads 100+ MB. Measured the published
+  APK: 124 MB total, of which ~118 MB was native libraries for three ABIs
+  stored uncompressed (arm64 40.8 + arm32 33.6 + x86_64 43.8 MB; per ABI:
+  libapp ~11.5, libflutter ~11.3, ML Kit OCR pipeline ~11.1, barhopper
+  barcode ~4.9, sqlite3 ~1.7 MB). Assets are only ~5 MB, classes.dex 3.1 MB.
+- `android/app/build.gradle.kts`: `abiFilters += "arm64-v8a"` (arm64 only;
+  32-bit-only devices can no longer install), `useLegacyPackaging = true`
+  (native libs compressed in the APK, extracted at install), release
+  `isMinifyEnabled` + `isShrinkResources`. ML Kit keep rules added to
+  `proguard-rules.pro`.
+- Estimated download: ~124 MB -> ~23 MB (arm64 libs deflate 40.8 -> 17.6 MB,
+  plus ~5.5 MB assets/dex/resources). True delta-only updates would need
+  Play Store delivery or a custom patch system; not done.
+- Not built locally (no Android SDK on this machine); size is computed from
+  the published APK contents. CI builds the release; verify the published
+  asset size and on-device install/launch/OCR/barcode after the next push,
+  since R8 minification is newly enabled.
+
+## 2026-12-25 — Skip log (local only, not yet pushed)
+
+- Andrew asked for a way to skip a day's log. New `lib/core/skip_log.dart`: `SkipKind` (workout/nutrition/weight/sleep, each independent) stored as one JSON preference `skip_log_v1` (kind -> sorted day keys); no schema change, corrupt values read as nothing skipped. Skipping never touches real records.
+- Today cards (weight/training/nutrition/sleep) show a low-key muted "Skip / 跳過" text button (>=44dp) only while the day is unlogged (training also hidden on rest days / while a workout is active); skipped state shows muted "Skipped / 已跳過" + "Undo / 復原". Once a real record exists the row disappears and the record wins. Nutrition page shows the same row for the selected (including historical) date when no food is logged.
+- Statistics: no streak exists in the app; the nutrition week view already excludes unlogged days from averages (n/7), so skipped days are neither counted as done nor averaged as zero. Sleep week bars stay empty for skipped nights.
+- Verification: `dart format` clean, `flutter analyze` no issues, `flutter test` 234/234 passed (baseline 231, +3 in `test/skip_log_test.dart`: persistence/kind+day isolation/undo, corrupt preference, widget skip->skipped+undo and logged-hides-row). Not verified on a physical device.
+
 ## 2026-12-25 — Night batch: roadmap P0-02/03/04 + P1 (local only, not yet pushed)
 
 - P0-02 Phase/WeeklyPlan boundaries: added `finalKgAtRate` (weeks+rate derives end weight), `phaseDirectionMatches`, `phaseDateRangesOverlap`, `WeeklyPlan.overlaps/overlapsAny`, `schedule(through:)` early-termination truncation, `deltaKg`/`provisional`/`coverage` (n/7); fixed `through` time normalization and `index()` floor division for days before start. Missing weeks stay null (no zero fill), future records excluded.

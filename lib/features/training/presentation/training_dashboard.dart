@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/strings.dart';
 import '../../../core/forge_components.dart';
 import '../../../core/profile_avatar.dart';
+import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
@@ -795,6 +796,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ),
                     ],
                   ),
+                  SkipLogRow(
+                    db: db,
+                    kind: SkipKind.weight,
+                    day: day,
+                    logged: kg != null,
+                    onChanged: () => setState(() {}),
+                  ),
                 ]),
               ),
               _Entrance(
@@ -903,6 +911,16 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         child: Text(t('Choose workout', '選擇訓練')),
                       ),
                   ],
+                  SkipLogRow(
+                    db: db,
+                    kind: SkipKind.workout,
+                    day: day,
+                    logged:
+                        finishedToday != null ||
+                        active != null ||
+                        slot?.isRest == true,
+                    onChanged: () => setState(() {}),
+                  ),
                 ]),
               ),
               _Entrance(
@@ -1083,6 +1101,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       label: Text(s.setTargetsPrompt),
                     ),
                   ],
+                  SkipLogRow(
+                    db: db,
+                    kind: SkipKind.nutrition,
+                    day: day,
+                    logged: repo.foods(day).isNotEmpty,
+                    onChanged: () => setState(() {}),
+                  ),
                 ]),
               ),
               _Entrance(
@@ -1218,6 +1243,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         style: small,
                       ),
                     ],
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.sleep,
+                      day: day,
+                      logged: mins != null || log?.startedAt != null,
+                      onChanged: () => setState(() {}),
+                    ),
                   ],
                 ),
               ),
