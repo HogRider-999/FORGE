@@ -81,7 +81,8 @@ void main() {
     final today = WellnessRepository.dateKey(DateTime.now());
     await _pump(tester, db);
 
-    await _tap(tester, find.text('Search foods'));
+    await _tap(tester, find.text('Log food'));
+    await _tap(tester, find.text('Search by name'));
     // The row says exactly what + will log before tapping it.
     expect(find.textContaining('150 g · 247.5 kcal'), findsOneWidget);
     await _tap(tester, find.byTooltip('Quick add'));
@@ -121,7 +122,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Recent foods'), findsOneWidget);
+    expect(find.text('Ate it before'), findsWidgets);
 
     await _tap(
       tester,
@@ -174,7 +175,8 @@ void main() {
     // (the camera route itself is device-only).
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await _tap(tester, find.text('Barcode'));
+    await _tap(tester, find.text('Log food'));
+    await _tap(tester, find.text('Scan the barcode'));
     Future<void> lookup() async {
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Barcode number'),
@@ -197,7 +199,7 @@ void main() {
     expect(find.text('Barcode number'), findsOneWidget);
     await lookup();
     // Portion memory now holds the whole pack.
-    await _tap(tester, find.textContaining('Add ·'));
+    await _tap(tester, find.textContaining('Log it ·'));
     foods = repo.foods(today);
     expect(foods, hasLength(2));
     expect(foods.last.name, 'Chicken breast · 300 g');

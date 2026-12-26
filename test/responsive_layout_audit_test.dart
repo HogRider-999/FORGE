@@ -662,11 +662,28 @@ void main() {
           );
           await tester.pump();
           assertClean('NutritionPage quick log');
+          final logFood = find.text(
+            locale.languageCode == 'zh' ? '記錄食物' : 'Log food',
+          );
+          await tester.ensureVisible(logFood.first);
+          await tester.pump();
+          await tester.tap(logFood.first);
+          await tester.pumpAndSettle();
+          assertClean('Log food sheet');
+          final more = find.text(
+            locale.languageCode == 'zh' ? '更多方式…' : 'More ways…',
+          );
+          await tester.ensureVisible(more.first);
+          await tester.pumpAndSettle();
+          await tester.tap(more.first);
+          await tester.pumpAndSettle();
           final smart = find.text(
-            locale.languageCode == 'zh' ? '智慧輸入' : 'Smart input',
+            locale.languageCode == 'zh'
+                ? '一次打好幾樣'
+                : 'Type several foods at once',
           );
           await tester.ensureVisible(smart.first);
-          await tester.pump();
+          await tester.pumpAndSettle();
           await tester.tap(smart.first);
           await tester.pumpAndSettle();
           assertClean('Smart input panel');

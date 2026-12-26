@@ -11,14 +11,25 @@ extension _QuickLog on _NutritionPageState {
           duration: const Duration(seconds: 4),
           content: Row(
             children: [
-              const Icon(Icons.check_circle_outline, color: Color(0xffa3e635)),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${food.name} · +${_n(food.kcal)} kcal',
+                  '${t('Logged', '記好了')} · +${_n(food.kcal)} kcal',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: const Color(0xffa3e635),
+                ),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  logFoodSheet(food.meal);
+                },
+                child: Text(t('More', '再記')),
               ),
             ],
           ),
@@ -44,6 +55,143 @@ extension _QuickLog on _NutritionPageState {
       carbs: n['carbs']!,
       fat: n['fat']!,
     );
+  }
+
+  /// The one way in: four big plain-language choices. Everything
+  /// advanced (label photo, recipe, templates, smart text…) lives
+  /// one level down under "More ways" so the first screen never
+  /// asks a new user to decode jargon.
+  Future<void> logFoodSheet([String? meal]) async {
+    final target = meal ?? autoMeal;
+    final choice = await panel<int>(
+      t('Log food', '記錄食物'),
+      (c, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${_mealLabel(c, target)} · '
+            '${t('pick whichever is easiest', '選最方便的方式就好')}',
+            style: Theme.of(c).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 14),
+          for (final option in [
+            (
+              Icons.qr_code_scanner,
+              t('Scan the barcode', '掃條碼'),
+              t('Packaged food — point and done', '有包裝的食物，掃一下就好'),
+              0,
+            ),
+            (
+              Icons.search,
+              t('Search by name', '搜尋食物'),
+              t('Type a name, like chicken or 豆漿', '打名字找，例如雞胸肉、豆漿'),
+              1,
+            ),
+            (
+              Icons.history,
+              t('Ate it before', '最近吃過'),
+              t('One tap to log it again', '點一下就再記一次'),
+              2,
+            ),
+            (
+              Icons.edit_outlined,
+              t('Type it myself', '自己輸入'),
+              t('Just a name and calories is enough', '填名字和熱量就好'),
+              3,
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: Theme.of(c).colorScheme.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: Theme.of(c).colorScheme.outlineVariant,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  minTileHeight: 68,
+                  leading: Icon(
+                    option.$1,
+                    size: 26,
+                    color: Theme.of(c).colorScheme.primary,
+                  ),
+                  title: Text(
+                    option.$2,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(option.$3),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(c, option.$4),
+                ),
+              ),
+            ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: () => Navigator.pop(c, 4),
+            child: Text(t('More ways…', '更多方式…')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 0:
+        await add(1, target);
+      case 1:
+        await add(0, target);
+      case 2:
+        await _recent();
+      case 3:
+        await _edit();
+      case 4:
+        await moreWaysSheet(target);
+    }
+  }
+
+  /// Secondary paths, kept out of the way: label photo, copy
+  /// yesterday, saved meals, recipe, smart text, favorites.
+  Future<void> moreWaysSheet(String meal) async {
+    final choice = await menu(t('More ways', '更多方式'), [
+      if (canScan) t('Photo of the nutrition label', '拍營養標示'),
+      t('Copy yesterday', '複製昨天吃的'),
+      t('Saved meals', '我存好的餐'),
+      t('Favorites', '收藏的食物'),
+      t('Build a recipe', '自己組合一道菜'),
+      t('Type several foods at once', '一次打好幾樣'),
+      t('Copy another day', '複製其他天的'),
+    ]);
+    if (!mounted || choice == null) return;
+    var i = choice;
+    if (canScan) {
+      if (i == 0) return add(2, meal);
+      i--;
+    }
+    switch (i) {
+      case 0:
+        await _copyYesterday();
+      case 1:
+        await guard(_mealTemplates);
+      case 2:
+        await guard(() async {
+          final db = await openCatalog();
+          if (!mounted) return;
+          final f = await pick(db, favoritesOnly: true, quickAddMeal: meal);
+          if (mounted && f != null) await logFood(f, meal);
+        });
+      case 3:
+        await add(3, meal);
+      case 4:
+        await guard(() => smart());
+      case 5:
+        await _copyDay();
+    }
   }
 
   Future<void> smart({Uint8List? photo}) async {
@@ -347,7 +495,6 @@ extension _QuickLog on _NutritionPageState {
       ...repo.recentFoods(limit: 12).where(fresh).take(5),
       ...repo.frequentFoods().where(fresh),
     ].take(8).toList();
-    final saved = repo.mealTemplates;
     final library = FoodLibrary.decode(
       widget.database.preference(FoodLibrary.key),
     );
@@ -394,110 +541,17 @@ extension _QuickLog on _NutritionPageState {
               ),
             ),
           ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            ActionChip(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              avatar: const Icon(Icons.mic_none, size: 18),
-              label: Text(t('Smart input', '智慧輸入')),
-              onPressed: busy ? null : () => guard(() => smart()),
-            ),
-            ActionChip(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              avatar: const Icon(Icons.photo_outlined, size: 18),
-              label: Text(t('Photo reference', '照片對照')),
-              onPressed: busy
-                  ? null
-                  : () => guard(() async {
-                      final photo = await ImagePicker().pickImage(
-                        source: ImageSource.gallery,
-                        maxWidth: 1400,
-                        maxHeight: 1400,
-                      );
-                      if (photo == null) return;
-                      final bytes = await photo.readAsBytes();
-                      if (mounted) await smart(photo: bytes);
-                    }),
-            ),
-            ActionChip(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              avatar: const Icon(Icons.star_border, size: 18),
-              label: Text(t('Favorites', '收藏')),
-              onPressed: busy
-                  ? null
-                  : () => guard(() async {
-                      final db = await openCatalog();
-                      if (!mounted) return;
-                      final f = await pick(
-                        db,
-                        favoritesOnly: true,
-                        quickAddMeal: autoMeal,
-                      );
-                      if (mounted && f != null) await logFood(f, autoMeal);
-                    }),
-            ),
-            ActionChip(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              avatar: const Icon(Icons.content_copy_outlined, size: 18),
-              label: Text(t('Copy yesterday', '複製昨天餐點')),
-              onPressed: busy ? null : _copyYesterday,
-            ),
-          ],
-        ),
-        if (saved.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final template in saved)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ActionChip(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 8,
-                      ),
-                      avatar: const Icon(Icons.bookmark_outline, size: 18),
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 170),
-                        child: Text(
-                          template.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      onPressed: busy
-                          ? null
-                          : () {
-                              _save(() {
-                                repo.applyMealTemplate(
-                                  template,
-                                  day,
-                                  template.foods.first.meal,
-                                );
-                                message(t('Added saved meal', '已加入餐點範本'));
-                              });
-                            },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
         if (history.isNotEmpty || favoriteEntries.isNotEmpty) ...[
           const SizedBox(height: 14),
           Text(
-            t('Recent & favorites', '最近與收藏'),
+            t('Ate it before', '最近吃過'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           // Two tap targets, two meanings — say so once, quietly.
           Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 8),
             child: Text(
-              t('Tap + to add · tap a card to adjust', '點 + 直接加入 · 點卡片調整份量'),
+              t('Tap + and it is logged', '點 + 就記好了'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

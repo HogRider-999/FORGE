@@ -383,6 +383,7 @@ class _NutritionPageState extends State<NutritionPage>
     if (!mounted || result == null) return;
     // 原地編輯改名時把食品庫裡的手動食品一起搬到新名；新增則直接同步。
     _saveManual(result, previousName: existing?.name);
+    if (existing == null && mounted) undoEntry(result);
   }
 
   Future<void> _recent() async {
@@ -958,7 +959,7 @@ class _NutritionPageState extends State<NutritionPage>
     String query = initialQuery;
     final queryController = TextEditingController(text: initialQuery);
     FoodSource? filter;
-    final result = await panel<ForgeFood>(t('Search foods', '搜尋食品'), (
+    final result = await panel<ForgeFood>(t('Search food', '搜尋食物'), (
       c,
       update,
     ) {
@@ -1492,6 +1493,11 @@ class _NutritionPageState extends State<NutritionPage>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            t('How much did you eat?', '吃了多少？'),
+            style: Theme.of(c).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
           field(
             '${t('Amount', '份量')} (${f.unit})',
             weight,
@@ -1529,6 +1535,16 @@ class _NutritionPageState extends State<NutritionPage>
                   ),
               ],
             ),
+          ),
+          Slider(
+            value: grams.clamp(0.0, _sliderMax(quickAmounts, grams)),
+            max: _sliderMax(quickAmounts, grams),
+            divisions: 40,
+            label: '${_n(grams)} ${f.unit}',
+            onChanged: (v) => update(() {
+              weight = _n(v);
+              amountRevision++;
+            }),
           ),
           if (weight.trim().isNotEmpty && grams <= 0)
             Padding(
@@ -1571,8 +1587,9 @@ class _NutritionPageState extends State<NutritionPage>
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  'P ${_n(n['protein']!)} · C ${_n(n['carbs']!)} · '
-                  'F ${_n(n['fat']!)} g',
+                  '${t('Protein', '蛋白')} ${_n(n['protein']!)} · '
+                  '${t('Carbs', '碳水')} ${_n(n['carbs']!)} · '
+                  '${t('Fat', '脂肪')} ${_n(n['fat']!)} g',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
@@ -1595,8 +1612,8 @@ class _NutritionPageState extends State<NutritionPage>
                       : () => Navigator.pop(c, (entryFor(grams, n), false)),
                   child: Text(
                     grams <= 0
-                        ? t('Add to log', '加入紀錄')
-                        : '${t('Add', '加入')} · ${_n(n['kcal']!)} kcal',
+                        ? t('Log it', '記下來')
+                        : '${t('Log it', '記下來')} · ${_n(n['kcal']!)} kcal',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1637,6 +1654,11 @@ class _NutritionPageState extends State<NutritionPage>
     // camera; the entry is in the log to delete if it was a mis-scan.
     if (saved && !scanNext) undoEntry(entry);
     return saved && scanNext;
+  }
+
+  double _sliderMax(List<double> quickAmounts, double grams) {
+    final top = quickAmounts.fold<double>(200, (a, b) => b > a ? b : a);
+    return grams > top ? grams : top;
   }
 
   bool get canScan =>
@@ -2150,38 +2172,24 @@ class _NutritionPageState extends State<NutritionPage>
     }
   });
   Future<void> options() async {
-    final i = await menu(t('Nutrition tools', '營養工具'), [
-      t('Manual entry', '手動記錄'),
-      t('Recent foods', '最近食品'),
-      t('Targets', '目標'),
-      t('TDEE estimate', '估算每日消耗'),
-      t('Copy meals', '複製餐點'),
-      if (!kIsWeb) t('Import / update Taiwan FDA online', '連線匯入／更新食藥署資料'),
-      t('Meal templates', '餐點範本'),
+    // Only settings-y things live here now; logging paths are all
+    // behind the one "Log food" button.
+    final i = await menu(t('Nutrition settings', '營養設定'), [
+      t('Daily target', '每日目標'),
+      t('Estimate my daily burn', '估算我一天消耗多少'),
+      if (!kIsWeb) t('Update Taiwan food data', '更新台灣食物資料'),
     ]);
     if (!mounted) return;
     switch (i) {
       case 0:
-        await _edit();
+        await _targets();
       case 1:
-        await _recent();
-      case 5:
-        if (kIsWeb) {
-          await guard(_mealTemplates);
-          return;
-        }
+        await _targets(wizard: true);
+      case 2:
         await guard(() async {
           final count = await (await openCatalog()).refresh();
           if (mounted) message('${t("Imported", "已匯入")} $count');
         });
-      case 2:
-        await _targets();
-      case 3:
-        await _targets(wizard: true);
-      case 4:
-        await _copyDay();
-      case 6:
-        await guard(_mealTemplates);
       default:
         return;
     }
@@ -2261,7 +2269,7 @@ class _NutritionPageState extends State<NutritionPage>
                         minWidth: 44,
                         minHeight: 44,
                       ),
-                      tooltip: t('Tools & database', '工具與資料庫'),
+                      tooltip: t('Nutrition settings', '營養設定'),
                       icon: const Icon(Icons.tune),
                     ),
                   ],
@@ -2273,83 +2281,34 @@ class _NutritionPageState extends State<NutritionPage>
                   logged: foods.isNotEmpty,
                   onChanged: () => setState(() {}),
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: busy ? null : () => guard(_mealTemplates),
-                    icon: const Icon(Icons.bookmarks_outlined),
-                    label: Text(t('Meal templates', '餐點範本')),
-                  ),
-                ),
-                Material(
-                  color: surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: c.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    minTileHeight: 54,
-                    leading: Icon(Icons.search, color: c.onSurfaceVariant),
-                    title: Text(
-                      t('Search foods', '搜尋食品'),
-                      style: TextStyle(color: c.onSurfaceVariant),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
-                    onTap: busy ? null : () => add(0),
                   ),
+                  onPressed: busy ? null : () => logFoodSheet(),
+                  icon: const Icon(Icons.add, size: 22),
+                  label: Text(t('Log food', '記錄食物')),
                 ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    for (final a in [
-                      (Icons.qr_code_scanner, t('Barcode', '條碼'), 1),
-                      if (canScan)
-                        (
-                          Icons.document_scanner_outlined,
-                          t('Label OCR', '標示辨識'),
-                          2,
-                        ),
-                      (Icons.rice_bowl_outlined, t('Recipe', '食譜'), 3),
-                    ]) ...[
-                      if (a.$3 > 1) const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          decoration: box(16),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            splashColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            onTap: busy ? null : () => add(a.$3),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 64),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 11,
-                                  horizontal: 4,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(a.$1, color: c.primary, size: 20),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      a.$2,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall,
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                if (foods.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      t(
+                        'First time? Scan a barcode or search a name — '
+                            'that is all it takes.',
+                        '第一次記？掃條碼或搜尋名字就好，不用想太多。',
                       ),
-                    ],
-                  ],
-                ),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 quick(),
                 const SizedBox(height: 8),
                 Container(
@@ -2632,38 +2591,10 @@ class _NutritionPageState extends State<NutritionPage>
                     Expanded(
                       flex: 2,
                       child: Text(
-                        t('Food log', '飲食紀錄'),
+                        t('What you ate', '今天吃的'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: _recent,
-                        child: Text(
-                          t('Recent', '最近'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: () => _edit(),
-                        child: Text(
-                          t('Manual', '手動'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     ),
                   ],
@@ -2707,7 +2638,7 @@ class _NutritionPageState extends State<NutritionPage>
                                               ? null
                                               : () {
                                                   if (list.isEmpty) {
-                                                    add(0, m);
+                                                    logFoodSheet(m);
                                                     return;
                                                   }
                                                   setState(() {
@@ -2843,7 +2774,7 @@ class _NutritionPageState extends State<NutritionPage>
                                         ),
                                         onPressed: busy
                                             ? null
-                                            : () => add(0, m),
+                                            : () => logFoodSheet(m),
                                         icon: Icon(
                                           Icons.add,
                                           color: c.primary,
@@ -2991,7 +2922,7 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
         .toList();
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      title: Text(tr(context, 'Recent foods', '最近食品')),
+      title: Text(tr(context, 'Ate it before', '最近吃過')),
       content: SizedBox(
         width: 440,
         height: 360,
@@ -3003,7 +2934,7 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
               decoration: InputDecoration(
-                hintText: tr(context, 'Search logged foods', '搜尋已紀錄食品'),
+                hintText: tr(context, 'Search what you ate before', '找之前吃過的'),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: query.isEmpty
                     ? null
@@ -3044,8 +2975,8 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
                             query.trim().isEmpty
                                 ? tr(
                                     context,
-                                    'Nothing logged yet. Add a food and it will show up here.',
-                                    '還沒有紀錄。新增食品後會出現在這裡。',
+                                    'Nothing here yet. Log a food first and it will show up here.',
+                                    '還沒有喔。先記一樣食物，之後就會出現在這裡。',
                                   )
                                 : tr(
                                     context,
@@ -3141,8 +3072,10 @@ class _FoodDialogState extends State<_FoodDialog> {
     title: Text(
       tr(
         context,
-        widget.existing == null || widget.isCopy ? 'Add food' : 'Edit food',
-        widget.existing == null || widget.isCopy ? '新增食品' : '編輯食品',
+        widget.existing == null || widget.isCopy
+            ? 'Type it myself'
+            : 'Edit food',
+        widget.existing == null || widget.isCopy ? '自己輸入' : '編輯食物',
       ),
     ),
     content: Form(
@@ -3156,12 +3089,25 @@ class _FoodDialogState extends State<_FoodDialog> {
               autofocus: widget.existing == null,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: tr(context, 'Food name', '食品名稱'),
+                labelText: tr(context, 'What did you eat?', '吃了什麼？'),
               ),
               validator: (v) => v == null || v.trim().isEmpty
                   ? tr(context, 'Required', '必填')
                   : null,
             ),
+            if (widget.existing == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tr(
+                    context,
+                    'Name and calories are enough. '
+                        'Protein, carbs and fat can stay blank.',
+                    '填名字和熱量就好，蛋白、碳水、脂肪可以留空。',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               isExpanded: true,
@@ -3233,6 +3179,11 @@ class _FoodDialogState extends State<_FoodDialog> {
                     suffixText: item.$1 == 0 ? 'kcal' : 'g',
                   ),
                   validator: (v) {
+                    // Only calories are required; macros may stay
+                    // blank (counted as 0) so logging stays easy.
+                    if (item.$1 > 0 && (v == null || v.trim().isEmpty)) {
+                      return null;
+                    }
                     final x = double.tryParse(v ?? '');
                     return x == null ||
                             !x.isFinite ||
@@ -3255,7 +3206,9 @@ class _FoodDialogState extends State<_FoodDialog> {
       FilledButton(
         onPressed: () {
           if (!form.currentState!.validate()) return;
-          final n = values.map((c) => double.parse(c.text)).toList();
+          final n = values
+              .map((c) => double.tryParse(c.text.trim()) ?? 0)
+              .toList();
           Navigator.pop(
             context,
             FoodEntry(
@@ -3270,7 +3223,13 @@ class _FoodDialogState extends State<_FoodDialog> {
             ),
           );
         },
-        child: Text(tr(context, 'Save', '儲存')),
+        child: Text(
+          tr(
+            context,
+            widget.existing == null ? 'Log it' : 'Save',
+            widget.existing == null ? '記下來' : '儲存',
+          ),
+        ),
       ),
     ],
   );

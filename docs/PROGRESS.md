@@ -261,3 +261,24 @@
   issues, flutter test 265/265 passed (281 baseline minus removed AI
   tests, plus weekly meal-plan test). Not pushed/committed; no schema,
   workflow, or binary changes.
+
+## 2026-12-26 Log food simplification (local)
+- Andrew: "Log food的地方太繁瑣了有點不好操作，也不好理解".
+- One entry: a single big "Log food / 記錄食物" button opens a sheet
+  with four plain-language choices (scan barcode / search by name /
+  ate it before / type it myself), meal preselected by time of day.
+  Advanced paths (label photo, copy yesterday, saved meals,
+  favorites, recipe, type-several, copy another day) moved under
+  "More ways…". Removed from the page: search tile, barcode/OCR/
+  recipe tiles, smart/photo/favorites/copy chips, template row and
+  button, Recent/Manual header buttons, duplicate tools-menu logging
+  entries (menu is now nutrition settings only). Meal card empty
+  tap / + opens the same sheet with that meal preselected.
+- Portion sheet: "How much did you eat?" + gram slider alongside
+  half/one/two/whole-pack chips, live kcal, plain macro names,
+  "Log it · N kcal". Manual entry: name + calories only, macros may
+  stay blank (0). Saved feedback: "Logged · +N kcal" with Undo and
+  Log-more. Recent/favorites one-tap cards kept.
+- Verification: format 0 changed, analyze clean, 268/268 tests passed; not pushed/committed, no
+  schema/workflow/binary changes. Device check pending: sheet feel,
+  slider, snackbar width on phone.

@@ -48,7 +48,9 @@ void main() {
     expect(repo.foods(today), hasLength(1));
     await tester.drag(find.byType(ListView).first, const Offset(0, 700));
     await tester.pumpAndSettle();
-    await tap(find.text('Meal templates'));
+    await tap(find.text('Log food'));
+    await tap(find.text('More ways…'));
+    await tap(find.text('Saved meals'));
     await tap(find.text('Duplicate meal'));
     await tap(
       find.descendant(
@@ -150,6 +152,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Log food'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More ways…'));
+    await tester.pumpAndSettle();
     final chip = find.text('Copy yesterday');
     expect(chip, findsOneWidget);
     await tester.ensureVisible(chip);
@@ -192,7 +198,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('Save'),
+        matching: find.text('Log it'),
       ),
     );
     await tester.pumpAndSettle();

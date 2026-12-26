@@ -253,7 +253,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('Save'),
+        matching: find.text('Log it'),
       ),
     );
     await tester.pumpAndSettle();

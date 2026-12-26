@@ -52,7 +52,7 @@ void main() {
       await tester.pumpWidget(_app(NutritionPage(database: db)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Search foods'), findsOneWidget);
+      expect(find.text('Log food'), findsOneWidget);
 
       final quickAdd = find.byTooltip('Quick add').first;
       await tester.ensureVisible(quickAdd);
@@ -131,7 +131,7 @@ void main() {
     );
     await tester.pumpWidget(_app(NutritionPage(database: db), textScale: 1));
     await tester.pumpAndSettle();
-    final recent = find.text('Recent');
+    final recent = find.text('Log food');
     await tester.scrollUntilVisible(
       recent,
       200,
@@ -140,7 +140,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(recent);
     await tester.pumpAndSettle();
-    expect(find.text('Recent foods'), findsOneWidget);
+    await tester.tap(find.text('Ate it before').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ate it before'), findsWidgets);
 
     await tester.enterText(find.byType(TextField).last, 'zzzz');
     await tester.pumpAndSettle();

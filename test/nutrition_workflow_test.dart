@@ -61,13 +61,17 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('餐點範本');
+      await tap('記錄食物');
+      await tap('更多方式…');
+      await tap('我存好的餐');
       await tap('儲存這一天的餐點');
       await tap('早餐');
       await tester.enterText(find.byType(TextField).last, '晨間餐');
       await tap('儲存');
       expect(repo.mealTemplates.single.name, '晨間餐');
-      await tap('餐點範本');
+      await tap('記錄食物');
+      await tap('更多方式…');
+      await tap('我存好的餐');
       await tap('加入已儲存範本');
       await tap('晨間餐');
       await tap('午餐');
@@ -75,7 +79,9 @@ void main() {
         repo.foods(dayKey(now)).map((e) => e.meal),
         containsAll(['Breakfast', 'Lunch']),
       );
-      await tap('餐點範本');
+      await tap('記錄食物');
+      await tap('更多方式…');
+      await tap('我存好的餐');
       await tap('刪除範本');
       await tap('晨間餐');
       await tap('刪除');
