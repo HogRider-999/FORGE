@@ -236,3 +236,28 @@
   offers one-tap import when forge.ai.v1 JSON is present, clearer
   preview of additions, actionable error messages. Still no embedded
   chat, no API key, preview+confirm, never deletes existing data.
+
+## 2026-12-26 AI removal + weekly meal plan (local)
+- Andrew: "把app ai的東西拔掉好了，不太合適" + "meal plan做的好用
+  一點，每一個week，都可用".
+- Removed the whole AI/Connect surface: AI handoff (3 prompt templates,
+  paste-JSON import, clipboard banner), Connect page incl. assistant
+  snapshot export / plan-file import (Backup page already covers honest
+  local export/import), both FORGE Connect entries (Settings
+  Integrations section + More workspace row), connect_repository part.
+  ai_handoff.dart, connect_page.dart, connect_repository.dart,
+  connect_ai_handoff_test.dart, connect_test.dart are comment stubs
+  (connector cannot delete files; safe to delete in repo directly).
+  No AI/ChatGPT copy remains in lib/ or test/. Existing user data
+  untouched (PR-goal preference simply no longer read).
+- Meal plan moved into Nutrition (below week summary) and made weekly:
+  week switcher (this/next/any week, date range), each week generated
+  from that week's phase targets (targetsForDay) with staple rotation
+  shifting per week, saved independently per Monday (meal_plan_v2;
+  legacy v1 counts as current week), copy last week, regenerate,
+  swap single food (same-meal, ~same kcal options), portion +/-,
+  remove, apply a day to its own date's log with confirm.
+- Verification: dart format lib test 0 changed, flutter analyze no
+  issues, flutter test 265/265 passed (281 baseline minus removed AI
+  tests, plus weekly meal-plan test). Not pushed/committed; no schema,
+  workflow, or binary changes.

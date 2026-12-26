@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../meal_plan/meal_plan_section.dart';
 import 'nutrition_week_summary.dart';
 import 'phase_graph.dart';
 
@@ -2621,6 +2622,10 @@ class _NutritionPageState extends State<NutritionPage>
                   endDay: date,
                   onSelectDay: (d) => setState(() => date = d),
                 ),
+                const SizedBox(height: 16),
+                // Local one-week meal frame against phase targets
+                // (moved here from the removed Connect page).
+                MealPlanSection(database: widget.database),
                 const SizedBox(height: 16),
                 Row(
                   children: [

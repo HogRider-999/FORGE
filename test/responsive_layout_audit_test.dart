@@ -11,7 +11,6 @@ import 'package:forge/app/app_shell.dart';
 import 'package:forge/core/strings.dart';
 import 'package:forge/core/theme.dart';
 import 'package:forge/features/backup/presentation/backup_page.dart';
-import 'package:forge/features/connect/presentation/connect_page.dart';
 import 'package:forge/features/training/presentation/exercise_page.dart';
 import 'package:forge/features/training/presentation/exercise_picker.dart';
 import 'package:forge/features/training/presentation/preset_programs_page.dart';
@@ -453,11 +452,10 @@ void main() {
             await tester.pump();
             assertClean('PresetProgramDetailPage');
 
-            // 8. ExercisePage, ProgramPage, ConnectPage, BackupPage
+            // 8. ExercisePage, ProgramPage, BackupPage
             for (final page in [
               ExercisePage(database: db),
               ProgramPage(database: db),
-              ConnectPage(database: db),
               BackupPage(
                 database: db,
                 files: _FakeBackupFiles(),

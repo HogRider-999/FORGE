@@ -25,7 +25,6 @@ part '../features/backup/data/backup_export.dart';
 part '../features/backup/data/backup_validation.dart';
 part '../features/backup/data/backup_restore.dart';
 part '../features/wellness/data/wellness_repository.dart';
-part '../features/connect/data/connect_repository.dart';
 
 class UnsupportedDatabaseVersion implements Exception {
   const UnsupportedDatabaseVersion(this.version);

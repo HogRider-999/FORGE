@@ -15,8 +15,11 @@ String _mealLabel(BuildContext context, String meal) =>
       _ => meal,
     });
 
-/// One-week meal frame against today's phase targets. Estimates are
-/// labelled; applying copies foods into today's log and deletes nothing.
+/// Weekly meal plan, usable every week: switch weeks (this/next/any),
+/// each week generated from that week's phase targets and saved
+/// independently, single foods swappable, portions adjustable, a day
+/// applies to its own date's log. Estimates are labelled; applying
+/// only adds entries and deletes nothing.
 class MealPlanSection extends StatefulWidget {
   const MealPlanSection({super.key, required this.database});
   final ForgeDatabase database;
@@ -27,16 +30,22 @@ class MealPlanSection extends StatefulWidget {
 
 class _MealPlanSectionState extends State<MealPlanSection> {
   late final store = MealPlanStore(widget.database);
+  late DateTime monday = mealPlanMonday(DateTime.now());
   MealPlanWeek? week;
   int weekday = DateTime.now().weekday;
 
   @override
   void initState() {
     super.initState();
-    week = store.load();
+    week = store.loadWeek(monday);
   }
 
   bool get zh => Localizations.localeOf(context).languageCode == 'zh';
+
+  DateTime get selectedDate => monday.add(Duration(days: weekday - 1));
+  bool get isThisWeek => monday == mealPlanMonday(DateTime.now());
+  bool get isNextWeek =>
+      monday == mealPlanMonday(DateTime.now()).add(const Duration(days: 7));
 
   void message(String value) {
     if (mounted) {
@@ -45,8 +54,15 @@ class _MealPlanSectionState extends State<MealPlanSection> {
     }
   }
 
+  void goWeek(int deltaWeeks) {
+    setState(() {
+      monday = monday.add(Duration(days: 7 * deltaWeeks));
+      week = store.loadWeek(monday);
+    });
+  }
+
   void generate() {
-    final generated = store.generateForToday(zh: zh);
+    final generated = store.generateForWeek(monday, zh: zh);
     if (generated == null) {
       message(
         tr(context, 'Set daily targets in Nutrition first.', '請先在飲食頁設定每日目標。'),
@@ -56,32 +72,50 @@ class _MealPlanSectionState extends State<MealPlanSection> {
     setState(() => week = generated);
   }
 
+  void copyLastWeek() {
+    final copied = store.copyWeek(
+      monday.subtract(const Duration(days: 7)),
+      monday,
+    );
+    if (copied == null) {
+      message(tr(context, 'No plan last week to copy.', '上週沒有菜單可複製。'));
+      return;
+    }
+    setState(() => week = copied);
+    message(tr(context, 'Copied last week\'s plan.', '已複製上週菜單。'));
+  }
+
   void updateDay(MealPlanDay day) {
     final current = week;
     if (current == null) return;
     final next = current.replaceDay(day);
-    store.save(next);
+    store.saveWeek(next);
     setState(() => week = next);
   }
 
-  Future<void> applyToday() async {
+  Future<void> applyToDate() async {
     final current = week;
     if (current == null) return;
     final day = current.dayFor(weekday);
     if (day.items.isEmpty) return;
-    final today = WellnessRepository.dateKey(DateTime.now());
-    final existing = WellnessRepository(widget.database).foods(today).length;
+    final dateKey = WellnessRepository.dateKey(selectedDate);
+    final isToday = dateKey == WellnessRepository.dateKey(DateTime.now());
+    final existing = WellnessRepository(widget.database).foods(dateKey).length;
     final approved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(tr(ctx, 'Add to today?', '加入今天？')),
+        title: Text(
+          isToday
+              ? tr(ctx, 'Add to today?', '加入今天？')
+              : tr(ctx, 'Add to $dateKey?', '加入 $dateKey？'),
+        ),
         content: Text(
           tr(
             ctx,
-            'Adds ${day.items.length} foods to today\'s log'
-                '${existing == 0 ? '' : ' (today already has $existing)'}. Nothing is deleted.',
-            '將 ${day.items.length} 項食物加入今天的紀錄'
-                '${existing == 0 ? '' : '（今天已有 $existing 項）'}，不會刪除任何紀錄。',
+            'Adds ${day.items.length} foods to that day\'s log'
+                '${existing == 0 ? '' : ' (already has $existing)'}. Nothing is deleted.',
+            '將 ${day.items.length} 項食物加入該日紀錄'
+                '${existing == 0 ? '' : '（已有 $existing 項）'}，不會刪除任何紀錄。',
           ),
         ),
         actions: [
@@ -97,14 +131,77 @@ class _MealPlanSectionState extends State<MealPlanSection> {
       ),
     );
     if (!mounted || approved != true) return;
-    final added = store.applyItems(day.items, today);
+    final added = store.applyItems(day.items, dateKey);
     message(
-      tr(
-        context,
-        'Added $added foods to today. See them in Nutrition.',
-        '已加入 $added 項食物到今天，可在飲食頁查看。',
+      isToday
+          ? tr(context, 'Added $added foods to today.', '已加入 $added 項食物到今天。')
+          : tr(
+              context,
+              'Added $added foods to $dateKey.',
+              '已加入 $added 項食物到 $dateKey。',
+            ),
+    );
+  }
+
+  Future<void> swapItem(MealPlanDay day, MealPlanItem item) async {
+    final options = mealSwapOptions(item, zh: zh).take(12).toList();
+    final picked = await showModalBottomSheet<MealPlanItem>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Text(
+              tr(ctx, 'Swap ${item.name}', '更換 ${item.name}'),
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr(
+                ctx,
+                'Portioned to about the same kcal. Estimates.',
+                '份量約同熱量，數值為估算。',
+              ),
+              style: Theme.of(ctx).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+            ),
+            for (final option in options)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: 52,
+                title: Text(
+                  option.grams == null
+                      ? option.name
+                      : '${option.name} · ${option.grams!.round()} g',
+                ),
+                subtitle: Text(
+                  '${option.kcal.round()} kcal · P ${option.protein.round()} · '
+                  'C ${option.carbs.round()} · F ${option.fat.round()}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                onTap: () => Navigator.pop(ctx, option),
+              ),
+          ],
+        ),
       ),
     );
+    if (picked == null || !mounted) return;
+    final items = [...day.items];
+    items[items.indexOf(item)] = picked;
+    updateDay(MealPlanDay(weekday: day.weekday, items: items));
+  }
+
+  String _weekLabel(BuildContext context) {
+    final end = monday.add(const Duration(days: 6));
+    String md(DateTime d) => '${d.month}/${d.day}';
+    final range = '${md(monday)}–${md(end)}';
+    if (isThisWeek) return tr(context, 'This week · $range', '本週 · $range');
+    if (isNextWeek) return tr(context, 'Next week · $range', '下週 · $range');
+    return range;
   }
 
   @override
@@ -115,6 +212,7 @@ class _MealPlanSectionState extends State<MealPlanSection> {
     final weekdayLabels = zh
         ? ['一', '二', '三', '四', '五', '六', '日']
         : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final hasLastWeek = store.hasWeek(monday.subtract(const Duration(days: 7)));
     return ForgePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,8 +244,33 @@ class _MealPlanSectionState extends State<MealPlanSection> {
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 12),
-          if (current == null || day == null)
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              IconButton(
+                tooltip: tr(context, 'Previous week', '上一週'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => goWeek(-1),
+              ),
+              Expanded(
+                child: Text(
+                  _weekLabel(context),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: tr(context, 'Next week', '下一週'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => goWeek(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (current == null || day == null) ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
@@ -155,8 +278,19 @@ class _MealPlanSectionState extends State<MealPlanSection> {
               onPressed: generate,
               icon: const Icon(Icons.restaurant_menu_outlined),
               label: Text(tr(context, 'Generate week', '產生一週菜單')),
-            )
-          else ...[
+            ),
+            if (hasLastWeek) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: copyLastWeek,
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: Text(tr(context, 'Copy last week', '複製上週')),
+              ),
+            ],
+          ] else ...[
             Wrap(
               spacing: 6,
               children: [
@@ -216,10 +350,32 @@ class _MealPlanSectionState extends State<MealPlanSection> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
               ),
-              onPressed: day.items.isEmpty ? null : applyToday,
+              onPressed: day.items.isEmpty ? null : applyToDate,
               icon: const Icon(Icons.add_task_outlined),
-              label: Text(tr(context, 'Add this day to today', '把這天加入今天')),
+              label: Text(
+                selectedDate ==
+                        DateTime(
+                          DateTime.now().year,
+                          DateTime.now().month,
+                          DateTime.now().day,
+                        )
+                    ? tr(context, 'Add this day to today', '把這天加入今天')
+                    : tr(
+                        context,
+                        'Add to ${WellnessRepository.dateKey(selectedDate)}',
+                        '加入 ${WellnessRepository.dateKey(selectedDate)}',
+                      ),
+              ),
             ),
+            if (hasLastWeek)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                ),
+                onPressed: copyLastWeek,
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: Text(tr(context, 'Copy last week instead', '改用複製上週')),
+              ),
           ],
         ],
       ),
@@ -264,6 +420,11 @@ class _MealPlanSectionState extends State<MealPlanSection> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: tr(context, 'Swap food', '換食物'),
+            icon: const Icon(Icons.swap_horiz, size: 18),
+            onPressed: () => swapItem(day, item),
           ),
           IconButton(
             tooltip: tr(context, 'Smaller portion', '份量減少'),

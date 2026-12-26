@@ -3,7 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forge/features/connect/presentation/connect_page.dart';
+import 'package:forge/features/wellness/meal_plan/meal_plan_section.dart';
 import 'package:forge/features/wellness/foods/food_search.dart';
 import 'package:forge/features/wellness/meal_plan/meal_plan.dart';
 import 'package:forge/infrastructure/forge_database.dart';
@@ -117,7 +117,7 @@ void main() {
     },
   );
 
-  testWidgets('connect page: copy prompt, paste preview, meal plan apply', (
+  testWidgets('meal plan section: generate, add a day to today (zh)', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -126,15 +126,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
-    ExerciseRepository(db).save(
-      const Exercise(
-        id: 'bench',
-        name: 'Bench press',
-        measurement: ExerciseMeasurement.loadReps,
-        equipment: 'Barbell',
-        archived: false,
-      ),
-    );
     WellnessRepository(db)
         .saveTargets(const NutritionTargets(2400, 160, 270, 73));
     await tester.pumpWidget(
@@ -152,70 +143,23 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: Scaffold(body: ConnectPage(database: db)),
+        home: Scaffold(
+          body: ListView(children: [MealPlanSection(database: db)]),
+        ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('問 AI'), findsOneWidget);
-    expect(find.text('複製給 AI'), findsWidgets);
-
-    // Paste a meal-plan reply, preview, then confirm.
-    await tester.scrollUntilVisible(
-      find.text('貼上回覆'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(
-      find.byType(TextField).first,
-      '{"schema":"forge.ai.v1","type":"meal_plan","days":[{"weekday":'
-      '${DateTime.now().weekday},"meals":[{"meal":"Lunch","foods":'
-      '[{"name":"雞胸便當","kcal":650,"protein":45,"carbs":70,"fat":18}]}]}]}',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('套用前審查'), findsOneWidget);
-    expect(find.text('雞胸便當'), findsOneWidget);
-    // Still nothing written before confirm.
-    final today = WellnessRepository.dateKey(DateTime.now());
-    expect(WellnessRepository(db).foods(today), isEmpty);
-    await tester.scrollUntilVisible(
-      find.text('確認套用'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(find.text('確認套用'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('確認套用'));
-    await tester.pumpAndSettle();
-    expect(WellnessRepository(db).foods(today), hasLength(1));
-
-    // Bad paste shows a friendly error, no crash.
-    await tester.scrollUntilVisible(
-      find.text('貼上回覆'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(
-      find.byType(TextField).first,
-      '{"schema":"forge.ai.v1","type":"meal_plan","days":"x"}',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('複製修正請求'), findsOneWidget);
-
-    // Meal plan: generate and add a day to today.
-    await tester.scrollUntilVisible(
-      find.text('產生一週菜單'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    expect(find.text('產生一週菜單'), findsOneWidget);
     await tester.tap(find.text('產生一週菜單'));
     await tester.pumpAndSettle();
     expect(find.textContaining('估算'), findsWidgets);
+    final today = WellnessRepository.dateKey(DateTime.now());
+    expect(WellnessRepository(db).foods(today), isEmpty);
     await tester.scrollUntilVisible(
       find.text('把這天加入今天'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pump(const Duration(seconds: 5));
     await tester.ensureVisible(find.text('把這天加入今天'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('把這天加入今天'));
@@ -223,6 +167,57 @@ void main() {
     expect(find.text('加入今天？'), findsOneWidget);
     await tester.tap(find.text('加入'));
     await tester.pumpAndSettle();
-    expect(WellnessRepository(db).foods(today).length, greaterThan(1));
+    expect(WellnessRepository(db).foods(today), isNotEmpty);
+  });
+
+  test('every week saves independently; copy last week; swap options', () {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    WellnessRepository(db)
+        .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+    final store = MealPlanStore(db);
+    final monday = mealPlanMonday(DateTime(2026, 12, 21));
+    final next = monday.add(const Duration(days: 7));
+
+    final week1 = store.generateForWeek(monday)!;
+    expect(week1.weekStart, '2026-12-21');
+    expect(store.loadWeek(next), isNull);
+
+    // Adjust week 1 only; next week stays empty until generated/copied.
+    final trimmed = week1.replaceDay(
+      MealPlanDay(weekday: 1, items: week1.dayFor(1).items.sublist(1)),
+    );
+    store.saveWeek(trimmed);
+    expect(
+      store.loadWeek(monday)!.dayFor(1).items.length,
+      week1.dayFor(1).items.length - 1,
+    );
+
+    final copied = store.copyWeek(monday, next)!;
+    expect(copied.weekStart, '2026-12-28');
+    expect(
+      store.loadWeek(next)!.dayFor(1).items.length,
+      trimmed.dayFor(1).items.length,
+    );
+    // Editing the copy does not touch week 1.
+    store.saveWeek(copied.replaceDay(const MealPlanDay(weekday: 1, items: [])));
+    expect(store.loadWeek(monday)!.dayFor(1).items, isNotEmpty);
+
+    // Generating next week rotates staples vs this week.
+    final week2 = store.generateForWeek(next)!;
+    expect(
+      week2.dayFor(1).items.map((i) => i.name).join(),
+      isNot(week1.dayFor(1).items.map((i) => i.name).join()),
+    );
+
+    // Swap options: same meal, roughly same kcal, different food.
+    final item = week1.dayFor(1).items.first;
+    final options = mealSwapOptions(item);
+    expect(options, isNotEmpty);
+    expect(
+      options.every((o) => o.meal == item.meal && o.name != item.name),
+      isTrue,
+    );
+    expect((options.first.kcal - item.kcal).abs(), lessThan(item.kcal * 0.35));
   });
 }

@@ -48,16 +48,6 @@ void main() {
       'second read and backup',
     );
 
-    final snapshot = ForgeConnectRepository(db).snapshot(
-      now: DateTime(2026, 12, 22, 12),
-      days: 1,
-      training: false,
-      recovery: true,
-    );
-    expect(snapshot['sleep_date_policy'], 'wake');
-    expect(snapshot['sleep_sessions'], [
-      {'day': '2026-12-22', 'duration_hours': b.hours},
-    ]);
     repo.start(DateTime(2026, 12, 22, 13));
     check(repo.stop(DateTime(2026, 12, 22, 13, 30)), 'nap');
     check(

@@ -100,7 +100,15 @@ class MealPlanDay {
 }
 
 class MealPlanWeek {
-  const MealPlanWeek({required this.days, required this.targets});
+  const MealPlanWeek({
+    required this.days,
+    required this.targets,
+    this.weekStart,
+  });
+
+  /// Monday of this plan week (yyyy-mm-dd). Null only for frames built
+  /// in-memory before weekly storage existed.
+  final String? weekStart;
 
   final List<MealPlanDay> days;
 
@@ -111,6 +119,7 @@ class MealPlanWeek {
       days.firstWhere((d) => d.weekday == weekday);
 
   MealPlanWeek replaceDay(MealPlanDay day) => MealPlanWeek(
+    weekStart: weekStart,
     targets: targets,
     days: [for (final d in days) d.weekday == day.weekday ? day : d],
   );
@@ -184,6 +193,7 @@ class MealPlanGenerator {
     List<FoodEntry> frequent = const [],
     List<ForgeFood> library = const [],
     bool zh = true,
+    int weekSeed = 0,
   }) {
     if (targets.kcal < 800 || targets.kcal > 8000) {
       throw ArgumentError('Targets out of range for a meal frame');
@@ -200,19 +210,27 @@ class MealPlanGenerator {
       targets: targets,
       days: [
         for (var weekday = 1; weekday <= 7; weekday++)
-          _day(weekday, targets, usableFrequent, usableLibrary, zh: zh),
+          _day(
+            weekday + weekSeed,
+            targets,
+            usableFrequent,
+            usableLibrary,
+            zh: zh,
+            weekday: weekday,
+          ),
       ],
     );
   }
 
   MealPlanDay _day(
-    int weekday,
+    int seedDay,
     NutritionTargets t,
     List<FoodEntry> frequent,
     List<ForgeFood> library, {
     required bool zh,
+    required int weekday,
   }) {
-    final i = weekday - 1;
+    final i = seedDay - 1;
     // Kcal split: breakfast 25%, lunch 35%, dinner 30%, snack 10%.
     final items = <MealPlanItem>[
       ..._mainMeal(
@@ -332,18 +350,55 @@ class MealPlanGenerator {
   }
 }
 
+/// Same-meal alternatives for swapping one item, portioned to roughly
+/// the same kcal. Staples only — honest estimates, labelled in the UI.
+List<MealPlanItem> mealSwapOptions(MealPlanItem item, {bool zh = true}) {
+  final pool = [..._proteins, ..._carbs, ..._snacks, _egg, _veg];
+  return [
+    for (final staple in pool)
+      if ((zh ? staple.zh : staple.en) != item.name)
+        staple.portion(
+          item.meal,
+          _round5(_clamp(item.kcal / staple.kcal * 100, 20, 800)),
+          zhName: zh,
+        ),
+  ]..sort(
+    (a, b) => (a.kcal - item.kcal).abs().compareTo((b.kcal - item.kcal).abs()),
+  );
+}
+
+/// Monday (local) of the week containing [day].
+DateTime mealPlanMonday(DateTime day) {
+  final d = DateTime(day.year, day.month, day.day);
+  return d.subtract(Duration(days: d.weekday - 1));
+}
+
 /// Persistence + applying a frame day to the food log. Applying only ever
 /// adds entries; existing log rows are never deleted or overwritten.
 class MealPlanStore {
   const MealPlanStore(this.database);
   final ForgeDatabase database;
-  static const _key = 'meal_plan_v1';
 
-  MealPlanWeek? load() {
+  /// v2: {weekStart(yyyy-mm-dd Monday): weekJson} — every week is saved
+  /// independently, so this week, next week and any phase week can each
+  /// have their own adjusted plan.
+  static const _key = 'meal_plan_v2';
+  static const _legacyKey = 'meal_plan_v1';
+
+  Map<String, dynamic> _all() {
     try {
       final raw = database.preference(_key);
-      if (raw == null) return null;
-      final json = jsonDecode(raw) as Map<String, dynamic>;
+      if (raw != null) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) return decoded;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  MealPlanWeek? _decode(String weekStart, Object? raw) {
+    try {
+      final json = raw as Map<String, dynamic>;
       final t = (json['targets'] as List).cast<num>();
       final days = [
         for (final d in json['days'] as List)
@@ -360,6 +415,7 @@ class MealPlanStore {
       }
       days.sort((a, b) => a.weekday.compareTo(b.weekday));
       return MealPlanWeek(
+        weekStart: weekStart,
         days: days,
         targets: NutritionTargets(
           t[0].toDouble(),
@@ -373,25 +429,80 @@ class MealPlanStore {
     }
   }
 
-  void save(MealPlanWeek week) {
-    database.setPreference(
-      _key,
-      jsonEncode({
-        'targets': [
-          week.targets.kcal,
-          week.targets.protein,
-          week.targets.carbs,
-          week.targets.fat,
-        ],
-        'days': [
-          for (final d in week.days)
-            {
-              'weekday': d.weekday,
-              'items': [for (final i in d.items) i.toJson()],
-            },
-        ],
-      }),
+  Map<String, Object?> _encode(MealPlanWeek week) => {
+    'targets': [
+      week.targets.kcal,
+      week.targets.protein,
+      week.targets.carbs,
+      week.targets.fat,
+    ],
+    'days': [
+      for (final d in week.days)
+        {
+          'weekday': d.weekday,
+          'items': [for (final i in d.items) i.toJson()],
+        },
+    ],
+  };
+
+  /// Plan saved for the week starting [monday], if any. A legacy
+  /// single-week plan (v1) counts as the current week's plan.
+  MealPlanWeek? loadWeek(DateTime monday, {DateTime? now}) {
+    final key = WellnessRepository.dateKey(mealPlanMonday(monday));
+    final saved = _decode(key, _all()[key]);
+    if (saved != null) return saved;
+    final thisMonday = WellnessRepository.dateKey(
+      mealPlanMonday(now ?? DateTime.now()),
     );
+    if (key == thisMonday) {
+      try {
+        final raw = database.preference(_legacyKey);
+        if (raw != null) return _decode(key, jsonDecode(raw));
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// Back-compat: the current week's plan.
+  MealPlanWeek? load({DateTime? now}) =>
+      loadWeek(now ?? DateTime.now(), now: now);
+
+  void saveWeek(MealPlanWeek week) {
+    final start = week.weekStart;
+    if (start == null) return;
+    final all = _all()..[start] = _encode(week);
+    database.setPreference(_key, jsonEncode(all));
+  }
+
+  /// Back-compat save; frames without a week land on the current week.
+  void save(MealPlanWeek week, {DateTime? now}) {
+    saveWeek(
+      week.weekStart != null
+          ? week
+          : MealPlanWeek(
+              weekStart: WellnessRepository.dateKey(
+                mealPlanMonday(now ?? DateTime.now()),
+              ),
+              days: week.days,
+              targets: week.targets,
+            ),
+    );
+  }
+
+  bool hasWeek(DateTime monday) => loadWeek(monday) != null;
+
+  /// Copies [fromMonday]'s plan onto [toMonday] (targets included),
+  /// replacing whatever was there. Null when the source week is empty.
+  MealPlanWeek? copyWeek(DateTime fromMonday, DateTime toMonday) {
+    final source = loadWeek(fromMonday);
+    if (source == null) return null;
+    final copy = MealPlanWeek(
+      weekStart: WellnessRepository.dateKey(mealPlanMonday(toMonday)),
+      days: source.days,
+      targets: source.targets,
+    );
+    saveWeek(copy);
+    return copy;
   }
 
   /// Copies [items] into the log for [day] (yyyy-mm-dd). Returns the count.
@@ -417,28 +528,46 @@ class MealPlanStore {
     return items.length;
   }
 
-  /// Generates a fresh frame from today's phase-aware targets and the
-  /// user's frequent/library foods. Null when no targets are set yet —
-  /// the UI says so instead of inventing numbers.
-  MealPlanWeek? generateForToday({DateTime? now, bool zh = true}) {
-    final today = now ?? DateTime.now();
+  /// Generates a frame for the week starting [monday] from that week's
+  /// phase-aware targets (targetsForDay of the Monday, falling back to
+  /// any day that week) and the user's frequent/library foods. The
+  /// staple rotation shifts by week so consecutive weeks differ.
+  /// Null when no targets are set — the UI says so, no invented numbers.
+  MealPlanWeek? generateForWeek(
+    DateTime monday, {
+    bool zh = true,
+    bool save = true,
+  }) {
+    final start = mealPlanMonday(monday);
     final wellness = WellnessRepository(database);
-    final targets = wellness.targetsForDay(today);
+    NutritionTargets? targets;
+    for (var i = 0; i < 7 && targets == null; i++) {
+      targets = wellness.targetsForDay(start.add(Duration(days: i)));
+    }
     if (targets == null) return null;
     List<ForgeFood> library = const [];
     try {
       library = FoodLibrary.decode(database.preference(FoodLibrary.key))
-          .ranked(today);
+          .ranked(start);
     } catch (_) {
       library = const [];
     }
-    final week = const MealPlanGenerator().generate(
+    final generated = const MealPlanGenerator().generate(
       targets: targets,
       frequent: wellness.frequentFoods(),
       library: library,
       zh: zh,
+      weekSeed: start.difference(DateTime(2024)).inDays ~/ 7,
     );
-    save(week);
+    final week = MealPlanWeek(
+      weekStart: WellnessRepository.dateKey(start),
+      days: generated.days,
+      targets: generated.targets,
+    );
+    if (save) saveWeek(week);
     return week;
   }
+
+  MealPlanWeek? generateForToday({DateTime? now, bool zh = true}) =>
+      generateForWeek(now ?? DateTime.now(), zh: zh);
 }

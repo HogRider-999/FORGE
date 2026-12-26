@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/app/account_flow.dart';
 import 'package:forge/core/theme.dart';
 import 'package:forge/features/backup/presentation/backup_page.dart';
-import 'package:forge/features/connect/presentation/connect_page.dart';
 import 'package:forge/features/updates/app_updates.dart';
 import 'package:forge/features/wellness/application/phase_plan.dart';
 import 'package:forge/features/wellness/presentation/metrics_page.dart';
@@ -177,20 +176,6 @@ void main() {
     expect(find.text('Backup status'), findsOneWidget);
     expect(find.textContaining('No backup yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    await tester.pumpWidget(
-      _harness(Scaffold(body: ConnectPage(database: db))),
-    );
-    await tester.pump();
-    expect(find.text('FORGE Connect'), findsOneWidget);
-    for (final tile in find.byType(SwitchListTile).evaluate()) {
-      expect(
-        tester.getSize(find.byWidget(tile.widget)).height,
-        greaterThanOrEqualTo(56),
-      );
-    }
-    await _scrollToEnd(tester);
-    expect(find.textContaining('No direct ChatGPT link'), findsOneWidget);
   });
 
   testWidgets('onboarding: skip never blocks, nickname survives back (zh)', (

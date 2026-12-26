@@ -28,7 +28,6 @@ import 'features/backup/presentation/backup_page.dart';
 import 'infrastructure/forge_database.dart';
 import 'features/wellness/presentation/nutrition_page.dart';
 import 'features/wellness/presentation/metrics_page.dart';
-import 'features/connect/presentation/connect_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -917,26 +916,6 @@ class _ForgeAppState extends State<ForgeApp> {
                     ),
                     const SizedBox(height: 24),
                     ForgeSection(
-                      title: tr(settingsContext, 'Integrations', '整合'),
-                    ),
-                    _SettingsCard(
-                      children: [
-                        _SettingsRow(
-                          icon: Icons.hub_outlined,
-                          title: 'FORGE Connect',
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openTool(
-                            ShellDestination(
-                              label: 'FORGE Connect',
-                              icon: Icons.hub_outlined,
-                              page: ConnectPage(database: widget.database),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    ForgeSection(
                       title: tr(settingsContext, 'Data & privacy', '資料與隱私'),
                     ),
                     _SettingsCard(
@@ -1073,11 +1052,6 @@ class _ForgeAppState extends State<ForgeApp> {
                             database: widget.database,
                             recovery: true,
                           ),
-                        ),
-                        ShellDestination(
-                          label: 'FORGE Connect',
-                          icon: Icons.hub_outlined,
-                          page: ConnectPage(database: widget.database),
                         ),
                       ])
                         _SettingsRow(
