@@ -9,6 +9,45 @@ import 'package:forge/features/wellness/meal_plan/meal_plan.dart';
 import 'package:forge/infrastructure/forge_database.dart';
 import 'package:material_ui/material_ui.dart';
 
+Future<void> _pumpSection(
+  WidgetTester tester,
+  ForgeDatabase db, {
+  Locale locale = const Locale.fromSubtags(
+    languageCode: 'zh',
+    scriptCode: 'Hant',
+  ),
+  Brightness brightness = Brightness.dark,
+  double width = 390,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = Size(width, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      supportedLocales: const [
+        Locale('en'),
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: ThemeData(brightness: brightness),
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: ListView(children: [MealPlanSection(database: db)]),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('week frame lands near targets across typical ranges', () {
     for (final targets in [
@@ -93,7 +132,7 @@ void main() {
         ),
       );
       final week = store.generateForToday(now: DateTime(2026, 12, 21))!;
-      expect(store.load()?.days, hasLength(7));
+      expect(store.load(now: DateTime(2026, 12, 21))?.days, hasLength(7));
 
       // Edit: remove one item, shrink another; reload sees the edit.
       final monday = week.dayFor(1);
@@ -102,7 +141,7 @@ void main() {
         items: [monday.items.first.scaled(0.5), ...monday.items.skip(2)],
       );
       store.save(week.replaceDay(edited));
-      final reloaded = store.load()!.dayFor(1);
+      final reloaded = store.load(now: DateTime(2026, 12, 21))!.dayFor(1);
       expect(reloaded.items, hasLength(monday.items.length - 1));
       expect(
         reloaded.items.first.kcal,
@@ -128,46 +167,52 @@ void main() {
     addTearDown(db.close);
     WellnessRepository(db)
         .saveTargets(const NutritionTargets(2400, 160, 270, 73));
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale.fromSubtags(
-          languageCode: 'zh',
-          scriptCode: 'Hant',
-        ),
-        supportedLocales: const [
-          Locale('en'),
-          Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        ],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: Scaffold(
-          body: ListView(children: [MealPlanSection(database: db)]),
-        ),
+    final today = WellnessRepository.dateKey(DateTime.now());
+    WellnessRepository(db).saveFood(
+      FoodEntry(
+        id: 'existing',
+        day: today,
+        meal: 'Breakfast',
+        name: '既有紀錄',
+        kcal: 300,
+        protein: 20,
+        carbs: 30,
+        fat: 10,
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpSection(tester, db);
+    expect(find.text('這週還沒有菜單'), findsOneWidget);
     expect(find.text('產生一週菜單'), findsOneWidget);
     await tester.tap(find.text('產生一週菜單'));
     await tester.pumpAndSettle();
     expect(find.textContaining('估算'), findsWidgets);
-    final today = WellnessRepository.dateKey(DateTime.now());
-    expect(WellnessRepository(db).foods(today), isEmpty);
+    // Week overview: 7 tappable days, today marked in semantics.
+    expect(find.text('每日熱量 vs 目標'), findsOneWidget);
+    expect(find.text('目標 2400 kcal'), findsOneWidget);
+    for (var d = 1; d <= 7; d++) {
+      expect(find.byKey(ValueKey('meal-plan-day-$d')), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel(RegExp('今天')), findsWidgets);
+    expect(WellnessRepository(db).foods(today), hasLength(1));
     await tester.scrollUntilVisible(
-      find.text('把這天加入今天'),
+      find.textContaining('加入今天 ·'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('把這天加入今天'));
+    await tester.ensureVisible(find.textContaining('加入今天 ·'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('把這天加入今天'));
+    await tester.tap(find.textContaining('加入今天 ·'));
     await tester.pumpAndSettle();
-    expect(find.text('加入今天？'), findsOneWidget);
-    await tester.tap(find.text('加入'));
+    // Confirmation states the day total and the existing record count.
+    expect(find.textContaining('加入今天'), findsWidgets);
+    expect(find.textContaining('kcal · 蛋白質'), findsOneWidget);
+    expect(find.textContaining('已有 1 項紀錄'), findsOneWidget);
+    expect(find.textContaining('不會刪除任何紀錄'), findsOneWidget);
+    await tester.tap(find.textContaining(RegExp(r'^加入 \d+ 項$')));
     await tester.pumpAndSettle();
-    expect(WellnessRepository(db).foods(today), isNotEmpty);
+    final foods = WellnessRepository(db).foods(today);
+    expect(foods.length, greaterThan(1));
+    expect(foods.map((f) => f.name), contains('既有紀錄'));
   });
 
   test('every week saves independently; copy last week; swap options', () {
@@ -219,5 +264,158 @@ void main() {
       isTrue,
     );
     expect((options.first.kcal - item.kcal).abs(), lessThan(item.kcal * 0.35));
+  });
+
+  testWidgets('overview tap switches day; next week and back (zh)', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    WellnessRepository(db)
+        .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+    MealPlanStore(db).generateForWeek(mealPlanMonday(DateTime.now()), zh: true);
+    await _pumpSection(tester, db);
+    expect(find.textContaining('本週 ·'), findsOneWidget);
+    expect(find.text('回到本週'), findsNothing);
+    // Tap Monday in the overview: day header follows.
+    await tester.tap(find.byKey(const ValueKey('meal-plan-day-1')));
+    await tester.pumpAndSettle();
+    final monday = mealPlanMonday(DateTime.now());
+    expect(
+      find.textContaining('${monday.month}/${monday.day}（週一）'),
+      findsWidgets,
+    );
+    // Meal groups carry subtotals.
+    expect(find.textContaining('kcal · P '), findsWidgets);
+    // Next week: labelled, empty, with a way back.
+    await tester.tap(find.byTooltip('下一週'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('下週 ·'), findsOneWidget);
+    expect(find.text('這週還沒有菜單'), findsOneWidget);
+    await tester.tap(find.text('回到本週'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('本週 ·'), findsOneWidget);
+    expect(find.text('回到本週'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('portion, swap entry and remove via overflow menu (zh)', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    WellnessRepository(db)
+        .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+    final store = MealPlanStore(db);
+    store.generateForWeek(mealPlanMonday(DateTime.now()), zh: true);
+    await _pumpSection(tester, db);
+    final weekday = DateTime.now().weekday;
+    final before = store.load()!.dayFor(weekday);
+    await tester.scrollUntilVisible(
+      find.byTooltip('份量增加').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('份量增加').first);
+    await tester.pumpAndSettle();
+    expect(
+      store.load()!.dayFor(weekday).totals.kcal,
+      greaterThan(before.totals.kcal),
+    );
+    // Swap is one tap and opens the alternatives sheet.
+    await tester.tap(find.text('換').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('份量約同熱量'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    // Remove lives in the overflow menu, not a fourth crowded icon.
+    final countBefore = store.load()!.dayFor(weekday).items.length;
+    await tester.tap(find.byTooltip('更多操作').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移除這項'));
+    await tester.pumpAndSettle();
+    expect(store.load()!.dayFor(weekday).items.length, countBefore - 1);
+  });
+
+  testWidgets('regenerate asks before replacing adjustments (zh)', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    WellnessRepository(db)
+        .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+    final store = MealPlanStore(db);
+    final week = store.generateForWeek(
+      mealPlanMonday(DateTime.now()),
+      zh: true,
+    )!;
+    // A user adjustment that regenerate would discard.
+    store.saveWeek(week.replaceDay(const MealPlanDay(weekday: 1, items: [])));
+    await _pumpSection(tester, db);
+    await tester.scrollUntilVisible(
+      find.text('重新產生'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('重新產生'));
+    await tester.pumpAndSettle();
+    expect(find.text('重新產生這週菜單？'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(store.load()!.dayFor(1).items, isEmpty);
+    await tester.tap(find.text('重新產生'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '重新產生'));
+    await tester.pumpAndSettle();
+    expect(store.load()!.dayFor(1).items, isNotEmpty);
+  });
+
+  testWidgets('no targets: honest empty state, generate disabled (en)', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    await _pumpSection(tester, db, locale: const Locale('en'));
+    expect(find.text('No plan for this week yet'), findsOneWidget);
+    expect(
+      find.textContaining('Set daily kcal and protein targets'),
+      findsOneWidget,
+    );
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Generate week'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('320px, 1.6x text, light and dark: no overflow', (tester) async {
+    for (final brightness in Brightness.values) {
+      for (final locale in [
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        const Locale('en'),
+      ]) {
+        final db = ForgeDatabase.open(':memory:');
+        WellnessRepository(db)
+            .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+        MealPlanStore(db).generateForWeek(
+          mealPlanMonday(DateTime.now()),
+          zh: locale.languageCode == 'zh',
+        );
+        await _pumpSection(
+          tester,
+          db,
+          locale: locale,
+          brightness: brightness,
+          width: 320,
+          textScale: 1.6,
+        );
+        // Scroll the whole panel through the viewport.
+        for (var i = 0; i < 6; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -500));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+        db.close();
+      }
+    }
   });
 }

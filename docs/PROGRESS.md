@@ -1,5 +1,35 @@
 # Progress
 
+## 2026-12-28 — Nutrition + meal plan professional polish (local, awaiting push)
+
+- Andrew asked for meal plan and nutrition to be easier, more professional,
+  with a beautified UI. Nutrition page reordered: date -> calorie hero
+  (eaten/remaining ring, target source labelled phase week vs manual) ->
+  Log food (simplified four-choice flow unchanged) -> recent -> today's
+  meals (per-meal kcal share + P/C/F subtotals, empty meals compact) ->
+  plan summary -> week view -> meal plan -> calorie trend.
+- Macros shared `_MacroBreakdown` (hero + Today NutritionCard): eaten /
+  target, remaining or reached (protein reached = lime "達標 ✓", carbs/fat
+  over = red), percent, dark/light color pairs verified >=4.5:1, stacks to
+  rows under 300px or >1.3x text. No sodium/sugar/fiber fields exist in
+  FoodEntry, so none are shown (no fabricated values).
+- Meal plan: 7-day overview bars (daily kcal vs target line, over-target
+  red, kcal + protein captions, today marker, tap to select) replaces
+  weekday chips; day header with totals/percent/macros; meals grouped with
+  subtotals; food rows name + kcal/P/C/F right-aligned, swap one-tap,
+  portion -/+, remove in overflow menu; back-to-this-week shortcut;
+  regenerate/copy-last-week confirm before overwriting adjustments; apply
+  dialog shows items/kcal/protein/existing entries, add-only unchanged;
+  honest empty states (no target = generate disabled).
+- Week summary: ForgePanel surface, per-day kcal mini-bars, signed delta
+  next to percent, protein-goal days (recorded + target days only).
+- Fixed a date-bomb test (meal plan store test read the real current week).
+- Verification: `dart format` 0 changed, `flutter analyze` no issues,
+  `flutter test` 281/281 passed (baseline 268 with 1 date-bomb failure).
+  No schema/workflow/binary change, no AI features. Device check pending:
+  overview bar readability, food-row action density, light-theme contrast,
+  1.6x hero + Log food reach.
+
 ## 2026-12-25 — APK slimming (local only, not yet pushed)
 
 - Andrew asked why every update downloads 100+ MB. Measured the published

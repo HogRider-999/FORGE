@@ -55,6 +55,365 @@ String _mealLabel(BuildContext context, String meal) =>
       _ => meal,
     });
 
+/// Macro accent colors (protein / carbs / fat), brightness-aware: the
+/// pale dark-theme tints wash out on a light surface, so light theme
+/// uses deep versions of the same hues (all ≥4.5:1 on white; the dark
+/// tints are ≥7:1 on the dark panel). One palette for the nutrition
+/// hero and the Today card, so a macro keeps its color everywhere.
+Color _macroColor(BuildContext context, int index) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch ((index, dark)) {
+    (0, true) => const Color(0xffb2ee61),
+    (0, false) => const Color(0xff4d7c0f),
+    (1, true) => const Color(0xffe1b56b),
+    (1, false) => const Color(0xffb45309),
+    (_, true) => const Color(0xffa8baf9),
+    _ => const Color(0xff4053c9),
+  };
+}
+
+/// Protein / carbs / fat against their targets: eaten and target on
+/// one line (`120 / 160 g`), then the one number that matters next —
+/// how much is left, or that the goal is reached. Protein past its
+/// target is a goal met, not an error; carbs/fat past theirs is over.
+/// Three columns when there is room; stacked rows at narrow widths or
+/// large text scales, where columns would crush the numbers.
+class _MacroBreakdown extends StatelessWidget {
+  const _MacroBreakdown({required this.total, required this.target});
+  final NutritionTargets total;
+  final NutritionTargets? target;
+
+  @override
+  Widget build(BuildContext context) {
+    final macros = [
+      (tr(context, 'Protein', '蛋白質'), total.protein, target?.protein, true),
+      (tr(context, 'Carbs', '碳水'), total.carbs, target?.carbs, false),
+      (tr(context, 'Fat', '脂肪'), total.fat, target?.fat, false),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+        if (constraints.maxWidth < 300 || textScale > 1.3) {
+          return Column(
+            children: [
+              for (final (i, m) in macros.indexed) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _MacroRow(
+                  label: m.$1,
+                  value: m.$2,
+                  target: m.$3,
+                  protein: m.$4,
+                  color: _macroColor(context, i),
+                ),
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, m) in macros.indexed) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(
+                child: _MacroColumn(
+                  label: m.$1,
+                  value: m.$2,
+                  target: m.$3,
+                  protein: m.$4,
+                  color: _macroColor(context, i),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Shared reading of one macro: status text/color and percent of
+/// target. [status] is empty when there is no usable target.
+({String status, Color? statusColor, bool statusBold, int? percent})
+_macroReading(
+  BuildContext context, {
+  required double value,
+  required double? target,
+  required bool protein,
+}) {
+  if (target == null || target <= 0) {
+    return (status: '', statusColor: null, statusBold: false, percent: null);
+  }
+  final c = Theme.of(context).colorScheme;
+  final percent = (value / target * 100).round();
+  final diff = target - value;
+  if (diff > 0) {
+    return (
+      status: tr(context, '${_n(diff)} g to go', '還差 ${_n(diff)} g'),
+      statusColor: null,
+      statusBold: false,
+      percent: percent,
+    );
+  }
+  if (protein || diff == 0) {
+    return (
+      status: tr(context, 'Goal reached ✓', '達標 ✓'),
+      statusColor: c.primary,
+      statusBold: true,
+      percent: percent,
+    );
+  }
+  return (
+    status: tr(context, '${_n(-diff)} g over', '超出 ${_n(-diff)} g'),
+    statusColor: c.error,
+    statusBold: true,
+    percent: percent,
+  );
+}
+
+Widget _macroBar(
+  BuildContext context, {
+  required double value,
+  required double? target,
+  required bool protein,
+  required Color color,
+}) {
+  final c = Theme.of(context).colorScheme;
+  final over = target != null && value > target && !protein;
+  return LinearProgressIndicator(
+    value: target == null || target <= 0
+        ? 0
+        : (value / target).clamp(0.0, 1.0).toDouble(),
+    minHeight: 5,
+    color: over ? c.error : color,
+    backgroundColor: c.outlineVariant.withValues(alpha: .55),
+    borderRadius: BorderRadius.circular(3),
+  );
+}
+
+/// `120` large, `/ 160 g` quiet — eaten and target read as one number.
+Widget _macroValue(
+  BuildContext context, {
+  required double value,
+  required double? target,
+  required double fontSize,
+}) {
+  final theme = Theme.of(context);
+  return FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: _n(value),
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          TextSpan(
+            text: target == null ? ' g' : ' / ${_n(target)} g',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+    ),
+  );
+}
+
+String _macroSemantics(
+  String label,
+  double value,
+  double? target,
+  String status,
+) =>
+    '$label ${_n(value)}${target == null ? '' : ' / ${_n(target)}'} g'
+    '${status.isEmpty ? '' : ' · $status'}';
+
+class _MacroColumn extends StatelessWidget {
+  const _MacroColumn({
+    required this.label,
+    required this.value,
+    required this.target,
+    required this.protein,
+    required this.color,
+  });
+  final String label;
+  final double value;
+  final double? target;
+  final bool protein;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), c = theme.colorScheme;
+    final reading = _macroReading(
+      context,
+      value: value,
+      target: target,
+      protein: protein,
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: _macroSemantics(label, value, target, reading.status),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.circle, size: 7, color: color),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (reading.percent != null)
+                Text(
+                  '${reading.percent}%',
+                  maxLines: 1,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          _macroValue(context, value: value, target: target, fontSize: 20),
+          if (reading.status.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              reading.status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: reading.statusColor,
+                fontWeight: reading.statusBold ? FontWeight.w700 : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          _macroBar(
+            context,
+            value: value,
+            target: target,
+            protein: protein,
+            color: color,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MacroRow extends StatelessWidget {
+  const _MacroRow({
+    required this.label,
+    required this.value,
+    required this.target,
+    required this.protein,
+    required this.color,
+  });
+  final String label;
+  final double value;
+  final double? target;
+  final bool protein;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reading = _macroReading(
+      context,
+      value: value,
+      target: target,
+      protein: protein,
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: _macroSemantics(label, value, target, reading.status),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.circle, size: 7, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: _macroValue(
+                  context,
+                  value: value,
+                  target: target,
+                  fontSize: 17,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _macroBar(
+                  context,
+                  value: value,
+                  target: target,
+                  protein: protein,
+                  color: color,
+                ),
+              ),
+              if (reading.status.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                // Cap and shrink rather than overflow or ellipsize:
+                // at large text scales the status stays whole and
+                // the bar keeps a usable width.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      reading.percent == null
+                          ? reading.status
+                          : '${reading.status} · ${reading.percent}%',
+                      maxLines: 1,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: reading.statusColor,
+                        fontWeight: reading.statusBold ? FontWeight.w700 : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class NutritionCard extends StatelessWidget {
   const NutritionCard({
     super.key,
@@ -142,7 +501,11 @@ class NutritionCard extends StatelessWidget {
                             children: [
                               Text(
                                 _n(total.kcal),
-                                style: theme.textTheme.titleLarge,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
                               Text('kcal', style: theme.textTheme.bodySmall),
                             ],
@@ -169,7 +532,9 @@ class NutritionCard extends StatelessWidget {
                       target == null ? '—' : '${_n(target.kcal)} kcal',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -185,6 +550,7 @@ class NutritionCard extends StatelessWidget {
                             ? c.error
                             : c.primary,
                         fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -193,74 +559,7 @@ class NutritionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              for (final m in [
-                (
-                  tr(context, 'Protein', '蛋白質'),
-                  total.protein,
-                  target?.protein,
-                  const Color(0xff60a5fa),
-                ),
-                (
-                  tr(context, 'Carbs', '碳水'),
-                  total.carbs,
-                  target?.carbs,
-                  const Color(0xfff87171),
-                ),
-                (
-                  tr(context, 'Fat', '脂肪'),
-                  total.fat,
-                  target?.fat,
-                  const Color(0xffeacc55),
-                ),
-              ].indexed) ...[
-                if (m.$1 > 0) const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        m.$2.$1,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 5),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${_n(m.$2.$2)} g',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                      Text(
-                        m.$2.$3 == null ? '—' : '/ ${_n(m.$2.$3!)} g',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 7),
-                      LinearProgressIndicator(
-                        value: m.$2.$3 == null || m.$2.$3 == 0
-                            ? 0
-                            : (m.$2.$2 / m.$2.$3!).clamp(0.0, 1.0).toDouble(),
-                        minHeight: 5,
-                        color: m.$2.$3 != null && m.$2.$2 > m.$2.$3!
-                            ? c.error
-                            : m.$2.$4,
-                        backgroundColor: c.outlineVariant.withValues(
-                          alpha: .55,
-                        ),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
+          _MacroBreakdown(total: total, target: target),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -2202,6 +2501,20 @@ class _NutritionPageState extends State<NutritionPage>
     final total = repo.totals(day),
         foods = repo.foods(day),
         goal = repo.targetsForDay(date);
+    // targetsForDay: a phase plan covering this day wins, otherwise
+    // the manually set targets apply. Name the source in the hero so
+    // the target never looks like it came from nowhere.
+    final plan = repo.planForDay(date);
+    final goalSource = goal == null
+        ? t('No daily target', '未設定每日目標')
+        : plan != null
+        ? t(
+            '${goalTitle(context, plan.phase.goal)} plan · '
+                'Week ${plan.index(date) + 1} of ${plan.phase.weeks}',
+            '${goalTitle(context, plan.phase.goal)}計畫 · '
+                '第 ${plan.index(date) + 1}/${plan.phase.weeks} 週',
+          )
+        : t('Manually set daily target', '手動設定的每日目標');
     final surface = dark ? const Color(0xff151815) : c.surface;
     BoxDecoration box(double radius) => BoxDecoration(
       color: surface,
@@ -2238,8 +2551,10 @@ class _NutritionPageState extends State<NutritionPage>
                   children: [
                     Expanded(
                       child: Text(
-                        MaterialLocalizations.of(context)
-                            .formatMediumDate(date),
+                        '${MaterialLocalizations.of(context).formatMediumDate(date)}'
+                        '${isToday ? ' · ${t('Today', '今天')}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
@@ -2282,35 +2597,6 @@ class _NutritionPageState extends State<NutritionPage>
                   onChanged: () => setState(() {}),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 56),
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onPressed: busy ? null : () => logFoodSheet(),
-                  icon: const Icon(Icons.add, size: 22),
-                  label: Text(t('Log food', '記錄食物')),
-                ),
-                if (foods.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      t(
-                        'First time? Scan a barcode or search a name — '
-                            'that is all it takes.',
-                        '第一次記？掃條碼或搜尋名字就好，不用想太多。',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: c.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                quick(),
-                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: box(16),
@@ -2324,7 +2610,11 @@ class _NutritionPageState extends State<NutritionPage>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  t('Logged energy', '已記錄熱量'),
+                                  isToday
+                                      ? t('Eaten today', '今天已吃')
+                                      : t('Logged energy', '已記錄熱量'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall,
                                 ),
                                 FittedBox(
@@ -2345,7 +2635,11 @@ class _NutritionPageState extends State<NutritionPage>
                                   goal == null
                                       ? 'kcal'
                                       : '/ ${_n(goal.kcal)} kcal',
-                                  style: theme.textTheme.bodySmall,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                                 // The number the next meal is planned
                                 // around: no mental subtraction needed.
@@ -2367,11 +2661,26 @@ class _NutritionPageState extends State<NutritionPage>
                                             ?.copyWith(
                                               color: over ? c.error : c.primary,
                                               fontWeight: FontWeight.w700,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
                                             ),
                                       );
                                     },
                                   ),
                                 ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  goalSource,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: c.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -2430,109 +2739,40 @@ class _NutritionPageState extends State<NutritionPage>
                           ),
                         ],
                       ),
-                      const Divider(height: 23),
-                      Row(
-                        children: [
-                          for (final m in [
-                            (
-                              t('Protein', '蛋白質'),
-                              total.protein,
-                              0xffb2ee61,
-                              goal?.protein,
-                            ),
-                            (
-                              t('Carbs', '碳水'),
-                              total.carbs,
-                              0xffe1b56b,
-                              goal?.carbs,
-                            ),
-                            (t('Fat', '脂肪'), total.fat, 0xffa8baf9, goal?.fat),
-                          ])
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.circle,
-                                        size: 7,
-                                        color: Color(m.$3),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          m.$1,
-                                          style: theme.textTheme.bodySmall,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${_n(m.$2)} g',
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        fontFeatures: [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  if (m.$4 != null) ...[
-                                    Text(
-                                      m.$4! - m.$2 >= 0
-                                          ? '${_n(m.$4! - m.$2)} ${t('g left', 'g 剩餘')}'
-                                          : '${_n(m.$2 - m.$4!)} ${t('g over', 'g 超出')}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: m.$2 > m.$4!
-                                                ? c.error
-                                                : null,
-                                            fontWeight: m.$2 > m.$4!
-                                                ? FontWeight.w700
-                                                : null,
-                                          ),
-                                    ),
-                                    Text(
-                                      '/ ${_n(m.$4!)} g',
-                                      maxLines: 1,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(color: c.onSurfaceVariant),
-                                    ),
-                                  ],
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 8,
-                                      right: 9,
-                                    ),
-                                    child: LinearProgressIndicator(
-                                      value: (m.$4 ?? 0) <= 0
-                                          ? 0
-                                          : (m.$2 / m.$4!)
-                                                .clamp(0.0, 1.0)
-                                                .toDouble(),
-                                      minHeight: 5,
-                                      color: m.$4 != null && m.$2 > m.$4!
-                                          ? c.error
-                                          : Color(m.$3),
-                                      backgroundColor: c.outlineVariant
-                                          .withValues(alpha: .55),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
+                      const Divider(height: 20),
+                      _MacroBreakdown(total: total, target: goal),
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: busy ? null : () => logFoodSheet(),
+                  icon: const Icon(Icons.add, size: 22),
+                  label: Text(t('Log food', '記錄食物')),
+                ),
+                if (foods.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      t(
+                        'First time? Scan a barcode or search a name — '
+                            'that is all it takes.',
+                        '第一次記？掃條碼或搜尋名字就好，不用想太多。',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                quick(),
                 if (goal == null) ...[
                   const SizedBox(height: 16),
                   ForgePanel(
@@ -2571,33 +2811,21 @@ class _NutritionPageState extends State<NutritionPage>
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                PlanSummary(repo: repo, date: date, open: () => _targets()),
-                const SizedBox(height: 16),
-                // Week view (read-only): 7-day average ending on the
-                // selected day; empty days are excluded, not zeroed.
-                NutritionWeekSummary(
-                  repo: repo,
-                  endDay: date,
-                  onSelectDay: (d) => setState(() => date = d),
-                ),
-                const SizedBox(height: 16),
-                // Local one-week meal frame against phase targets
-                // (moved here from the removed Connect page).
-                MealPlanSection(database: widget.database),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        t('What you ate', '今天吃的'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
+                ForgeSection(
+                  title: isToday
+                      ? t('What you ate today', '今天吃的')
+                      : t('Food that day', '這天吃的'),
+                  action: foods.isEmpty
+                      ? null
+                      : Text(
+                          '${_n(total.kcal)} kcal',
+                          maxLines: 1,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: c.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                 ),
                 for (final m in WellnessRepository.meals)
                   Builder(
@@ -2608,7 +2836,7 @@ class _NutritionPageState extends State<NutritionPage>
                       double sum(double Function(FoodEntry) pick) =>
                           list.fold(0, (a, x) => a + pick(x));
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Material(
                           color: surface,
                           shape: RoundedRectangleBorder(
@@ -2625,7 +2853,7 @@ class _NutritionPageState extends State<NutritionPage>
                               Material(
                                 color: Colors.transparent,
                                 child: Padding(
-                                  padding: const EdgeInsets.only(left: 12),
+                                  padding: const EdgeInsets.only(left: 16),
                                   child: Row(
                                     children: [
                                       Expanded(
@@ -2650,8 +2878,8 @@ class _NutritionPageState extends State<NutritionPage>
                                                   });
                                                 },
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 14,
+                                            padding: EdgeInsets.symmetric(
+                                              vertical: list.isEmpty ? 10 : 14,
                                             ),
                                             child: Row(
                                               children: [
@@ -2668,10 +2896,13 @@ class _NutritionPageState extends State<NutritionPage>
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
-                                                        style: const TextStyle(
+                                                        style: TextStyle(
                                                           fontWeight:
                                                               FontWeight.w700,
                                                           fontSize: 14,
+                                                          color: list.isEmpty
+                                                              ? c.onSurfaceVariant
+                                                              : null,
                                                         ),
                                                       ),
                                                       Text(
@@ -2722,28 +2953,50 @@ class _NutritionPageState extends State<NutritionPage>
                                               CrossAxisAlignment.end,
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(
-                                              '${_n(sum((x) => x.kcal))} kcal',
-                                              maxLines: 1,
-                                              style:
-                                                  (list.isEmpty
-                                                          ? theme
-                                                                .textTheme
-                                                                .bodySmall
-                                                          : theme
-                                                                .textTheme
-                                                                .titleSmall
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                ))
-                                                      ?.copyWith(
-                                                        fontFeatures: const [
-                                                          FontFeature.tabularFigures(),
-                                                        ],
+                                            if (list.isEmpty)
+                                              Text(
+                                                '—',
+                                                maxLines: 1,
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                      color: c.onSurfaceVariant,
+                                                    ),
+                                              )
+                                            else
+                                              Text.rich(
+                                                TextSpan(
+                                                  children: [
+                                                    TextSpan(
+                                                      text:
+                                                          '${_n(sum((x) => x.kcal))} kcal',
+                                                    ),
+                                                    if (total.kcal > 0)
+                                                      TextSpan(
+                                                        text:
+                                                            ' · ${(sum((x) => x.kcal) / total.kcal * 100).round()}%',
+                                                        style: theme
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                              color: c
+                                                                  .onSurfaceVariant,
+                                                            ),
                                                       ),
-                                            ),
+                                                  ],
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
+                                              ),
                                             if (list.isNotEmpty)
                                               Text(
                                                 t(
@@ -2759,6 +3012,9 @@ class _NutritionPageState extends State<NutritionPage>
                                                 style: theme.textTheme.bodySmall
                                                     ?.copyWith(
                                                       color: c.onSurfaceVariant,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
                                                     ),
                                               ),
                                           ],
@@ -2837,7 +3093,7 @@ class _NutritionPageState extends State<NutritionPage>
                                                 minTileHeight: 58,
                                                 contentPadding:
                                                     const EdgeInsets.only(
-                                                      left: 12,
+                                                      left: 16,
                                                     ),
                                                 title: Text(
                                                   f.name,
@@ -2846,10 +3102,18 @@ class _NutritionPageState extends State<NutritionPage>
                                                       TextOverflow.ellipsis,
                                                 ),
                                                 subtitle: Text(
-                                                  '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)}',
+                                                  '${_n(f.kcal)} kcal · P ${_n(f.protein)} · C ${_n(f.carbs)} · F ${_n(f.fat)} g',
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                      ),
                                                 ),
                                                 onTap: () => _edit(f),
                                                 trailing: IconButton(
@@ -2876,9 +3140,30 @@ class _NutritionPageState extends State<NutritionPage>
                       );
                     },
                   ),
+                if (goal != null) ...[
+                  const SizedBox(height: 12),
+                  PlanSummary(repo: repo, date: date, open: () => _targets()),
+                ],
+                const SizedBox(height: 16),
+                // Week view (read-only): 7-day average ending on the
+                // selected day; empty days are excluded, not zeroed.
+                NutritionWeekSummary(
+                  repo: repo,
+                  endDay: date,
+                  onSelectDay: (d) => setState(() => date = d),
+                ),
+                const SizedBox(height: 16),
+                // Local one-week meal frame against phase targets
+                // (moved here from the removed Connect page).
+                MealPlanSection(database: widget.database),
                 ExpansionTile(
                   key: const PageStorageKey('nutrition-calorie-trend'),
-                  title: Text(t('Calorie trend', '熱量趨勢')),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  title: Text(
+                    t('Calorie trend', '熱量趨勢'),
+                    style: theme.textTheme.titleMedium,
+                  ),
                   children: [
                     ForgeTrendCard(
                       points: repo.calorieHistory(day),

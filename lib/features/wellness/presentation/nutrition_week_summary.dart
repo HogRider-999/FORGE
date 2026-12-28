@@ -18,6 +18,8 @@ class NutritionWeekData {
     required this.recordedDays,
     required this.average,
     required this.targetAverage,
+    required this.proteinGoalDays,
+    required this.proteinGoalEligibleDays,
   });
 
   /// Days with at least one food entry, out of the 7 shown.
@@ -30,6 +32,12 @@ class NutritionWeekData {
   /// comparison is like-for-like even if the target changed mid-week.
   /// Null when no recorded day had a target.
   final NutritionTargets? targetAverage;
+
+  /// Recorded days that met their protein target, out of
+  /// [proteinGoalEligibleDays] (recorded days that had a target).
+  /// Days without a record or a target count in neither number.
+  final int proteinGoalDays;
+  final int proteinGoalEligibleDays;
 }
 
 NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
@@ -42,13 +50,18 @@ NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
           rows.fold(0.0, (a, r) => a + r.carbs) / rows.length,
           rows.fold(0.0, (a, r) => a + r.fat) / rows.length,
         );
+  final eligible = [
+    for (final d in recorded)
+      if (d.target != null) d,
+  ];
   return NutritionWeekData(
     recordedDays: recorded.length,
     average: mean([for (final d in recorded) d.total!]),
-    targetAverage: mean([
-      for (final d in recorded)
-        if (d.target != null) d.target!,
-    ]),
+    targetAverage: mean([for (final d in eligible) d.target!]),
+    proteinGoalDays: eligible
+        .where((d) => d.total!.protein >= d.target!.protein)
+        .length,
+    proteinGoalEligibleDays: eligible.length,
   );
 }
 
@@ -97,18 +110,24 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
     ];
     final data = computeNutritionWeek(days);
     final avg = data.average, goal = data.targetAverage;
+    // Bar scale for days without a target: the fullest logged day.
+    final maxDayKcal = days.fold(
+      0.0,
+      (m, d) => (d.total?.kcal ?? 0) > m ? d.total!.kcal : m,
+    );
     String n(double v) =>
         v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
     String md(DateTime d) => '${d.month}/${d.day}';
-    final rows = <(String, double, double?, String, Color)>[
+    final rows = <(String, double, double?, String, Color, bool)>[
       if (avg != null) ...[
-        ('kcal', avg.kcal, goal?.kcal, 'kcal', c.primary),
+        ('kcal', avg.kcal, goal?.kcal, 'kcal', c.primary, false),
         (
           tr(context, 'Protein', '蛋白質'),
           avg.protein,
           goal?.protein,
           'g',
           dark ? const Color(0xffb2ee61) : const Color(0xff4d7c0f),
+          true,
         ),
         (
           tr(context, 'Carbs', '碳水'),
@@ -116,6 +135,7 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
           goal?.carbs,
           'g',
           dark ? const Color(0xffe1b56b) : const Color(0xffb45309),
+          false,
         ),
         (
           tr(context, 'Fat', '脂肪'),
@@ -123,17 +143,11 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
           goal?.fat,
           'g',
           dark ? const Color(0xffa8baf9) : const Color(0xff1d4ed8),
+          false,
         ),
       ],
     ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        // Same flat surface as the rest of the nutrition page.
-        color: dark ? const Color(0xff151815) : c.surface,
-        border: Border.all(color: c.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return ForgePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -192,10 +206,14 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                         logged: d.total != null,
                       );
                       final local = MaterialLocalizations.of(context);
+                      final isToday =
+                          WellnessRepository.dateKey(d.day) ==
+                          WellnessRepository.dateKey(DateTime.now());
                       return Semantics(
                         button: true,
                         label:
-                            '${local.formatMediumDate(d.day)} ${dayStateLabel(context, state)}',
+                            '${local.formatMediumDate(d.day)} ${dayStateLabel(context, state)}'
+                            '${d.total == null ? '' : tr(context, ', ${d.total!.kcal.round()} kcal, protein ${d.total!.protein.round()} g', '，${d.total!.kcal.round()} kcal，蛋白質 ${d.total!.protein.round()} g')}',
                         child: InkWell(
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
@@ -244,13 +262,70 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                                     fontWeight: FontWeight.w700,
                                     color: state == DayLogState.skipped
                                         ? c.onSurfaceVariant
+                                        : isToday
+                                        ? c.primary
                                         : null,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 5),
+                                // Daily kcal bar against that day's
+                                // target (fullest day when no target);
+                                // over target turns red, empty and
+                                // skipped days show the bare track.
+                                Builder(
+                                  builder: (context) {
+                                    const barHeight = 30.0;
+                                    final total = d.total;
+                                    final targetKcal = d.target?.kcal;
+                                    final fraction = total == null
+                                        ? 0.0
+                                        : targetKcal != null && targetKcal > 0
+                                        ? total.kcal / targetKcal
+                                        : maxDayKcal > 0
+                                        ? total.kcal / maxDayKcal
+                                        : 0.0;
+                                    final over =
+                                        targetKcal != null &&
+                                        targetKcal > 0 &&
+                                        total != null &&
+                                        total.kcal > targetKcal;
+                                    return SizedBox(
+                                      height: barHeight,
+                                      child: Stack(
+                                        alignment: Alignment.bottomCenter,
+                                        children: [
+                                          Container(
+                                            width: 14,
+                                            height: barHeight,
+                                            decoration: BoxDecoration(
+                                              color: c.outlineVariant
+                                                  .withValues(alpha: .4),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                          if (fraction > 0)
+                                            Container(
+                                              width: 14,
+                                              height: (barHeight * fraction)
+                                                  .clamp(3.0, barHeight),
+                                              decoration: BoxDecoration(
+                                                color: over
+                                                    ? c.error
+                                                    : c.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 5),
                                 DayStateMarker(state: state),
                               ],
                             ),
@@ -265,11 +340,23 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
           const SizedBox(height: 8),
           const DayStateLegend(),
           if (avg == null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               tr(context, 'No food logged in the last 7 days.', '近 7 天尚無飲食紀錄。'),
               style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr(
+                context,
+                'Log a meal and this shows your daily average against target — empty days are never counted as 0.',
+                '記錄一餐後，這裡會顯示每日平均與目標的差距；空白日不會以 0 計算。',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: c.onSurfaceVariant,
+                height: 1.45,
               ),
             ),
           ] else ...[
@@ -326,14 +413,42 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      '${(r.$2 / r.$3! * 100).round()}%',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: r.$2 > r.$3! ? c.error : c.onSurfaceVariant,
-                        fontWeight: r.$2 > r.$3!
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    // Percent plus signed gap to target. Over target
+                    // is red except protein, where meeting or passing
+                    // the goal is the point and reads lime instead.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Builder(
+                          builder: (context) {
+                            final delta = r.$2 - r.$3!;
+                            final signed = delta > 0
+                                ? '+${n(delta)}'
+                                : delta < 0
+                                ? '−${n(-delta)}'
+                                : '0';
+                            final good = r.$6 && delta >= 0;
+                            final bad = !r.$6 && delta > 0;
+                            return Text(
+                              '${(r.$2 / r.$3! * 100).round()}% ($signed)',
+                              maxLines: 1,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: bad
+                                    ? c.error
+                                    : good
+                                    ? c.primary
+                                    : c.onSurfaceVariant,
+                                fontWeight: bad || good
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -344,11 +459,39 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                 LinearProgressIndicator(
                   value: (r.$2 / r.$3!).clamp(0.0, 1.0).toDouble(),
                   minHeight: 5,
-                  color: r.$2 > r.$3! ? c.error : r.$5,
+                  color: !r.$6 && r.$2 > r.$3! ? c.error : r.$5,
                   backgroundColor: c.outlineVariant.withValues(alpha: .55),
                   borderRadius: BorderRadius.circular(6),
                 ),
               ],
+            ],
+            if (data.proteinGoalEligibleDays > 0) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: data.proteinGoalDays > 0
+                        ? c.primary
+                        : c.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        context,
+                        'Protein goal met ${data.proteinGoalDays}/${data.proteinGoalEligibleDays} logged days',
+                        '蛋白質達標 ${data.proteinGoalDays}/${data.proteinGoalEligibleDays} 天（有紀錄且有目標）',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
             if (data.recordedDays < 7) ...[
               const SizedBox(height: 12),

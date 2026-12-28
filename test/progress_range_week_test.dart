@@ -121,6 +121,33 @@ void main() {
       // Target mean covers the same recorded days, so a mid-week
       // target change compares like-for-like.
       expect(data.targetAverage!.kcal, 2500);
+      // Protein goal: 150<160 misses, 170<180 misses; only recorded
+      // days with a target are eligible.
+      expect(data.proteinGoalDays, 0);
+      expect(data.proteinGoalEligibleDays, 2);
+    });
+    test('protein goal days count recorded days at or over target', () {
+      final data = computeNutritionWeek([
+        day(
+          0,
+          const NutritionTargets(2000, 160, 200, 60),
+          const NutritionTargets(2400, 160, 260, 80),
+        ),
+        day(
+          1,
+          const NutritionTargets(2600, 200, 300, 90),
+          const NutritionTargets(2400, 160, 260, 80),
+        ),
+        // Recorded but no target: neither met nor eligible.
+        day(2, const NutritionTargets(2000, 300, 200, 60)),
+        // Target but no record: not eligible, never a miss.
+        day(3, null, const NutritionTargets(2400, 160, 260, 80)),
+        day(4, null),
+        day(5, null),
+        day(6, null),
+      ]);
+      expect(data.proteinGoalDays, 2);
+      expect(data.proteinGoalEligibleDays, 2);
     });
     test('nothing logged: no average, 0 of 7', () {
       final data = computeNutritionWeek([
@@ -130,6 +157,8 @@ void main() {
       expect(data.recordedDays, 0);
       expect(data.average, isNull);
       expect(data.targetAverage, isNull);
+      expect(data.proteinGoalDays, 0);
+      expect(data.proteinGoalEligibleDays, 0);
     });
     test('recorded day without a target still counts in the average', () {
       final data = computeNutritionWeek([
@@ -245,6 +274,11 @@ void main() {
     expect(find.text('/ 2400 kcal'), findsOneWidget);
     expect(find.text('160 g'), findsOneWidget); // protein average
     expect(find.textContaining('不以 0 計算'), findsOneWidget);
+    // Signed gap to target next to the percent: kcal under, protein on.
+    expect(find.text('92% (−200)'), findsOneWidget);
+    expect(find.text('100% (0)'), findsOneWidget);
+    // 150 g misses the 160 g goal, 170 g meets it.
+    expect(find.textContaining('蛋白質達標 1/2 天'), findsOneWidget);
   });
 
   testWidgets('Nutrition week summary: empty week shows 0/7, no fake 0 '
@@ -267,7 +301,53 @@ void main() {
     await tester.pump();
     expect(find.textContaining('0/7 days logged'), findsOneWidget);
     expect(find.textContaining('No food logged'), findsOneWidget);
+    expect(find.textContaining('Log a meal'), findsOneWidget);
     expect(find.text('0 kcal'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nutrition week summary: 320px, 1.6x, light and dark, '
+      'over-target day', (tester) async {
+    for (final brightness in Brightness.values) {
+      tester.view.physicalSize = const Size(320, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = ForgeDatabase.open(':memory:');
+      final repo = WellnessRepository(db);
+      repo.saveTargets(const NutritionTargets(2400, 160, 260, 80));
+      final today = DateTime.now();
+      repo.saveFood(
+        FoodEntry(
+          id: 'over',
+          day: WellnessRepository.dateKey(today),
+          meal: 'Dinner',
+          name: 'Big meal',
+          kcal: 3000,
+          protein: 200,
+          carbs: 320,
+          fat: 110,
+        ),
+      );
+      await tester.pumpWidget(
+        _harness(
+          ListView(
+            children: [
+              MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+                child: NutritionWeekSummary(repo: repo, endDay: today),
+              ),
+            ],
+          ),
+          locale: _zh,
+          brightness: brightness,
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('125% (+600)'), findsOneWidget);
+      expect(find.textContaining('蛋白質達標 1/1 天'), findsOneWidget);
+      db.close();
+    }
   });
 }

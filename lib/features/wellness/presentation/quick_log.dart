@@ -542,17 +542,19 @@ extension _QuickLog on _NutritionPageState {
             ),
           ),
         if (history.isNotEmpty || favoriteEntries.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             t('Ate it before', '最近吃過'),
-            style: Theme.of(context).textTheme.titleSmall,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           // Two tap targets, two meanings — say so once, quietly.
           Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 8),
             child: Text(
               t('Tap + and it is logged', '點 + 就記好了'),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           SingleChildScrollView(
@@ -587,6 +589,12 @@ extension _QuickLog on _NutritionPageState {
                             '${_n(food.kcal)} kcal · P ${_n(food.protein)} g · ${_mealLabel(context, repeatMeal(food))}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
                           onTap: () => repeatFood(food, true),
                           trailing: IconButton(
