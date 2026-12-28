@@ -6,7 +6,12 @@ import '../../../core/empty_state.dart';
 import '../../../core/forge_components.dart';
 
 import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, HapticFeedback, TextInputFormatter;
+    show
+        Clipboard,
+        ClipboardData,
+        FilteringTextInputFormatter,
+        HapticFeedback,
+        TextInputFormatter;
 
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
@@ -458,7 +463,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
           set.loadKg != null && set.repetitions != null,
         ExerciseMeasurement.bodyweight => set.repetitions != null,
         ExerciseMeasurement.time => set.durationSeconds != null,
-        ExerciseMeasurement.distance => set.distanceMeters != null,
+        ExerciseMeasurement.distance =>
+          set.durationSeconds != null || set.distanceMeters != null,
       };
   void _afterComplete(WorkoutExercise exercise) {
     final session = controller.active;
@@ -1627,20 +1633,28 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                     ExerciseMeasurement.time)
                                   (
                                     'duration',
-                                    s.seconds,
+                                    s.timeMinSec,
                                     entry.durationSeconds,
                                     5.0,
                                     true,
                                   ),
                                 if (exercise.measurement ==
-                                    ExerciseMeasurement.distance)
+                                    ExerciseMeasurement.distance) ...[
+                                  (
+                                    'duration',
+                                    s.timeMinSec,
+                                    entry.durationSeconds,
+                                    60.0,
+                                    true,
+                                  ),
                                   (
                                     'distance',
-                                    s.meters,
+                                    s.distanceKm,
                                     entry.distanceMeters,
-                                    1.0,
+                                    100.0,
                                     false,
                                   ),
+                                ],
                               ])
                                 SizedBox(
                                   width: 140,
@@ -1652,21 +1666,55 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                             .textTheme
                                             .bodySmall,
                                       ),
-                                      _QuickSetInput(
-                                        key: ValueKey(
-                                          'focus:${entry.id}:${field.$1}',
+                                      if (field.$1 == 'duration')
+                                        _DurationInput(
+                                          key: ValueKey(
+                                            'focus:${entry.id}:${field.$1}',
+                                          ),
+                                          seconds: field.$3?.toInt(),
+                                          plainMinutes:
+                                              exercise.measurement ==
+                                              ExerciseMeasurement.distance,
+                                          label: field.$2,
+                                          onChanged: (value) => _quickValue(
+                                            exercise,
+                                            entry,
+                                            field.$1,
+                                            value,
+                                          ),
+                                          large: true,
+                                        )
+                                      else if (field.$1 == 'distance')
+                                        _DistanceInput(
+                                          key: ValueKey(
+                                            'focus:${entry.id}:${field.$1}',
+                                          ),
+                                          meters: field.$3?.toDouble(),
+                                          label: field.$2,
+                                          onChanged: (value) => _quickValue(
+                                            exercise,
+                                            entry,
+                                            field.$1,
+                                            value,
+                                          ),
+                                          large: true,
+                                        )
+                                      else
+                                        _QuickSetInput(
+                                          key: ValueKey(
+                                            'focus:${entry.id}:${field.$1}',
+                                          ),
+                                          value: field.$3,
+                                          integer: field.$5,
+                                          label: field.$2,
+                                          onChanged: (value) => _quickValue(
+                                            exercise,
+                                            entry,
+                                            field.$1,
+                                            value,
+                                          ),
+                                          large: true,
                                         ),
-                                        value: field.$3,
-                                        integer: field.$5,
-                                        label: field.$2,
-                                        onChanged: (value) => _quickValue(
-                                          exercise,
-                                          entry,
-                                          field.$1,
-                                          value,
-                                        ),
-                                        large: true,
-                                      ),
                                       Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
@@ -2626,10 +2674,10 @@ String _setSummary(ForgeStrings s, WorkoutSet set) {
   final values = <String>[
     if (set.loadKg != null) s.loadValue(set.loadKg.toString()),
     if (set.repetitions != null) s.repValue(set.repetitions.toString()),
-    if (set.durationSeconds != null)
-      s.timeValue(set.durationSeconds.toString()),
-    if (set.distanceMeters != null)
-      s.distanceValue(set.distanceMeters.toString()),
+    if (set.durationSeconds != null) s.durationValue(set.durationSeconds!),
+    if (set.distanceMeters != null) s.smartDistanceValue(set.distanceMeters!),
+    if (s.paceValue(set.durationSeconds, set.distanceMeters) != null)
+      s.paceValue(set.durationSeconds, set.distanceMeters)!,
   ];
   return values.isEmpty ? s.noRecordedValues : values.join(' · ');
 }
@@ -2642,10 +2690,10 @@ String _copySetSummary(ForgeStrings s, WorkoutSet set) {
   final values = <String>[
     if (set.loadKg != null) s.loadValue(_trimNum(set.loadKg!)),
     if (set.repetitions != null) s.repValue(set.repetitions.toString()),
-    if (set.durationSeconds != null)
-      s.timeValue(set.durationSeconds.toString()),
-    if (set.distanceMeters != null)
-      s.distanceValue(_trimNum(set.distanceMeters!)),
+    if (set.durationSeconds != null) s.durationValue(set.durationSeconds!),
+    if (set.distanceMeters != null) s.smartDistanceValue(set.distanceMeters!),
+    if (s.paceValue(set.durationSeconds, set.distanceMeters) != null)
+      s.paceValue(set.durationSeconds, set.distanceMeters)!,
   ];
   return values.isEmpty ? s.noRecordedValues : values.join(' · ');
 }
@@ -2827,17 +2875,15 @@ class _SetDialogState extends State<_SetDialog> {
           (widget.existing ?? widget.initialValues)?.repetitions?.toString() ??
           '',
     );
+    final initialDuration =
+        (widget.existing ?? widget.initialValues)?.durationSeconds;
     duration = TextEditingController(
-      text:
-          (widget.existing ?? widget.initialValues)?.durationSeconds
-              ?.toString() ??
-          '',
+      text: initialDuration == null ? '' : clockDuration(initialDuration),
     );
+    final initialDistance =
+        (widget.existing ?? widget.initialValues)?.distanceMeters;
     distance = TextEditingController(
-      text:
-          (widget.existing ?? widget.initialValues)?.distanceMeters
-              ?.toString() ??
-          '',
+      text: initialDistance == null ? '' : kmInputText(initialDistance),
     );
     completed = widget.existing?.completed ?? false;
     setType = widget.existing?.type ?? TrainingSetType.working;
@@ -2875,10 +2921,22 @@ class _SetDialogState extends State<_SetDialog> {
           : null;
     }
 
+    final cardio = mode == ExerciseMeasurement.distance;
+    int? parseDurationText() =>
+        parseClockDuration(duration.text, plainMinutes: cardio);
+    double? parseDistanceText() {
+      final km = double.tryParse(distance.text.trim());
+      return km == null || !km.isFinite || km < 0 ? null : km * 1000;
+    }
+
     Widget field(
       TextEditingController controller,
       String label, {
       bool integer = false,
+      double step = 0.5,
+      String? Function(String?)? validator,
+      List<TextInputFormatter>? formatters,
+      void Function(int direction)? onStep,
     }) => Row(
       children: [
         Expanded(
@@ -2886,7 +2944,9 @@ class _SetDialogState extends State<_SetDialog> {
             controller: controller,
             decoration: InputDecoration(labelText: label),
             keyboardType: TextInputType.numberWithOptions(decimal: !integer),
-            validator: (value) => validate(value, integer: integer),
+            inputFormatters: formatters,
+            validator:
+                validator ?? (value) => validate(value, integer: integer),
           ),
         ),
         for (final direction in [-1, 1])
@@ -2896,6 +2956,10 @@ class _SetDialogState extends State<_SetDialog> {
                 : s.increaseValue(label),
             icon: Icon(direction < 0 ? Icons.remove : Icons.add),
             onPressed: () {
+              if (onStep != null) {
+                onStep(direction);
+                return;
+              }
               final current = double.tryParse(controller.text.trim());
               if (controller.text.trim().isNotEmpty &&
                   (current == null ||
@@ -2904,7 +2968,7 @@ class _SetDialogState extends State<_SetDialog> {
                       (integer && current != current.truncateToDouble()))) {
                 return;
               }
-              final adjusted = (current ?? 0) + direction * (integer ? 1 : 0.5);
+              final adjusted = (current ?? 0) + direction * step;
               final value = adjusted < 0 ? 0 : adjusted;
               controller.text = integer
                   ? value.toInt().toString()
@@ -2912,6 +2976,30 @@ class _SetDialogState extends State<_SetDialog> {
             },
           ),
       ],
+    );
+    Widget durationField() => field(
+      duration,
+      s.timeMinSec,
+      formatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d:.]'))],
+      validator: (value) =>
+          value == null || value.trim().isEmpty || parseDurationText() != null
+          ? null
+          : s.invalidNumber,
+      onStep: (direction) {
+        final current = parseDurationText() ?? 0;
+        final stepSeconds = cardio ? 60 : 5;
+        final next = current + direction * stepSeconds;
+        duration.text = clockDuration(next < 0 ? 0 : next);
+      },
+    );
+    Widget distanceField() => field(
+      distance,
+      s.distanceKm,
+      step: 0.1,
+      validator: (value) =>
+          value == null || value.trim().isEmpty || parseDistanceText() != null
+          ? null
+          : s.invalidNumber,
     );
     return AlertDialog(
       title: Text(widget.existing == null ? s.addSet : s.editSet),
@@ -2934,8 +3022,12 @@ class _SetDialogState extends State<_SetDialog> {
                     final p = widget.previous!;
                     load.text = p.loadKg?.toString() ?? '';
                     reps.text = p.repetitions?.toString() ?? '';
-                    duration.text = p.durationSeconds?.toString() ?? '';
-                    distance.text = p.distanceMeters?.toString() ?? '';
+                    duration.text = p.durationSeconds == null
+                        ? ''
+                        : clockDuration(p.durationSeconds!);
+                    distance.text = p.distanceMeters == null
+                        ? ''
+                        : kmInputText(p.distanceMeters!);
                   },
                   child: Text(tr(context, 'Use previous values', '帶入上次數值')),
                 ),
@@ -2945,11 +3037,11 @@ class _SetDialogState extends State<_SetDialog> {
               if (mode == ExerciseMeasurement.loadReps ||
                   mode == ExerciseMeasurement.assisted ||
                   mode == ExerciseMeasurement.bodyweight)
-                field(reps, s.reps, integer: true),
-              if (mode == ExerciseMeasurement.time)
-                field(duration, s.seconds, integer: true),
-              if (mode == ExerciseMeasurement.distance)
-                field(distance, s.meters),
+                field(reps, s.reps, integer: true, step: 1),
+              if (mode == ExerciseMeasurement.time ||
+                  mode == ExerciseMeasurement.distance)
+                durationField(),
+              if (mode == ExerciseMeasurement.distance) distanceField(),
               ExpansionTile(
                 key: PageStorageKey('set-details-${widget.id}'),
                 title: Text(tr(context, 'Set details', '組別細節')),
@@ -3049,7 +3141,8 @@ class _SetDialogState extends State<_SetDialog> {
                 load.text.trim().isEmpty || reps.text.trim().isEmpty,
               ExerciseMeasurement.bodyweight => reps.text.trim().isEmpty,
               ExerciseMeasurement.time => duration.text.trim().isEmpty,
-              ExerciseMeasurement.distance => distance.text.trim().isEmpty,
+              ExerciseMeasurement.distance =>
+                duration.text.trim().isEmpty && distance.text.trim().isEmpty,
             };
             if (completed && missing) {
               ScaffoldMessenger.of(context)
@@ -3062,8 +3155,8 @@ class _SetDialogState extends State<_SetDialog> {
                 id: widget.id,
                 loadKg: double.tryParse(load.text.trim()),
                 repetitions: int.tryParse(reps.text.trim()),
-                durationSeconds: int.tryParse(duration.text.trim()),
-                distanceMeters: double.tryParse(distance.text.trim()),
+                durationSeconds: parseDurationText(),
+                distanceMeters: parseDistanceText(),
                 completed: completed,
                 type: setType,
                 rir: failure ? 0 : int.tryParse(rir.text),

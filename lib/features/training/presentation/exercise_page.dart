@@ -647,10 +647,10 @@ String _bestSetLabel(ForgeStrings s, WorkoutSet set) {
   final values = <String>[
     if (set.loadKg != null) s.loadValue(_trimNum(set.loadKg!)),
     if (set.repetitions != null) s.repValue(set.repetitions.toString()),
-    if (set.durationSeconds != null)
-      s.timeValue(set.durationSeconds.toString()),
-    if (set.distanceMeters != null)
-      s.distanceValue(_trimNum(set.distanceMeters!)),
+    if (set.durationSeconds != null) s.durationValue(set.durationSeconds!),
+    if (set.distanceMeters != null) s.smartDistanceValue(set.distanceMeters!),
+    if (s.paceValue(set.durationSeconds, set.distanceMeters) != null)
+      s.paceValue(set.durationSeconds, set.distanceMeters)!,
   ];
   return values.isEmpty ? s.noRecordedValues : values.join(' · ');
 }

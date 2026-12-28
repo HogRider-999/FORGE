@@ -26,8 +26,11 @@ String _previousLabel(WorkoutSet set) {
   final parts = <String>[
     if (set.loadKg != null) '${num(set.loadKg!)} kg',
     if (set.repetitions != null) '× ${set.repetitions}',
-    if (set.durationSeconds != null) '${set.durationSeconds}s',
-    if (set.distanceMeters != null) '${num(set.distanceMeters!)} m',
+    if (set.durationSeconds != null) clockDuration(set.durationSeconds!),
+    if (set.distanceMeters != null)
+      smartDistance(set.distanceMeters!, zh: false),
+    if (pacePerKm(set.durationSeconds, set.distanceMeters) != null)
+      pacePerKm(set.durationSeconds, set.distanceMeters)!,
   ];
   return parts.join(' ');
 }

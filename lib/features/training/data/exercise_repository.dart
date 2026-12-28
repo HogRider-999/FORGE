@@ -26,7 +26,7 @@ class ExerciseRepository {
   const ExerciseRepository(this.database);
   final ForgeDatabase database;
 
-  static const catalogVersion = '3';
+  static const catalogVersion = '4';
   static const catalogSize = 583;
 
   void ensureBuiltInExercises({required bool traditionalChinese}) {
@@ -2802,7 +2802,7 @@ class ExerciseRepository {
           '9298f306-ac99-5825-9fcc-1df9ec6d57b0',
           'Stair climber',
           '登階機',
-          ExerciseMeasurement.time,
+          ExerciseMeasurement.distance,
           'Cardio',
           'Machine',
         ),
@@ -2810,7 +2810,7 @@ class ExerciseRepository {
           'bfe34212-e3a9-528f-b944-93615080d8c1',
           'Elliptical trainer',
           '橢圓機',
-          ExerciseMeasurement.time,
+          ExerciseMeasurement.distance,
           'Cardio',
           'Machine',
         ),
@@ -2818,7 +2818,7 @@ class ExerciseRepository {
           '8bd5f7f6-36e0-5cc7-a3f2-97f2e3ae0869',
           'Air bike',
           '風阻自行車',
-          ExerciseMeasurement.time,
+          ExerciseMeasurement.distance,
           'Cardio',
           'Machine',
         ),
@@ -4762,6 +4762,19 @@ class ExerciseRepository {
       ids.add(id);
       names.add(normalize(english));
       names.add(normalize(chinese));
+    }
+    // Catalog v4: stair climber / elliptical / air bike moved from time
+    // to distance so cardio sets record time AND distance. Existing sets
+    // keep their duration; only the measurement mode changes.
+    for (final id in const [
+      '9298f306-ac99-5825-9fcc-1df9ec6d57b0',
+      'bfe34212-e3a9-528f-b944-93615080d8c1',
+      '8bd5f7f6-36e0-5cc7-a3f2-97f2e3ae0869',
+    ]) {
+      db.execute(
+        "UPDATE exercises SET measurement = 'distance' WHERE id = ? AND measurement = 'time'",
+        [id],
+      );
     }
     database.setPreference('exercise_catalog_version', catalogVersion);
   }

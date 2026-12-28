@@ -1,5 +1,33 @@
 # Progress
 
+## 2026-12-28 — Cardio sets record time AND distance (local)
+
+- Andrew's screenshot: Running set only had a meters field with
+  −1 m/+1 m steppers, no minutes. DB already stored both
+  `duration_seconds` and `distance_meters`, so no schema change.
+- Distance (cardio) sets now show two fields everywhere (set
+  table, compact, focus view, set dialog): time as min:sec
+  ("25:30"; plain number = minutes) and distance in km ("5.2",
+  stored as meters). Steppers: ±1 min and ±100 m. A cardio set
+  completes with time OR distance. Timed holds keep one time
+  field, now also accepting min:sec (plain number = seconds),
+  stepper ±5 s.
+- Summaries (previous, history, finish, copy, exercise best,
+  program previous) show clock time + smart distance (km from
+  1 km up, meters below) + pace "5:06 /km" only when both time
+  and distance exist — never fabricated. Pace also on the set
+  row. Helpers in `lib/core/measure_format.dart`.
+- Catalog v4: stair climber, elliptical trainer, air bike moved
+  time -> distance (they have distance readouts); existing rows
+  updated in place, recorded durations kept. Jump rope / battle
+  ropes / holds stay time.
+- Verification: dart format 0 changed, flutter analyze no issues,
+  flutter test 302/302 passed (295 baseline +7 cardio_log tests:
+  helpers, catalog classification, running time+distance entry
+  with pace and +1 min stepper, legacy distance-only record,
+  320px/1.6x). No schema/workflow/binary change, not pushed.
+  Device check: treadmill entry feel, km typing, pace display.
+
 ## 2026-12-28 — Rest timer music disc: spinning vinyl + real track (local)
 
 - Andrew's video: a vinyl record spinning beside the album art

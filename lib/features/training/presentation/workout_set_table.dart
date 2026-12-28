@@ -184,6 +184,10 @@ class _WorkoutSetTable extends StatelessWidget {
         measurement == ExerciseMeasurement.loadReps ||
         measurement == ExerciseMeasurement.assisted;
     final reps = load || measurement == ExerciseMeasurement.bodyweight;
+    // Cardio (distance) sets record time AND distance; timed holds only
+    // time. Both live in existing duration_seconds / distance_meters.
+    final cardio = measurement == ExerciseMeasurement.distance;
+    final timed = measurement == ExerciseMeasurement.time;
     Widget row(List<Widget> values) => Row(
       children: [
         SizedBox(width: 28, child: values[0]),
@@ -202,7 +206,13 @@ class _WorkoutSetTable extends StatelessWidget {
       bool integer,
     ) => set.completed
         ? Text(
-            value?.toString() ?? '—',
+            value == null
+                ? '—'
+                : field == 'duration'
+                ? clockDuration(value.toInt())
+                : field == 'distance'
+                ? kmInputText(value.toDouble())
+                : value.toString(),
             textAlign: TextAlign.center,
             // Done values recede so the eye lands on the set still to do.
             style: TextStyle(
@@ -213,13 +223,28 @@ class _WorkoutSetTable extends StatelessWidget {
           )
         : Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: _QuickSetInput(
-              key: ValueKey('${set.id}:$field'),
-              value: value,
-              integer: integer,
-              label: label,
-              onChanged: (v) => changeValue(set, field, v),
-            ),
+            child: field == 'duration'
+                ? _DurationInput(
+                    key: ValueKey('${set.id}:$field'),
+                    seconds: value?.toInt(),
+                    plainMinutes: cardio,
+                    label: label,
+                    onChanged: (v) => changeValue(set, field, v),
+                  )
+                : field == 'distance'
+                ? _DistanceInput(
+                    key: ValueKey('${set.id}:$field'),
+                    meters: value?.toDouble(),
+                    label: label,
+                    onChanged: (v) => changeValue(set, field, v),
+                  )
+                : _QuickSetInput(
+                    key: ValueKey('${set.id}:$field'),
+                    value: value,
+                    integer: integer,
+                    label: label,
+                    onChanged: (v) => changeValue(set, field, v),
+                  ),
           );
     // The set being worked on gets big +/- steppers (weight 2.5 kg, reps 1,
     // matching focus view) so values can be adjusted without the keyboard.
@@ -256,6 +281,8 @@ class _WorkoutSetTable extends StatelessWidget {
     // in Set details, quick RPE entry is under the current set.
     Widget setMeta(WorkoutSet set) {
       final parts = [
+        if (s.paceValue(set.durationSeconds, set.distanceMeters) != null)
+          s.paceValue(set.durationSeconds, set.distanceMeters)!,
         if (set.rpe != null)
           'RPE ${set.rpe == set.rpe!.roundToDouble() ? set.rpe!.toInt() : set.rpe}',
         if (set.note.trim().isNotEmpty) set.note.trim(),
@@ -281,16 +308,14 @@ class _WorkoutSetTable extends StatelessWidget {
       );
     }
 
+    // (field, value, step in stored units, step label EN, step label zh)
     List<(String, num?, num, String, String)> fieldsOf(WorkoutSet set) => [
-      if (load) ('load', set.loadKg, 2.5, 'kg', 'kg'),
-      if (reps) ('reps', set.repetitions, 1, 'rep', '下'),
-      if (measurement == ExerciseMeasurement.time)
-        ('duration', set.durationSeconds, 5, 's', '秒'),
-      if (measurement == ExerciseMeasurement.distance)
-        ('distance', set.distanceMeters, 1, 'm', 'm'),
+      if (load) ('load', set.loadKg, 2.5, '2.5 kg', '2.5 kg'),
+      if (reps) ('reps', set.repetitions, 1, '1 rep', '1 下'),
+      if (timed) ('duration', set.durationSeconds, 5, '5 s', '5 秒'),
+      if (cardio) ('duration', set.durationSeconds, 60, '1 min', '1 分鐘'),
+      if (cardio) ('distance', set.distanceMeters, 100, '100 m', '100 公尺'),
     ];
-    String stepLabel(num step) =>
-        step == step.roundToDouble() ? '${step.toInt()}' : '$step';
     Widget setHints(WorkoutSet set) {
       final repsN = set.repetitions;
       if (!load ||
@@ -360,7 +385,7 @@ class _WorkoutSetTable extends StatelessWidget {
                                   ),
                                 ),
                                 child: Text(
-                                  '${sign < 0 ? '−' : '+'} ${stepLabel(field.$3)} ${tr(context, field.$4, field.$5)}',
+                                  '${sign < 0 ? '−' : '+'} ${tr(context, field.$4, field.$5)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -567,20 +592,20 @@ class _WorkoutSetTable extends StatelessWidget {
                       if (load) field(set, 'load', set.loadKg, s.loadKg, false),
                       if (reps)
                         field(set, 'reps', set.repetitions, s.reps, true),
-                      if (measurement == ExerciseMeasurement.time)
+                      if (timed || cardio)
                         field(
                           set,
                           'duration',
                           set.durationSeconds,
-                          s.seconds,
+                          s.timeMinSec,
                           true,
                         ),
-                      if (measurement == ExerciseMeasurement.distance)
+                      if (cardio)
                         field(
                           set,
                           'distance',
                           set.distanceMeters,
-                          s.meters,
+                          s.distanceKm,
                           false,
                         ),
                     ],
@@ -620,10 +645,8 @@ class _WorkoutSetTable extends StatelessWidget {
                     Text(s.previousColumn),
                     if (load) Text(s.kgUnit),
                     if (reps) Text(s.repsColumn),
-                    if (measurement == ExerciseMeasurement.time)
-                      Text(s.secondsUnit),
-                    if (measurement == ExerciseMeasurement.distance)
-                      Text(s.metersUnit),
+                    if (timed || cardio) Text(s.timeUnit),
+                    if (cardio) Text(s.kmUnit),
                     const SizedBox(),
                     const SizedBox(),
                   ]),
@@ -685,20 +708,20 @@ class _WorkoutSetTable extends StatelessWidget {
                           input(set, 'load', set.loadKg, s.loadKg, false),
                         if (reps)
                           input(set, 'reps', set.repetitions, s.reps, true),
-                        if (measurement == ExerciseMeasurement.time)
+                        if (timed || cardio)
                           input(
                             set,
                             'duration',
                             set.durationSeconds,
-                            s.seconds,
+                            s.timeMinSec,
                             true,
                           ),
-                        if (measurement == ExerciseMeasurement.distance)
+                        if (cardio)
                           input(
                             set,
                             'distance',
                             set.distanceMeters,
-                            s.meters,
+                            s.distanceKm,
                             false,
                           ),
                         _PressScale(
@@ -840,25 +863,7 @@ class _QuickSetInputState extends State<_QuickSetInput> {
                 fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
-      decoration: InputDecoration(
-        constraints: const BoxConstraints(minHeight: 44),
-        filled: true,
-        fillColor: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xff242925)
-            : null,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ),
-        isDense: true,
-        hintText: '—',
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: 2,
-          vertical: widget.large ? 14 : 11,
-        ),
-      ),
+      decoration: _setInputDecoration(context, large: widget.large),
       onTap: () => text.selection = TextSelection(
         baseOffset: 0,
         extentOffset: text.text.length,
@@ -871,6 +876,213 @@ class _QuickSetInputState extends State<_QuickSetInput> {
         final n = widget.integer ? int.tryParse(v) : double.tryParse(v);
         if (n != null && n.isFinite && n >= 0 && n <= 1000000) {
           widget.onChanged(n);
+        }
+      },
+      onSubmitted: (_) => focus.unfocus(),
+    ),
+  );
+}
+
+InputDecoration _setInputDecoration(
+  BuildContext context, {
+  bool large = false,
+  String hint = '—',
+}) => InputDecoration(
+  constraints: const BoxConstraints(minHeight: 44),
+  filled: true,
+  fillColor: Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xff242925)
+      : null,
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(8),
+    borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+  ),
+  isDense: true,
+  hintText: hint,
+  contentPadding: EdgeInsets.symmetric(
+    horizontal: 2,
+    vertical: large ? 14 : 11,
+  ),
+);
+
+TextStyle? _setInputStyle(BuildContext context, bool large) =>
+    (large
+            ? Theme.of(context).textTheme.headlineMedium
+            : Theme.of(context).textTheme.bodyMedium)
+        ?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+
+/// Duration entry as min:sec ("25:30"). A plain number means minutes for
+/// cardio ([plainMinutes]) and seconds for timed holds, so both "25" and
+/// "25:30" work where a person expects them to.
+class _DurationInput extends StatefulWidget {
+  const _DurationInput({
+    super.key,
+    required this.seconds,
+    required this.plainMinutes,
+    required this.label,
+    required this.onChanged,
+    this.large = false,
+  });
+  final int? seconds;
+  final bool plainMinutes, large;
+  final String label;
+  final ValueChanged<int?> onChanged;
+  @override
+  State<_DurationInput> createState() => _DurationInputState();
+}
+
+class _DurationInputState extends State<_DurationInput> {
+  late final TextEditingController text;
+  final focus = FocusNode();
+  String format(int? s) => s == null ? '' : clockDuration(s);
+  @override
+  void initState() {
+    super.initState();
+    text = TextEditingController(text: format(widget.seconds));
+    focus.addListener(_sync);
+  }
+
+  void _sync() {
+    if (!focus.hasFocus && text.text != format(widget.seconds)) {
+      text.text = format(widget.seconds);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DurationInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!focus.hasFocus && oldWidget.seconds != widget.seconds) _sync();
+  }
+
+  @override
+  void dispose() {
+    focus.removeListener(_sync);
+    focus.dispose();
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: widget.label,
+    child: TextField(
+      controller: text,
+      focusNode: focus,
+      onTapOutside: (_) => focus.unfocus(),
+      textAlign: TextAlign.center,
+      scrollPadding: const EdgeInsets.only(bottom: 140),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d:.]'))],
+      style: _setInputStyle(context, widget.large),
+      decoration: _setInputDecoration(
+        context,
+        large: widget.large,
+        hint: '0:00',
+      ),
+      onTap: () => text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.text.length,
+      ),
+      onChanged: (v) {
+        if (v.trim().isEmpty) {
+          widget.onChanged(null);
+          return;
+        }
+        final parsed = parseClockDuration(v, plainMinutes: widget.plainMinutes);
+        if (parsed != null) widget.onChanged(parsed);
+      },
+      onSubmitted: (_) => focus.unfocus(),
+    ),
+  );
+}
+
+/// Distance entry in kilometers (stored as meters), so a treadmill run is
+/// typed the way the machine shows it: 5.2, not 5200.
+class _DistanceInput extends StatefulWidget {
+  const _DistanceInput({
+    super.key,
+    required this.meters,
+    required this.label,
+    required this.onChanged,
+    this.large = false,
+  });
+  final double? meters;
+  final bool large;
+  final String label;
+  final ValueChanged<double?> onChanged;
+  @override
+  State<_DistanceInput> createState() => _DistanceInputState();
+}
+
+class _DistanceInputState extends State<_DistanceInput> {
+  late final TextEditingController text;
+  final focus = FocusNode();
+  String format(double? m) => m == null ? '' : kmInputText(m);
+  @override
+  void initState() {
+    super.initState();
+    text = TextEditingController(text: format(widget.meters));
+    focus.addListener(_sync);
+  }
+
+  void _sync() {
+    if (!focus.hasFocus && text.text != format(widget.meters)) {
+      text.text = format(widget.meters);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DistanceInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!focus.hasFocus && oldWidget.meters != widget.meters) _sync();
+  }
+
+  @override
+  void dispose() {
+    focus.removeListener(_sync);
+    focus.dispose();
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: widget.label,
+    child: TextField(
+      controller: text,
+      focusNode: focus,
+      onTapOutside: (_) => focus.unfocus(),
+      textAlign: TextAlign.center,
+      scrollPadding: const EdgeInsets.only(bottom: 140),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
+      inputFormatters: [
+        TextInputFormatter.withFunction((old, next) {
+          final raw = next.text;
+          if (raw.isEmpty) return next;
+          if (!RegExp(r'^\d{0,4}(\.\d{0,3})?$').hasMatch(raw)) return old;
+          final n = double.tryParse(raw);
+          return n != null && n.isFinite && n >= 0 && n <= 1000 ? next : old;
+        }),
+      ],
+      style: _setInputStyle(context, widget.large),
+      decoration: _setInputDecoration(context, large: widget.large),
+      onTap: () => text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.text.length,
+      ),
+      onChanged: (v) {
+        if (v.trim().isEmpty) {
+          widget.onChanged(null);
+          return;
+        }
+        final km = double.tryParse(v.trim());
+        if (km != null && km.isFinite && km >= 0 && km <= 1000) {
+          widget.onChanged((km * 10000).round() / 10);
         }
       },
       onSubmitted: (_) => focus.unfocus(),

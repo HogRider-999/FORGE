@@ -1,5 +1,15 @@
 import 'package:flutter/widgets.dart';
 
+import 'measure_format.dart';
+
+export 'measure_format.dart'
+    show
+        clockDuration,
+        kmInputText,
+        pacePerKm,
+        parseClockDuration,
+        smartDistance;
+
 // Re-exported so part files that already import strings (the workout
 // history page is part of workout_page.dart) can use the day-state
 // chart helpers without a new import in their host library.
@@ -226,6 +236,8 @@ class ForgeStrings {
   String get reps => _zh ? '次數' : 'Repetitions';
   String get seconds => _zh ? '時間（秒）' : 'Time (seconds)';
   String get meters => _zh ? '距離（公尺）' : 'Distance (meters)';
+  String get timeMinSec => _zh ? '時間（分:秒）' : 'Time (min:sec)';
+  String get distanceKm => _zh ? '距離（公里）' : 'Distance (km)';
   String get completed => _zh ? '已完成' : 'Completed';
   String get invalidNumber =>
       _zh ? '請輸入有效的非負數值。' : 'Enter a valid nonnegative number.';
@@ -262,6 +274,9 @@ class ForgeStrings {
   String get kgUnit => _zh ? '公斤' : 'kg';
   String get metersUnit => _zh ? '公尺' : 'm';
   String get secondsUnit => _zh ? '秒' : 's';
+  String get timeUnit => _zh ? '時間' : 'Time';
+  String get kmUnit => _zh ? '公里' : 'km';
+  String get minutesUnit => _zh ? '分鐘' : 'min';
   String get previousPerformance => _zh ? '上次紀錄' : 'Previous performance';
   String get noPrevious => _zh ? '沒有可比較的紀錄' : 'No comparable previous record';
   String get done => _zh ? '已完成' : 'Completed';
@@ -274,6 +289,20 @@ class ForgeStrings {
       : '$value reps';
   String timeValue(String value) => _zh ? '$value 秒' : '$value sec';
   String distanceValue(String value) => _zh ? '$value 公尺' : '$value m';
+
+  /// Cardio duration as a clock: 1530 -> "25:30".
+  String durationValue(int seconds) => clockDuration(seconds);
+
+  /// Distance in km from 1 km up, meters below.
+  String smartDistanceValue(double meters) => smartDistance(meters, zh: _zh);
+
+  /// "配速 5:30 /km" / "Pace 5:30 /km", null when not computable.
+  String? paceValue(int? durationSeconds, double? distanceMeters) {
+    final pace = pacePerKm(durationSeconds, distanceMeters);
+    return pace == null ? null : '$paceLabel $pace';
+  }
+
+  String get paceLabel => _zh ? '配速' : 'Pace';
   String get noExercises => _zh ? '尚未建立動作。' : 'No exercises yet.';
   String get addExercise => _zh ? '新增動作' : 'Add exercise';
   String get addCommonExercises => _zh ? '加入常用動作' : 'Add common exercises';
