@@ -24,7 +24,9 @@ const _tabular = [FontFeature.tabularFigures()];
 /// phase targets and saved independently, single foods swappable,
 /// portions adjustable, a day applies to its own date's log.
 /// Estimates are labelled; applying only adds entries and deletes
-/// nothing. Regenerating or copying over an existing week asks first.
+/// nothing. Regenerating or copying a new plan replaces the shown
+/// week directly (no confirmation step); a SnackBar offers Undo to
+/// restore the previous week.
 class MealPlanSection extends StatefulWidget {
   const MealPlanSection({super.key, required this.database});
   final ForgeDatabase database;
@@ -74,6 +76,34 @@ class _MealPlanSectionState extends State<MealPlanSection> {
     }
   }
 
+  /// A new plan just replaced [previous] for the week starting
+  /// [replacedMonday]: say so and offer Undo, which restores the
+  /// previous week exactly (adjustments included). Undo writes to
+  /// the store even if the user has since switched weeks; the shown
+  /// week only refreshes when it is still that week.
+  void messageReplaced(
+    String value, {
+    required MealPlanWeek previous,
+    required DateTime replacedMonday,
+  }) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(value),
+        action: SnackBarAction(
+          label: tr(context, 'Undo', '復原'),
+          onPressed: () {
+            store.saveWeek(previous);
+            if (mounted && monday == replacedMonday) {
+              setState(() => week = previous);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   void goWeek(int deltaWeeks) {
     setState(() {
       monday = monday.add(Duration(days: 7 * deltaWeeks));
@@ -89,38 +119,13 @@ class _MealPlanSectionState extends State<MealPlanSection> {
     });
   }
 
-  /// Regenerate / copy replace the shown week, including any portion
-  /// and swap adjustments — confirm before discarding them.
-  Future<bool> confirmReplace(String actionEn, String actionZh) async {
-    if (week == null) return true;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr(ctx, '$actionEn this week?', '$actionZh這週菜單？')),
-        content: Text(
-          tr(
-            ctx,
-            'This replaces the current week, including your portion and swap adjustments.',
-            '將取代目前這週菜單，包含你調整過的份量與換過的食物。',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr(ctx, 'Cancel', '取消')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr(ctx, actionEn, actionZh)),
-          ),
-        ],
-      ),
-    );
-    return mounted && approved == true;
-  }
-
-  Future<void> generate() async {
-    if (!await confirmReplace('Regenerate', '重新產生') || !mounted) return;
+  /// Regenerate / copy replace the shown week directly, including
+  /// any portion and swap adjustments — Andrew asked for the new
+  /// plan to just take over, no confirmation step. The SnackBar
+  /// Undo restores the replaced week.
+  void generate() {
+    final previous = week;
+    final replacedMonday = monday;
     final generated = store.generateForWeek(monday, zh: zh);
     if (generated == null) {
       message(
@@ -129,12 +134,18 @@ class _MealPlanSectionState extends State<MealPlanSection> {
       return;
     }
     setState(() => week = generated);
+    if (previous != null) {
+      messageReplaced(
+        tr(context, 'New plan replaced this week.', '新菜單已取代這週。'),
+        previous: previous,
+        replacedMonday: replacedMonday,
+      );
+    }
   }
 
-  Future<void> copyLastWeek() async {
-    if (!await confirmReplace('Copy last week over', '複製上週取代') || !mounted) {
-      return;
-    }
+  void copyLastWeek() {
+    final previous = week;
+    final replacedMonday = monday;
     final copied = store.copyWeek(
       monday.subtract(const Duration(days: 7)),
       monday,
@@ -144,7 +155,15 @@ class _MealPlanSectionState extends State<MealPlanSection> {
       return;
     }
     setState(() => week = copied);
-    message(tr(context, 'Copied last week\'s plan.', '已複製上週菜單。'));
+    if (previous == null) {
+      message(tr(context, 'Copied last week\'s plan.', '已複製上週菜單。'));
+    } else {
+      messageReplaced(
+        tr(context, 'Last week\'s plan replaced this week.', '上週菜單已取代這週。'),
+        previous: previous,
+        replacedMonday: replacedMonday,
+      );
+    }
   }
 
   void updateDay(MealPlanDay day) {

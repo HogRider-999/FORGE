@@ -337,7 +337,7 @@ void main() {
     expect(store.load()!.dayFor(weekday).items.length, countBefore - 1);
   });
 
-  testWidgets('regenerate asks before replacing adjustments (zh)', (
+  testWidgets('regenerate replaces directly, Undo restores adjustments (zh)', (
     tester,
   ) async {
     final db = ForgeDatabase.open(':memory:');
@@ -349,7 +349,7 @@ void main() {
       mealPlanMonday(DateTime.now()),
       zh: true,
     )!;
-    // A user adjustment that regenerate would discard.
+    // A user adjustment the new plan will replace.
     store.saveWeek(week.replaceDay(const MealPlanDay(weekday: 1, items: [])));
     await _pumpSection(tester, db);
     await tester.scrollUntilVisible(
@@ -359,15 +359,42 @@ void main() {
     );
     await tester.tap(find.text('重新產生'));
     await tester.pumpAndSettle();
-    expect(find.text('重新產生這週菜單？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    // No confirmation dialog: the new plan is already in place.
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(store.load()!.dayFor(1).items, isNotEmpty);
+    expect(find.text('新菜單已取代這週。'), findsOneWidget);
+    // Undo brings the adjusted week back exactly.
+    await tester.tap(find.text('復原'));
     await tester.pumpAndSettle();
     expect(store.load()!.dayFor(1).items, isEmpty);
-    await tester.tap(find.text('重新產生'));
+  });
+
+  testWidgets('copy last week replaces directly, Undo restores (zh)', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    WellnessRepository(db)
+        .saveTargets(const NutritionTargets(2400, 160, 270, 73));
+    final store = MealPlanStore(db);
+    final monday = mealPlanMonday(DateTime.now());
+    store.generateForWeek(monday.subtract(const Duration(days: 7)), zh: true);
+    final week = store.generateForWeek(monday, zh: true)!;
+    store.saveWeek(week.replaceDay(const MealPlanDay(weekday: 1, items: [])));
+    await _pumpSection(tester, db);
+    await tester.scrollUntilVisible(
+      find.text('複製上週'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('複製上週'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '重新產生'));
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(store.load()!.dayFor(1).items, isNotEmpty);
+    expect(find.text('上週菜單已取代這週。'), findsOneWidget);
+    await tester.tap(find.text('復原'));
+    await tester.pumpAndSettle();
+    expect(store.load()!.dayFor(1).items, isEmpty);
   });
 
   testWidgets('no targets: honest empty state, generate disabled (en)', (

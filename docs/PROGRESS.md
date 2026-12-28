@@ -1,5 +1,27 @@
 # Progress
 
+## 2026-12-28 — Meal plan: new plan replaces directly (local)
+
+- Andrew: 「把新plan加上去，能直接蓋過原本的」. Removed the
+  regenerate / copy-last-week confirmation dialog added in the
+  professional-polish round: tapping either now replaces the shown
+  week immediately, adjustments included. A SnackBar
+  （新菜單已取代這週 / 上週菜單已取代這週， EN equivalents) offers
+  Undo/復原， which restores the replaced week exactly; Undo still
+  writes to the store if the user switched weeks meanwhile. First
+  generation into an empty week shows no Undo (nothing replaced).
+  Apply-a-day-to-log confirmation kept (add-only, unchanged).
+- Phase plan checked: a new plan with the same start already
+  replaces directly (append-only versions, history kept). A plan
+  overlapping a different-start phase stays blocked — overlap is a
+  roadmap invariant (backup validation enforces it too) and there
+  is no tombstone model to retire a fully covered phase without a
+  schema/model change; not done.
+- Verification: `dart format` clean, `flutter analyze` no issues,
+  `flutter test` 282/282 passed (281 baseline +1 copy-overwrite
+  test; regenerate test rewritten). No schema/workflow/binary
+  change, bilingual. Not pushed/committed.
+
 ## 2026-12-28 — Nutrition + meal plan professional polish (local, awaiting push)
 
 - Andrew asked for meal plan and nutrition to be easier, more professional,
