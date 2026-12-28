@@ -564,3 +564,28 @@
   6. Empty states vertically centered with consistent CTA sizes.
 - Verification: format/analyze/test below; not pushed/committed, no
   schema/workflow/binary changes.
+
+## 2026-12-28 Greg Plitt quotes (local)
+- Andrew asked for Greg Plitt lines that appear often, can be read
+  aloud, and can be turned on/off in Settings; Codex will optimize
+  the code afterwards, so structure is kept plain and commented.
+- 20 short lines widely attributed to Plitt in
+  lib/features/quotes/greg_plitt_quotes.dart; generic sayings that
+  circulate under his name but belong to others (e.g. "The road to
+  success is always under construction") deliberately excluded.
+- Today card under the header (daily rotation, tap/speaker reads it,
+  refresh shows another) and a one-line version in the expanded rest
+  timer (different seed, speaker button). Expanded rest controls now
+  scroll within a max height so small screens/large text don't
+  overflow.
+- Speech: flutter_tts system voice, en-US, pitch 0.75, rate 0.45 —
+  device voice, not Plitt's and not Miku's. QuoteSpeaker interface
+  is injectable for tests; failures are silent (quote stays visible).
+- Settings > Appearance > Motivation: "Greg Plitt quotes" (default
+  on) and "Read quotes aloud automatically" (default off; speaks
+  once per launch on Today and once when a rest starts). Settings
+  search finds them (greg/plitt/名言/朗讀).
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 331/331 passed (326 baseline + 5 new). Not
+  pushed/committed; no schema/workflow/binary changes. Native TTS
+  on device and web speech still need Andrew's check.

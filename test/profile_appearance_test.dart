@@ -107,7 +107,15 @@ void main() {
     await tester.scrollUntilVisible(find.text('Music disc'), 200);
     await tester.pumpAndSettle();
     expect(find.text('Notification access'), findsOneWidget);
-    await tester.tap(find.byType(Switch).last); // Music disc off
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Music disc'),
+          matching: find.byType(Row),
+        ),
+        matching: find.byType(Switch),
+      ),
+    ); // Music disc off
     await tester.pumpAndSettle();
     expect(db.preference('music_disc'), 'false');
   });
@@ -148,9 +156,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(db.preference('font_choice'), 'space_grotesk');
     await tester.scrollUntilVisible(find.text('Text size'), 200);
+    await tester.scrollUntilVisible(find.text('Large'), 100);
     await tester.tap(find.text('Small'));
     await tester.pumpAndSettle();
     expect(db.preference('text_scale'), '0.9');
+    if (find.text('Large').evaluate().isEmpty) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, 300));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Large'));
     await tester.pumpAndSettle();
     expect(db.preference('text_scale'), '1.1');

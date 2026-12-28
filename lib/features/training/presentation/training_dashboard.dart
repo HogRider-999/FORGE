@@ -15,6 +15,7 @@ import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
 import '../../wellness/presentation/metrics_page.dart';
+import '../../quotes/greg_plitt_quote_card.dart';
 
 /// "1 set" / "3 sets" in English; Traditional Chinese needs no plural form.
 String _plural(
@@ -750,6 +751,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 ),
               ),
               const SizedBox(height: 14),
+              _Entrance(
+                index: 1,
+                child: GregPlittQuoteCard(database: widget.database),
+              ),
               _Entrance(
                 index: 1,
                 child: card(() => weight(repo, day, kg), [

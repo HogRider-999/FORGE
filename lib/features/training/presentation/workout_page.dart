@@ -24,6 +24,9 @@ import 'exercise_picker.dart';
 import 'vinyl_disc.dart';
 import 'warmup_sheet.dart';
 import 'equipment_icon.dart';
+import '../../quotes/greg_plitt_quote_card.dart';
+import '../../quotes/greg_plitt_quotes.dart';
+import '../../quotes/quote_speaker.dart';
 
 part 'workout_history_page.dart';
 part 'workout_set_table.dart';
@@ -95,11 +98,19 @@ enum WorkoutView { table, focus, mixed }
 enum _ItemAction { up, down, remove }
 
 class WorkoutPage extends StatefulWidget {
-  const WorkoutPage({super.key, required this.database, this.nowPlaying});
+  const WorkoutPage({
+    super.key,
+    required this.database,
+    this.nowPlaying,
+    this.quoteSpeaker,
+  });
   final ForgeDatabase database;
 
   /// Injectable for tests; defaults to the Android media bridge.
   final NowPlayingService? nowPlaying;
+
+  /// Injectable for tests; defaults to system text-to-speech.
+  final QuoteSpeaker? quoteSpeaker;
   @override
   State<WorkoutPage> createState() => _WorkoutPageState();
 }
@@ -154,6 +165,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   /// Rest timer shows as a slim pill; full controls expand on tap.
   /// Collapses again once the timer ends or is dismissed.
   bool restExpanded = false;
+  bool _restWasActive = false;
   Timer? refreshTimer;
   Timer? expiry;
   DateTime? tracked;
@@ -200,6 +212,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     controller.addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
     _watchMusic();
+    _restWasActive =
+        noteSession != null && controller.restRemaining(noteSession!) != null;
     watchRest();
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || noteSession == null) return;
@@ -233,6 +247,19 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
   void _changed() {
     _syncNote();
+    // Auto-read the Greg Plitt line once when a rest starts (opt-in in
+    // Settings, off by default); adjusting the timer does not re-read.
+    final resting =
+        noteSession != null && controller.restRemaining(noteSession!) != null;
+    if (resting &&
+        !_restWasActive &&
+        gregPlittQuotesOn(widget.database) &&
+        gregPlittAutoSpeakOn(widget.database)) {
+      (widget.quoteSpeaker ?? sharedQuoteSpeaker).speak(
+        gregPlittQuoteFor(DateTime.now(), seed: 7),
+      );
+    }
+    _restWasActive = resting;
     _watchMusic();
     watchRest();
     if (noteSession == null || controller.restRemaining(noteSession!) == null) {
@@ -2201,96 +2228,121 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: restExpanded
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (musicDiscOn) ...[
-                                _musicLine(colors),
-                                const SizedBox(height: 8),
-                              ],
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
+                      ? ConstrainedBox(
+                          // Small screens / large text: the expanded
+                          // controls scroll instead of overflowing.
+                          constraints: const BoxConstraints(maxHeight: 240),
+                          child: SingleChildScrollView(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  for (final preset in const [60, 90, 120, 180])
-                                    ActionChip(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 11,
-                                      ),
-                                      label: Text(
-                                        preset < 120
-                                            ? '${preset}s'
-                                            : '${preset ~/ 60} min',
-                                      ),
-                                      onPressed: () => act(
-                                        () => controller.adjustRest(
-                                          id,
-                                          preset - (ms + 999) ~/ 1000,
+                                  if (musicDiscOn) ...[
+                                    _musicLine(colors),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  if (gregPlittQuotesOn(widget.database)) ...[
+                                    GregPlittQuoteLine(
+                                      database: widget.database,
+                                      speaker: widget.quoteSpeaker,
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      for (final preset in const [
+                                        60,
+                                        90,
+                                        120,
+                                        180,
+                                      ])
+                                        ActionChip(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 11,
+                                          ),
+                                          label: Text(
+                                            preset < 120
+                                                ? '${preset}s'
+                                                : '${preset ~/ 60} min',
+                                          ),
+                                          onPressed: () => act(
+                                            () => controller.adjustRest(
+                                              id,
+                                              preset - (ms + 999) ~/ 1000,
+                                            ),
+                                          ),
+                                        ),
+                                      ActionChip(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 11,
+                                        ),
+                                        label: const Text('−10s'),
+                                        onPressed: () => act(
+                                          () => controller.adjustRest(id, -10),
                                         ),
                                       ),
-                                    ),
-                                  ActionChip(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 11,
-                                    ),
-                                    label: const Text('−10s'),
-                                    onPressed: () => act(
-                                      () => controller.adjustRest(id, -10),
-                                    ),
-                                  ),
-                                  ActionChip(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 11,
-                                    ),
-                                    avatar: const Icon(Icons.replay, size: 16),
-                                    label: Text(tr(context, 'Reset', '重設')),
-                                    onPressed: () =>
-                                        act(() => controller.resetRest(id)),
-                                  ),
-                                  // The end-of-rest buzz toggle lives with the
-                                  // timer controls, not only buried in Settings.
-                                  FilterChip(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 11,
-                                    ),
-                                    avatar: const Icon(
-                                      Icons.vibration,
-                                      size: 16,
-                                    ),
-                                    label: Text(tr(context, 'Vibrate', '震動提醒')),
-                                    selected:
-                                        widget.database.preference(
-                                          'haptic_enabled',
-                                        ) !=
-                                        'false',
-                                    onSelected: (on) => setState(
-                                      () => widget.database.setPreference(
-                                        'haptic_enabled',
-                                        on ? 'true' : 'false',
+                                      ActionChip(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 11,
+                                        ),
+                                        avatar: const Icon(
+                                          Icons.replay,
+                                          size: 16,
+                                        ),
+                                        label: Text(tr(context, 'Reset', '重設')),
+                                        onPressed: () =>
+                                            act(() => controller.resetRest(id)),
                                       ),
-                                    ),
-                                  ),
-                                  Text(
-                                    tr(
-                                      context,
-                                      'Hold +10s for +1 min',
-                                      '長按 +10s 加 1 分鐘',
-                                    ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
+                                      // The end-of-rest buzz toggle lives with the
+                                      // timer controls, not only buried in Settings.
+                                      FilterChip(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 11,
+                                        ),
+                                        avatar: const Icon(
+                                          Icons.vibration,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          tr(context, 'Vibrate', '震動提醒'),
+                                        ),
+                                        selected:
+                                            widget.database.preference(
+                                              'haptic_enabled',
+                                            ) !=
+                                            'false',
+                                        onSelected: (on) => setState(
+                                          () => widget.database.setPreference(
+                                            'haptic_enabled',
+                                            on ? 'true' : 'false',
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        tr(
+                                          context,
+                                          'Hold +10s for +1 min',
+                                          '長按 +10s 加 1 分鐘',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         )
                       : const SizedBox.shrink(),

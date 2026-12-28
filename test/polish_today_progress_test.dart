@@ -116,6 +116,8 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(ListView), const Offset(0, -350));
+    await tester.pump();
     expect(find.textContaining('還剩'), findsOneWidget);
     // Protein % uses the darker light-mode green, not dark-mode lime.
     final pct = tester.widget<Text>(find.text('26%'));
