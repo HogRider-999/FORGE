@@ -1,5 +1,36 @@
 # Progress
 
+## 2026-12-28 — Manual food form fixed: plain, short, Save above keyboard (local)
+
+- Andrew's video: the create/edit food form was a long list of
+  English variable-name labels (kcal/protein/carbs/fat/fiber/
+  sugar/saturatedFat/transFat/sodiumMg/Serving size), every field
+  required, Save food hidden under the keyboard.
+- Labels are plain words in both languages (Calories/熱量,
+  Protein/蛋白質, Carbs/碳水, Fat/脂肪, Saturated fat/飽和脂肪,
+  Sodium/鈉…). Only name + calories are required; protein/carbs/
+  fat may stay blank (counted as 0, like the quick manual log).
+  Fiber/sugar/saturated/trans/sodium, servings-per-pack and
+  barcode live in a collapsed "More nutrients (optional)" section
+  (expanded for label scans so OCR values stay visible).
+- Serving size asks "One serving is how many grams?" (一份幾克？),
+  defaults to 100 g for a new food, quick chips 100/150/200 g and
+  一碗 · 300 g (一杯 · 250 ml for ml). Basis chips read "The
+  numbers below are for… 100 g / One serving"; a live preview
+  always shows kcal per 100 g and per serving, so the basis is
+  never a guess.
+- Panels gained a pinned footer: Save food (and recipe Save)
+  stays above the keyboard, inset applied exactly once. Fields
+  select-all on tap, number keyboard, next key moves on.
+  Manual-log and targets dialogs also select-all on tap; custom
+  exercise equipment/muscle are labelled optional.
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 307/307 passed (304 baseline +3 manual_food_form
+  tests: plain labels/collapsed extras/name+kcal saves, Save
+  above a simulated keyboard, 320px/1.6x). No schema/workflow/
+  binary change, not pushed. Device check: form feel, chip
+  sizes, preview wording.
+
 ## 2026-12-28 — Cardio sets record time AND distance (local)
 
 - Andrew's screenshot: Running set only had a meters field with

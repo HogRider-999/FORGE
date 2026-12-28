@@ -1108,10 +1108,15 @@ class _NutritionPageState extends State<NutritionPage>
     }
   }
 
+  /// Bottom sheet with a scrollable body and an optional [footer]
+  /// pinned below it, so the main action (Save / Log) stays visible
+  /// above the keyboard instead of scrolling away under it. The
+  /// keyboard inset is applied exactly once, as bottom padding.
   Future<T?> panel<T>(
     String title,
-    Widget Function(BuildContext, StateSetter) body,
-  ) {
+    Widget Function(BuildContext, StateSetter) body, {
+    Widget Function(BuildContext, StateSetter)? footer,
+  }) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
@@ -1128,35 +1133,47 @@ class _NutritionPageState extends State<NutritionPage>
                       MediaQuery.viewInsetsOf(c).bottom) *
                   .94,
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: StatefulBuilder(
+              builder: (c, update) => Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(c).textTheme.titleLarge,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(c).textTheme.titleLarge,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: tr(c, 'Close', '關閉'),
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
+                        IconButton(
+                          tooltip: tr(c, 'Close', '關閉'),
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: () => Navigator.pop(c),
+                          icon: const Icon(Icons.close),
                         ),
-                        onPressed: () => Navigator.pop(c),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  StatefulBuilder(builder: body),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                      child: body(c, update),
+                    ),
+                  ),
+                  if (footer != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                      child: footer(c, update),
+                    ),
                 ],
               ),
             ),
@@ -1187,17 +1204,24 @@ class _NutritionPageState extends State<NutritionPage>
     ValueChanged<String> change, {
     bool number = true,
     Key? key,
+    String? hint,
+    String? helper,
+    String? suffix,
+    bool autofocus = false,
+    TextInputAction action = TextInputAction.next,
   }) => Padding(
     key: key,
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      initialValue: value,
-      keyboardType: number
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      textInputAction: TextInputAction.next,
-      decoration: InputDecoration(labelText: label),
+    child: _PanelField(
+      label: label,
+      value: value,
       onChanged: change,
+      number: number,
+      hint: hint,
+      helper: helper,
+      suffix: suffix,
+      autofocus: autofocus,
+      action: action,
     ),
   );
   double? valid(String raw) {
@@ -1206,7 +1230,18 @@ class _NutritionPageState extends State<NutritionPage>
   }
 
   String nutrient(String k) => t(
-    k,
+    const {
+          'kcal': 'Calories',
+          'protein': 'Protein',
+          'carbs': 'Carbs',
+          'fat': 'Fat',
+          'fiber': 'Fiber',
+          'sugar': 'Sugar',
+          'saturatedFat': 'Saturated fat',
+          'transFat': 'Trans fat',
+          'sodiumMg': 'Sodium',
+        }[k] ??
+        k,
     const {
           'kcal': '熱量',
           'protein': '蛋白質',
@@ -1514,128 +1549,344 @@ class _NutritionPageState extends State<NutritionPage>
         (scan?.parsed.servingsPerPack ?? initial?.packServings)?.toString() ??
         '';
     final values = scan?.parsed.values ?? initial?.nutrientsForGrams(100);
-    final raw = [for (final k in keys) values?[k]?.toString() ?? ''];
+    String fmt(double? v) =>
+        v == null ? '' : (v == v.roundToDouble() ? '${v.toInt()}' : '$v');
+    final raw = [for (final k in keys) fmt(values?[k])];
+    // A brand-new manual food starts at a plain 100 g serving; the
+    // quick chips below cover a bowl of rice and friends.
     var serving =
-        (scan?.parsed.servingGrams ?? initial?.servingGrams)?.toString() ?? '';
+        fmt(scan?.parsed.servingGrams ?? initial?.servingGrams).isEmpty &&
+            scan == null &&
+            initial == null
+        ? '100'
+        : fmt(scan?.parsed.servingGrams ?? initial?.servingGrams);
+    var servingRevision = 0;
+    var showMore = scan != null;
+
+    String unitOf(int i) => i == 0
+        ? 'kcal'
+        : keys[i] == 'sodiumMg'
+        ? 'mg'
+        : 'g';
+
+    void save(BuildContext c, StateSetter update) {
+      final owner = db.library.byCode(barcode);
+      if (barcode.isNotEmpty &&
+          (!validBarcode(barcode) ||
+              owner != null && owner.dedupeKey != initial?.dedupeKey)) {
+        update(
+          () => error = t(
+            'That barcode is invalid or already used by another food.',
+            '條碼無效，或已經綁在其他食物上了。',
+          ),
+        );
+        return;
+      }
+      final size = valid(serving) ?? 0;
+      if (perServing && size <= 0 ||
+          pack.isNotEmpty && (valid(pack) ?? 0) <= 0) {
+        update(
+          () => error = t(
+            'Check the serving size and servings per pack.',
+            '請檢查一份幾克和每包份數。',
+          ),
+        );
+        return;
+      }
+      final n = raw.map((s) {
+        final v = valid(s);
+        return perServing && v != null ? v * 100 / size : v;
+      }).toList();
+      // 手動食品存的是整份數值（100 g 一份），大份餐點熱量/
+      // 碳水本來就可能超過每 100 g 的物理上限；編輯它時放寬，
+      // 免得存不回去。其他食品維持上限擋 OCR/打字錯誤。
+      final manual = initial != null && FoodLibrary.isManual(initial);
+      // Only the name and calories are required; protein, carbs and
+      // fat may stay blank (counted as 0, like the quick manual log).
+      if (name.trim().isEmpty ||
+          n.first == null ||
+          (n.first ?? 0) > (manual ? 100000 : 1000) ||
+          n.skip(1).take(7).any((x) => (x ?? 0) > (manual ? 10000 : 100.01)) ||
+          (n.last ?? 0) > 100000 ||
+          raw.any((v) => v.trim().isNotEmpty && valid(v) == null) ||
+          (serving.trim().isNotEmpty && (valid(serving) ?? 0) <= 0)) {
+        update(
+          () => error = t(
+            'Just a name and calories are needed — check those two.',
+            '只要填名字和熱量就好，請檢查這兩格。',
+          ),
+        );
+        return;
+      }
+      Navigator.pop(
+        c,
+        ForgeFood(
+          id: initial?.id ?? const Uuid().v4(),
+          name: name.trim(),
+          unit: unit,
+          barcode: barcode.isEmpty ? null : barcode,
+          packServings: valid(pack),
+          brand: initial?.brand,
+          aliases: initial?.aliases ?? [],
+          source:
+              initial?.source ??
+              (scan == null ? FoodSource.custom : FoodSource.labelOcr),
+          kcal100g: n[0],
+          protein100g: n[1] ?? 0,
+          carbs100g: n[2] ?? 0,
+          fat100g: n[3] ?? 0,
+          fiber100g: n[4],
+          sugar100g: n[5],
+          saturatedFat100g: n[6],
+          transFat100g: n[7],
+          sodiumMg100g: n[8],
+          servingGrams: valid(serving),
+        ),
+      );
+    }
+
     final food = await panel<ForgeFood>(
-      t('Review nutrition', '核對營養標示'),
-      (c, update) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (scan != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                height: 210,
-                width: double.infinity,
-                child: InteractiveViewer(child: Image.memory(scan.original)),
+      scan == null && initial == null
+          ? t('Add a food', '新增食物')
+          : t('Review nutrition', '核對營養標示'),
+      (c, update) {
+        final size = valid(serving) ?? 0;
+        final kcal = valid(raw[0]);
+        // Live preview so the basis (per 100 g vs per serving) is
+        // never a guess: both numbers, always.
+        final per100 = kcal == null
+            ? null
+            : perServing
+            ? (size > 0 ? kcal * 100 / size : null)
+            : kcal;
+        final perServingKcal = kcal == null
+            ? null
+            : perServing
+            ? kcal
+            : (size > 0 ? kcal * size / 100 : null);
+        final quickServings = unit == 'ml'
+            ? [(100.0, '100 ml'), (250.0, t('1 cup · 250 ml', '一杯 · 250 ml'))]
+            : [
+                (100.0, '100 g'),
+                (150.0, '150 g'),
+                (200.0, '200 g'),
+                (300.0, t('1 bowl · 300 g', '一碗 · 300 g')),
+              ];
+        Widget nutrientField(int i) => field(
+          '${nutrient(keys[i])} (${unitOf(i)})',
+          raw[i],
+          (v) => update(() => raw[i] = v),
+          suffix: unitOf(i),
+          hint: i == 0 ? null : t('Optional', '可留空'),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (scan != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  height: 210,
+                  width: double.infinity,
+                  child: InteractiveViewer(child: Image.memory(scan.original)),
+                ),
               ),
+              const SizedBox(height: 10),
+              Text(
+                t(
+                  'Check each value against the label before saving.',
+                  '儲存前請逐項核對標示數值。',
+                ),
+                style: Theme.of(c).textTheme.bodySmall,
+              ),
+              if (scan.parsed.uncertain || !scan.parsed.hasCore) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(c).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_outlined,
+                        size: 19,
+                        color: Theme.of(c).colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          t(
+                            'Some fields look off — check columns, units and blanks.',
+                            '有些欄位可能有誤，請核對欄位、單位與缺漏。',
+                          ),
+                          style: TextStyle(
+                            color: Theme.of(c).colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(t('Detected text', '辨識原文')),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(scan.rawLines.join('\n')),
+                  ),
+                ],
+              ),
+            ],
+            field(
+              t('Food name', '食物名稱'),
+              name,
+              (v) => name = v,
+              number: false,
+              autofocus: scan == null && name.isEmpty,
+              hint: t('e.g. White rice', '例如：白飯'),
             ),
-            const SizedBox(height: 10),
             Text(
               t(
-                'Check each value against the label before saving.',
-                '儲存前請逐項核對標示數值。',
+                'Name and calories are enough. Everything else can stay blank.',
+                '填名字和熱量就好，其他都可以留空。',
               ),
               style: Theme.of(c).textTheme.bodySmall,
             ),
-            if (scan.parsed.uncertain || !scan.parsed.hasCore) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(c).colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_outlined,
-                      size: 19,
-                      color: Theme.of(c).colorScheme.onErrorContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        t(
-                          'Some fields look off — check columns, units and blanks.',
-                          '有些欄位可能有誤，請核對欄位、單位與缺漏。',
-                        ),
-                        style: TextStyle(
-                          color: Theme.of(c).colorScheme.onErrorContainer,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text(t('Detected text', '辨識原文')),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SelectableText(scan.rawLines.join('\n')),
-                ),
-              ],
+            const SizedBox(height: 14),
+            Text(
+              t('The numbers below are for…', '下面的數字是…'),
+              style: Theme.of(c).textTheme.titleSmall,
             ),
-          ],
-          field(t('Food name', '食品名稱'), name, (v) => name = v, number: false),
-          field(
-            t('Barcode (optional)', '條碼（選填）'),
-            barcode,
-            (v) => barcode = v.trim(),
-            number: false,
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final u in ['g', 'ml'])
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
                 ChoiceChip(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 8,
                   ),
-                  label: Text(u),
-                  selected: unit == u,
-                  onSelected: (_) => update(() => unit = u),
+                  label: Text('100 $unit'),
+                  selected: !perServing,
+                  onSelected: (_) => update(() => perServing = false),
                 ),
-              ChoiceChip(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                label: Text('100 $unit'),
-                selected: !perServing,
-                onSelected: (_) => update(() => perServing = false),
-              ),
-              ChoiceChip(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                label: Text(t('Per serving', '每份')),
-                selected: perServing,
-                onSelected: (_) => update(() => perServing = true),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          field(t('Servings per pack', '每包份數'), pack, (v) => pack = v),
-          for (final (i, k) in keys.indexed)
-            field(
-              '${nutrient(k)} (${i == 0
-                  ? "kcal"
-                  : k == "sodiumMg"
-                  ? "mg"
-                  : "g"})${i < 4 ? " *" : ""}',
-              raw[i],
-              (v) => raw[i] = v,
+                ChoiceChip(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
+                  label: Text(t('One serving', '一份')),
+                  selected: perServing,
+                  onSelected: (_) => update(() => perServing = true),
+                ),
+                for (final u in ['g', 'ml'])
+                  ChoiceChip(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    label: Text(u),
+                    selected: unit == u,
+                    onSelected: (_) => update(() => unit = u),
+                  ),
+              ],
             ),
-          field(
-            '${t('Serving size', '每份容量或重量')} ($unit)',
-            serving,
-            (v) => serving = v,
-          ),
+            const SizedBox(height: 14),
+            field(
+              key: ValueKey('serving-$servingRevision'),
+              unit == 'ml'
+                  ? t('One serving is how many ml?', '一份幾 ml？')
+                  : t('One serving is how many grams?', '一份幾克？'),
+              serving,
+              (v) => update(() => serving = v),
+              suffix: unit,
+              helper: t(
+                'The weight of one portion you usually eat.',
+                '你平常吃一份的重量。',
+              ),
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (amount, label) in quickServings)
+                  ChoiceChip(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    label: Text(label),
+                    selected: size == amount,
+                    onSelected: (_) => update(() {
+                      serving = fmt(amount);
+                      servingRevision++;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            nutrientField(0),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 1; i <= 3; i++) ...[
+                  if (i > 1) const SizedBox(width: 8),
+                  Expanded(child: nutrientField(i)),
+                ],
+              ],
+            ),
+            if (per100 != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  [
+                    '${_n(per100)} kcal / 100 $unit',
+                    if (perServingKcal != null && size > 0)
+                      '${t('one serving', '一份')} ${_n(size)} $unit · '
+                          '${_n(perServingKcal)} kcal',
+                  ].join('  ·  '),
+                  style: Theme.of(c).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(c).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              initiallyExpanded: showMore,
+              onExpansionChanged: (open) => showMore = open,
+              title: Text(t('More nutrients (optional)', '更多營養素（選填）')),
+              children: [
+                for (var i = 4; i < keys.length; i++) nutrientField(i),
+                field(
+                  t('Servings per pack (optional)', '每包份數（選填）'),
+                  pack,
+                  (v) => pack = v,
+                ),
+                field(
+                  t('Barcode (optional)', '條碼（選填）'),
+                  barcode,
+                  (v) => barcode = v.trim(),
+                  number: false,
+                  action: TextInputAction.done,
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+      footer: (c, update) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (error.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Semantics(
                 liveRegion: true,
                 child: Row(
@@ -1658,78 +1909,8 @@ class _NutritionPageState extends State<NutritionPage>
             ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-            onPressed: () {
-              final owner = db.library.byCode(barcode);
-              if (barcode.isNotEmpty &&
-                  (!validBarcode(barcode) ||
-                      owner != null && owner.dedupeKey != initial?.dedupeKey)) {
-                update(
-                  () =>
-                      error = t('Invalid or assigned barcode', '條碼無效或已綁定其他食品'),
-                );
-                return;
-              }
-              final size = valid(serving) ?? 0;
-              if (perServing && size <= 0 ||
-                  pack.isNotEmpty && (valid(pack) ?? 0) <= 0) {
-                update(
-                  () => error = t('Check serving size and count', '請檢查每份大小及份數'),
-                );
-                return;
-              }
-              final n = raw.map((s) {
-                final v = valid(s);
-                return perServing && v != null ? v * 100 / size : v;
-              }).toList();
-              // 手動食品存的是整份數值（100 g 一份），大份餐點熱量/
-              // 碳水本來就可能超過每 100 g 的物理上限；編輯它時放寬，
-              // 免得存不回去。其他食品維持上限擋 OCR/打字錯誤。
-              final manual = initial != null && FoodLibrary.isManual(initial);
-              if (name.trim().isEmpty ||
-                  n.take(4).contains(null) ||
-                  (n.first ?? 0) > (manual ? 100000 : 1000) ||
-                  n
-                      .skip(1)
-                      .take(7)
-                      .any((x) => (x ?? 0) > (manual ? 10000 : 100.01)) ||
-                  (n.last ?? 0) > 100000 ||
-                  raw.any((v) => v.isNotEmpty && valid(v) == null) ||
-                  (serving.isNotEmpty && (valid(serving) ?? 0) <= 0)) {
-                update(
-                  () => error = t(
-                    'Check required fields and numbers',
-                    '請檢查必填欄位與數值',
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(
-                c,
-                ForgeFood(
-                  id: initial?.id ?? const Uuid().v4(),
-                  name: name.trim(),
-                  unit: unit,
-                  barcode: barcode.isEmpty ? null : barcode,
-                  packServings: valid(pack),
-                  brand: initial?.brand,
-                  aliases: initial?.aliases ?? [],
-                  source:
-                      initial?.source ??
-                      (scan == null ? FoodSource.custom : FoodSource.labelOcr),
-                  kcal100g: n[0],
-                  protein100g: n[1],
-                  carbs100g: n[2],
-                  fat100g: n[3],
-                  fiber100g: n[4],
-                  sugar100g: n[5],
-                  saturatedFat100g: n[6],
-                  transFat100g: n[7],
-                  sodiumMg100g: n[8],
-                  servingGrams: valid(serving),
-                ),
-              );
-            },
-            child: Text(t('Save food', '儲存食品')),
+            onPressed: () => save(c, update),
+            child: Text(t('Save food', '儲存食物')),
           ),
         ],
       ),
@@ -2327,10 +2508,7 @@ class _NutritionPageState extends State<NutritionPage>
   Future<ForgeFood?> recipe(FoodCatalog db) async {
     final items = <(String, ForgeFood, String)>[];
     String name = '', weight = '', servings = '1';
-    final result = await panel<ForgeFood>(t('Recipe builder', '食譜拆解'), (
-      c,
-      update,
-    ) {
+    ForgeFood? buildRecipe() {
       final portions = valid(servings) ?? 0.0;
       final dish = ForgeRecipe(
         name: name,
@@ -2353,100 +2531,125 @@ class _NutritionPageState extends State<NutritionPage>
           items.every((e) => (valid(e.$3) ?? 0) > 0) &&
           (weight.isEmpty || (valid(weight) ?? 0) > 0) &&
           calc.hasCore;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          field(
-            t('Recipe name', '食譜名稱'),
-            name,
-            (v) => update(() => name = v),
-            number: false,
-          ),
-          for (final (i, x) in items.indexed)
-            Row(
-              key: ValueKey(x.$1),
-              children: [
-                Expanded(child: Text(x.$2.name)),
-                SizedBox(
-                  width: 96,
-                  child: field(
-                    'g',
-                    x.$3,
-                    (v) => update(() => items[i] = (x.$1, x.$2, v)),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => update(() => items.removeAt(i)),
-                ),
-              ],
-            ),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final f = await pick(db);
-              if (c.mounted && f != null) {
-                if (f.unit != 'g') {
-                  message(
-                    t('Recipes require a weight in grams.', '食譜需使用以克為單位的食品。'),
-                  );
-                  return;
-                }
-                update(() => items.add((const Uuid().v4(), f, '100')));
-              }
-            },
-            icon: const Icon(Icons.add),
-            label: Text(t('Add ingredient', '加入食材')),
-          ),
-          const SizedBox(height: 14),
-          field(
-            t('Cooked weight (g), optional', '熟重（克，可留空）'),
-            weight,
-            (v) => update(() => weight = v),
-          ),
-          field(
-            t('Servings', '份數'),
-            servings,
-            (v) => update(() => servings = v),
-          ),
-          if (items.isNotEmpty) ...[
-            for (final w in calc.warnings) Text(w),
-            if (ok)
-              Text(
-                '${_n(calc.totals["kcal"]!)} kcal  ·  ${_n(calc.perServing["kcal"]!)} kcal / ${t("serving", "份")}',
-              ),
-            if (weight.isEmpty)
-              Text(t('Using total ingredient weight', '以食材總重估算濃度')),
-          ],
-          FilledButton(
-            onPressed: !ok
-                ? null
-                : () {
-                    final n = calc.per100g;
-                    Navigator.pop(
-                      c,
-                      ForgeFood(
-                        id: const Uuid().v4(),
-                        name: name.trim(),
-                        source: FoodSource.custom,
-                        servingGrams:
-                            (valid(weight) ?? dish.rawWeightGrams) / portions,
-                        kcal100g: n['kcal'],
-                        protein100g: n['protein'],
-                        carbs100g: n['carbs'],
-                        fat100g: n['fat'],
-                        fiber100g: n['fiber'],
-                        sugar100g: n['sugar'],
-                        saturatedFat100g: n['saturatedFat'],
-                        transFat100g: n['transFat'],
-                        sodiumMg100g: n['sodiumMg'],
-                      ),
-                    );
-                  },
-            child: Text(t('Save as food', '儲存為食品')),
-          ),
-        ],
+      if (!ok) return null;
+      final n = calc.per100g;
+      return ForgeFood(
+        id: const Uuid().v4(),
+        name: name.trim(),
+        source: FoodSource.custom,
+        servingGrams: (valid(weight) ?? dish.rawWeightGrams) / portions,
+        kcal100g: n['kcal'],
+        protein100g: n['protein'],
+        carbs100g: n['carbs'],
+        fat100g: n['fat'],
+        fiber100g: n['fiber'],
+        sugar100g: n['sugar'],
+        saturatedFat100g: n['saturatedFat'],
+        transFat100g: n['transFat'],
+        sodiumMg100g: n['sodiumMg'],
       );
-    });
+    }
+
+    final result = await panel<ForgeFood>(
+      t('Recipe builder', '食譜拆解'),
+      (c, update) {
+        final portions = valid(servings) ?? 0.0;
+        final dish = ForgeRecipe(
+          name: name,
+          cookedWeightGrams: valid(weight),
+          servings: portions,
+          ingredients: [
+            for (final item in items)
+              RecipeIngredient(
+                name: item.$2.name,
+                grams: valid(item.$3) ?? 0,
+                per100g: item.$2.nutrientsForGrams(100),
+              ),
+          ],
+        );
+        final calc = dish.calculate();
+        final ok =
+            name.trim().isNotEmpty &&
+            items.isNotEmpty &&
+            portions > 0 &&
+            items.every((e) => (valid(e.$3) ?? 0) > 0) &&
+            (weight.isEmpty || (valid(weight) ?? 0) > 0) &&
+            calc.hasCore;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field(
+              t('Recipe name', '食譜名稱'),
+              name,
+              (v) => update(() => name = v),
+              number: false,
+            ),
+            for (final (i, x) in items.indexed)
+              Row(
+                key: ValueKey(x.$1),
+                children: [
+                  Expanded(child: Text(x.$2.name)),
+                  SizedBox(
+                    width: 96,
+                    child: field(
+                      'g',
+                      x.$3,
+                      (v) => update(() => items[i] = (x.$1, x.$2, v)),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => update(() => items.removeAt(i)),
+                  ),
+                ],
+              ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final f = await pick(db);
+                if (c.mounted && f != null) {
+                  if (f.unit != 'g') {
+                    message(
+                      t('Recipes require a weight in grams.', '食譜需使用以克為單位的食品。'),
+                    );
+                    return;
+                  }
+                  update(() => items.add((const Uuid().v4(), f, '100')));
+                }
+              },
+              icon: const Icon(Icons.add),
+              label: Text(t('Add ingredient', '加入食材')),
+            ),
+            const SizedBox(height: 14),
+            field(
+              t('Cooked weight (g), optional', '熟重（克，可留空）'),
+              weight,
+              (v) => update(() => weight = v),
+            ),
+            field(
+              t('Servings', '份數'),
+              servings,
+              (v) => update(() => servings = v),
+            ),
+            if (items.isNotEmpty) ...[
+              for (final w in calc.warnings) Text(w),
+              if (ok)
+                Text(
+                  '${_n(calc.totals["kcal"]!)} kcal  ·  ${_n(calc.perServing["kcal"]!)} kcal / ${t("serving", "份")}',
+                ),
+              if (weight.isEmpty)
+                Text(t('Using total ingredient weight', '以食材總重估算濃度')),
+            ],
+          ],
+        );
+      },
+      footer: (c, update) => FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+        onPressed: buildRecipe() == null
+            ? null
+            : () => Navigator.pop(c, buildRecipe()),
+        child: Text(t('Save as food', '儲存為食品')),
+      ),
+    );
     if (result != null) db.save(result);
     return result;
   }
@@ -3318,6 +3521,95 @@ class _RecentFoodDialogState extends State<_RecentFoodDialog> {
   }
 }
 
+/// One form field inside a panel: tapping selects the whole value so
+/// typing replaces it, and the keyboard's next key moves on. The
+/// controller follows external value changes (quick chips) without
+/// fighting the cursor while typing.
+class _PanelField extends StatefulWidget {
+  const _PanelField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    required this.number,
+    this.hint,
+    this.helper,
+    this.suffix,
+    this.autofocus = false,
+    this.action = TextInputAction.next,
+  });
+  final String label, value;
+  final ValueChanged<String> onChanged;
+  final bool number, autofocus;
+  final String? hint, helper, suffix;
+  final TextInputAction action;
+  @override
+  State<_PanelField> createState() => _PanelFieldState();
+}
+
+class _PanelFieldState extends State<_PanelField> {
+  late final controller = TextEditingController(text: widget.value);
+  final focus = FocusNode();
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (focus.hasFocus && controller.text.isNotEmpty) {
+        // Select all after the tap lands, so the next keystroke
+        // replaces the old number instead of appending to it.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && focus.hasFocus) {
+            controller.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: controller.text.length,
+            );
+          }
+        });
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(_PanelField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != controller.text && !focus.hasFocus) {
+      controller.text = widget.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    focusNode: focus,
+    autofocus: widget.autofocus,
+    keyboardType: widget.number
+        ? const TextInputType.numberWithOptions(decimal: true)
+        : TextInputType.text,
+    textInputAction: widget.action,
+    onSubmitted: (_) {
+      if (widget.action == TextInputAction.next) {
+        FocusScope.of(context).nextFocus();
+      } else {
+        FocusScope.of(context).unfocus();
+      }
+    },
+    decoration: InputDecoration(
+      labelText: widget.label,
+      hintText: widget.hint,
+      helperText: widget.helper,
+      helperMaxLines: 2,
+      suffixText: widget.suffix,
+    ),
+    onChanged: widget.onChanged,
+  );
+}
+
 class _FoodDialog extends StatefulWidget {
   const _FoodDialog({required this.day, this.existing, this.isCopy = false});
   final String day;
@@ -3453,6 +3745,10 @@ class _FoodDialogState extends State<_FoodDialog> {
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
                   controller: values[item.$1],
+                  onTap: () => values[item.$1].selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: values[item.$1].text.length,
+                  ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -3570,9 +3866,16 @@ class _TargetsDialogState extends State<_TargetsDialog> {
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
                   controller: fields[x.$1],
+                  onTap: () => fields[x.$1].selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: fields[x.$1].text.length,
+                  ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  textInputAction: x.$1 == 3
+                      ? TextInputAction.done
+                      : TextInputAction.next,
                   decoration: InputDecoration(labelText: x.$2),
                   validator: (v) {
                     final n = double.tryParse(v ?? '');

@@ -707,6 +707,7 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
               TextFormField(
                 controller: name,
                 autofocus: true,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(labelText: s.exerciseName),
                 validator: (value) => value == null || value.trim().isEmpty
                     ? s.requiredField
@@ -716,14 +717,21 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
               TextFormField(
                 controller: equipment,
                 textInputAction: TextInputAction.next,
-                decoration: InputDecoration(labelText: s.equipment),
+                decoration: InputDecoration(
+                  labelText:
+                      '${s.equipment} (${tr(context, 'optional', '選填')})',
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: muscle,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: tr(context, 'Primary muscle', '主要肌群'),
+                  labelText: tr(
+                    context,
+                    'Primary muscle (optional)',
+                    '主要肌群（選填）',
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
