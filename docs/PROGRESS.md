@@ -452,3 +452,16 @@
 - Verification: format 0 changed, analyze clean, 268/268 tests passed; not pushed/committed, no
   schema/workflow/binary changes. Device check pending: sheet feel,
   slider, snackbar width on phone.
+
+## 2026-12-28 vinyl disc F logo (local)
+- Andrew supplied the FORGE F logo image (lime F on black) for the
+  rest-timer vinyl disc; notification access confirmed working.
+- Binary PNG cannot go through the connector, so the mark is traced
+  as a vector polygon in lib/core/forge_logo.dart (12 vertices
+  scanned from the source image, lime #BBE95D sampled from it,
+  624x602 aspect; ~97% mask overlap with the source). Shape
+  unchanged, reusable at any size.
+- Disc label: album art when available; otherwise black label with
+  the lime F (replaces the lime label + music-note icon).
+- Verification: format/analyze/test below; not pushed/committed,
+  no schema/workflow/binary changes.

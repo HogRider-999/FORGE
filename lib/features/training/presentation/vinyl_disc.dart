@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/forge_logo.dart';
 import '../application/now_playing.dart';
 
 /// A little vinyl record for the rest-timer pill. The album art sits
@@ -98,13 +99,24 @@ class _VinylDiscState extends State<VinylDisc>
                       ),
                     ),
                     // Album art as the record label; without art (or
-                    // without access) a lime label with a note.
+                    // without access) Andrew's lime F logo on black,
+                    // as in the source image.
                     Container(
                       width: size * .62,
                       height: size * .62,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: colors.primary,
+                        color: art == null
+                            ? const Color(0xFF050505)
+                            : colors.primary,
+                        border: art == null
+                            ? Border.all(
+                                color: ForgeLogo.forgeLime.withValues(
+                                  alpha: .4,
+                                ),
+                                width: 1,
+                              )
+                            : null,
                         image: art == null
                             ? null
                             : DecorationImage(
@@ -113,11 +125,7 @@ class _VinylDiscState extends State<VinylDisc>
                               ),
                       ),
                       child: art == null
-                          ? Icon(
-                              Icons.music_note,
-                              size: size * .34,
-                              color: colors.onPrimary,
-                            )
+                          ? Center(child: ForgeLogo(size: size * .4))
                           : null,
                     ),
                     // Spindle hole.

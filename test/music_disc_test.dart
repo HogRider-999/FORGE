@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/core/forge_logo.dart';
 import 'package:forge/features/training/application/now_playing.dart';
 import 'package:forge/features/training/application/workout_controller.dart';
 import 'package:forge/features/training/presentation/vinyl_disc.dart';
@@ -151,6 +152,31 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(turns(tester), stopped);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('without artwork the label is the FORGE F logo', (
+      tester,
+    ) async {
+      await tester.pumpWidget(harness(spinning: false));
+      expect(find.byType(ForgeLogo), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(VinylDisc),
+          matching: find.byIcon(Icons.music_note),
+        ),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    test('traced F keeps the source shape and aspect', () {
+      final bounds = forgeLogoPath(const Size(624, 602)).getBounds();
+      expect(bounds.width, closeTo(624, .1));
+      expect(bounds.height, closeTo(602, .1));
+      // Top bar tip, notch tip and bottom tail are the extremes.
+      expect(forgeLogoPoints, contains(const Offset(1, 0)));
+      expect(forgeLogoPoints, contains(const Offset(0, 1)));
+      expect(forgeLogoAspect, closeTo(624 / 602, .001));
     });
 
     testWidgets('reduce animation keeps the disc still', (tester) async {
