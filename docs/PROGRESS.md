@@ -1,5 +1,38 @@
 # Progress
 
+## 2026-12-28 — Phase plan: new plan overwrites overlapping old plan (local)
+
+- Andrew's screenshot: nutrition plan editor step 2/4, start
+  2026-12-28/29, 16 weeks, 58.7→63.4 kg, blocked by 「日期不能與其他
+  階段重疊」. He wants the new plan to cover the old one directly.
+- Mechanism (preferences JSON only, no DB schema change): WeeklyPlan
+  gains optional `superseded` / `shortened` flags in
+  `nutrition_phases_v1` (absent in old backups = not replaced).
+  `applyPlan` no longer rejects overlap: an overlapped plan that
+  starts earlier is appended as a shortened version ending the day
+  before the new plan starts (earlier days keep their targets); one
+  starting on/after the new start is appended as superseded and
+  supplies no targets; same-start replacement unchanged. `plans`
+  dedupes latest-per-start then drops superseded, so an earlier
+  version never resurfaces; `targetsForDay` uses the new plan from
+  its start day and the old one before it. Backup validation keeps
+  rejecting overlapping *active* plans; superseded/shortened and
+  legacy backups validate.
+- Editor: step 2 only rejects a plan ending before today; overlap
+  shows one plain line 「這會取代你目前的計畫。」/ "This will replace
+  your current plan." New-phase start prefills questionnaire date or
+  today instead of the day after the last phase. Timeline shows
+  superseded plans muted with 已被新計畫取代 and shortened ones with
+  已被新計畫縮短； history page labels both honestly. Bilingual.
+- Verification: `dart format` clean on touched files, `flutter
+  analyze` no issues, `flutter test` 284/284 passed (282 baseline
+  +2: full-cover supersede/targets/backup-compat, editor overlap
+  hint; two overlap-rejection tests rewritten to overwrite
+  semantics). No DB schema/workflow/binary change. Not
+  pushed/committed; device check: Andrew's exact flow (new phase
+  starting 2026-12-28/29 over the current plan) applies and Today
+  targets switch to the new plan.
+
 ## 2026-12-28 — Meal plan: new plan replaces directly (local)
 
 - Andrew: 「把新plan加上去，能直接蓋過原本的」. Removed the

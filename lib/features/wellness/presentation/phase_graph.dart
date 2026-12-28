@@ -66,7 +66,12 @@ class PhaseTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), c = theme.colorScheme;
-    final segments = sortedPhaseTimeline(plans);
+    // Plans a newer plan fully replaced stay visible, muted, so the
+    // timeline honestly shows what was overwritten. Only the latest
+    // version per start counts, matching [plans] deduping.
+    final latest = {for (final v in versions) v.phase.start: v};
+    final replaced = latest.values.where((v) => v.superseded);
+    final segments = sortedPhaseTimeline([...plans, ...replaced]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -112,8 +117,9 @@ class PhaseTimeline extends StatelessWidget {
   Widget _segment(BuildContext context, WeeklyPlan plan, {required bool last}) {
     final theme = Theme.of(context), c = theme.colorScheme;
     final goal = plan.phase.goal;
-    final color = phaseGoalColor(context, goal);
-    final current = phaseIsCurrent(plan, today);
+    final replaced = plan.superseded;
+    final color = replaced ? c.onSurfaceVariant : phaseGoalColor(context, goal);
+    final current = !replaced && phaseIsCurrent(plan, today);
     final weeks = phaseSpanWeeks(plan);
     final endedEarly = plan.end.isBefore(plan.phase.end);
     final delta = plan.phase.finalKg - plan.phase.initialKg;
@@ -122,7 +128,13 @@ class PhaseTimeline extends StatelessWidget {
     final kgText =
         '${_kg(plan.phase.initialKg)} → ${_kg(plan.phase.finalKg)} kg'
         '${delta == 0 ? '' : ' (${delta > 0 ? '+' : '−'}${_kg(delta.abs())})'}'
-        '${endedEarly ? ' · ${tr(context, 'Ended early', '提前結束')}' : ''}';
+        '${replaced
+            ? ' · ${tr(context, 'Replaced by a newer plan', '已被新計畫取代')}'
+            : plan.shortened
+            ? ' · ${tr(context, 'Shortened by a newer plan', '已被新計畫縮短')}'
+            : endedEarly
+            ? ' · ${tr(context, 'Ended early', '提前結束')}'
+            : ''}';
     return Semantics(
       label:
           '${goalTitle(context, goal)}'
@@ -308,11 +320,21 @@ class PhaseHistoryPage extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        inUse
-                            ? tr(context, 'In use', '使用中')
+                        plan.superseded
+                            ? tr(context, 'Replaced by a newer plan', '已被新計畫取代')
+                            : inUse
+                            ? plan.shortened
+                                  ? tr(
+                                      context,
+                                      'In use · shortened',
+                                      '使用中 · 已縮短',
+                                    )
+                                  : tr(context, 'In use', '使用中')
                             : tr(context, 'Superseded', '已取代'),
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: inUse ? color : c.onSurfaceVariant,
+                          color: inUse && !plan.superseded
+                              ? color
+                              : c.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

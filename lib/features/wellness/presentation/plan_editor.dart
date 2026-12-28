@@ -209,18 +209,17 @@ class _PlanState extends State<PlanEditor> {
   }
 
   void fresh() {
-    final last = saved.last;
     // A new phase prefills from the latest questionnaire answers, not
-    // from the phase being reviewed. The start date only prefills when
-    // it does not overlap an existing phase; otherwise the day after
-    // the last phase is offered and step 2 still validates overlaps.
+    // from the phase being reviewed. Overlap is allowed (the new plan
+    // replaces the overlapped part), so the start prefills to the
+    // questionnaire date, or today when that is already past.
     final qStart = DateTime.tryParse(_qDate);
     final prefill = {
       'goal': _qGoal,
       'weeks': _qWeeks,
-      'date': qStart != null && calendarDay(qStart).isAfter(last.end)
+      'date': qStart != null && !calendarDay(qStart).isBefore(today)
           ? _qDate
-          : dayKey(last.end.add(const Duration(days: 1))),
+          : dayKey(today),
     };
     setState(() {
       original = preview = null;
@@ -289,15 +288,12 @@ class _PlanState extends State<PlanEditor> {
         }
       } else if (step == 1) {
         final p = phase();
-        if (p.end.isBefore(today) ||
-            saved.any(
-              (s) => !p.start.isAfter(s.end) && !p.end.isBefore(s.phase.start),
-            )) {
+        // Overlapping an existing phase is fine: applying the new
+        // plan replaces the overlapped part. Only a plan that already
+        // ended is rejected.
+        if (p.end.isBefore(today)) {
           setState(
-            () => error = t(
-              'Select dates outside existing phases, ending today or later.',
-              '日期不能與其他階段重疊，結束日須為今天或之後。',
-            ),
+            () => error = t('The plan must end today or later.', '結束日須為今天或之後。'),
           );
           return;
         }
@@ -734,6 +730,27 @@ class _PlanState extends State<PlanEditor> {
                               logs: const {},
                               today: today,
                             ),
+                            if (original == null &&
+                                saved.any(
+                                  (s) =>
+                                      !summary!.start.isAfter(s.end) &&
+                                      !summary.end.isBefore(s.phase.start),
+                                ))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  t(
+                                    'This will replace your current plan.',
+                                    '這會取代你目前的計畫。',
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
                           ],
                         ],
                         if (step == 2) ...[

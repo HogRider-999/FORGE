@@ -30,6 +30,8 @@ class WeeklyPlan {
     DateTime? through,
     this.inputs = const {},
     this.maintenance = const [],
+    this.superseded = false,
+    this.shortened = false,
   }) // [through] is an early-termination calendar day; normalize away any
     // time-of-day so contains()/overlap compare whole days, exactly as
     // phase.start is normalized. Targets keep all phase.weeks rows.
@@ -50,6 +52,15 @@ class WeeklyPlan {
   final List<NutritionTargets> targets;
   final Map<String, String> inputs;
   final List<double> maintenance;
+
+  /// A newer plan overlapped this one's whole span, so it no longer
+  /// supplies targets for any day. Kept in the version history only.
+  final bool superseded;
+
+  /// A newer plan overlapped this one's tail, so [end] was cut back to
+  /// the day before the new plan starts. Days before that still use
+  /// this plan; the flag only labels why it ended early.
+  final bool shortened;
 
   /// Zero-based week index of [day] (floor division, so the day before
   /// the phase starts is -1, not 0). Callers gate on [contains] first.
@@ -85,6 +96,8 @@ class WeeklyPlan {
     'targets': targets.map(valuesOf).toList(),
     'inputs': inputs,
     'maintenance': maintenance,
+    if (superseded) 'superseded': true,
+    if (shortened) 'shortened': true,
   };
   factory WeeklyPlan.read(Map<String, dynamic> json) => WeeklyPlan(
     PhasePlan(
@@ -102,6 +115,9 @@ class WeeklyPlan {
         .cast<num>()
         .map((e) => e.toDouble())
         .toList(),
+    // Absent in backups from before overwrite existed: not replaced.
+    superseded: json['superseded'] == true,
+    shortened: json['shortened'] == true,
   );
   WeeklyPlan revise(List<NutritionTargets> rows, {DateTime? until}) =>
       WeeklyPlan(
@@ -110,7 +126,30 @@ class WeeklyPlan {
         through: until ?? end,
         inputs: inputs,
         maintenance: maintenance,
+        superseded: superseded,
+        shortened: shortened,
       );
+
+  /// Copy cut back to [until] because a newer plan takes over after it.
+  WeeklyPlan shortenTo(DateTime until) => WeeklyPlan(
+    phase,
+    targets,
+    through: until,
+    inputs: inputs,
+    maintenance: maintenance,
+    shortened: true,
+  );
+
+  /// Copy retired because a newer plan covers its whole span.
+  WeeklyPlan markSuperseded() => WeeklyPlan(
+    phase,
+    targets,
+    through: end,
+    inputs: inputs,
+    maintenance: maintenance,
+    superseded: true,
+    shortened: shortened,
+  );
 }
 
 extension Plans on WellnessRepository {
@@ -119,8 +158,14 @@ extension Plans on WellnessRepository {
       (jsonDecode(database.preference(key) ?? '[]') as List)
           .map((e) => WeeklyPlan.read(e as Map<String, dynamic>))
           .toList();
+
+  /// Latest version per start day, minus plans a newer plan fully
+  /// replaced. A superseded latest version must not let an earlier
+  /// version of the same start resurface, so filter after deduping.
   List<WeeklyPlan> get plans =>
-      ({for (final p in versions) p.phase.start: p}.values.toList()
+      ({for (final p in versions) p.phase.start: p}.values
+          .where((p) => !p.superseded)
+          .toList()
         ..sort((a, b) => a.phase.start.compareTo(b.phase.start)));
   WeeklyPlan? planForDay(DateTime date) =>
       plans.where((p) => p.contains(date)).firstOrNull;
@@ -157,11 +202,29 @@ extension Plans on WellnessRepository {
           throw StateError('Past week');
         }
       }
-    } else if (next.overlapsAny(plans)) {
-      throw StateError('Overlapping phases');
+    }
+    // A new plan overwrites whatever it overlaps instead of being
+    // blocked: an older plan that starts earlier is shortened to the
+    // day before the new one starts (its earlier days keep their
+    // targets), and one that starts on/after the new start is
+    // superseded outright. The adjustments are appended as new
+    // versions before [next], so history keeps every step. A plan
+    // sharing the new start day is replaced by [next] itself.
+    final adjustments = <WeeklyPlan>[];
+    if (replacing == null) {
+      for (final p in plans) {
+        if (p.phase.start == next.phase.start || !p.overlaps(next)) {
+          continue;
+        }
+        adjustments.add(
+          p.phase.start.isBefore(next.phase.start)
+              ? p.shortenTo(next.phase.start.subtract(const Duration(days: 1)))
+              : p.markSuperseded(),
+        );
+      }
     }
     database.setPreferences({
-      key: jsonEncode([...old, next]),
+      key: jsonEncode([...old, ...adjustments, next]),
       'nutrition_draft_v1': '',
     });
   }

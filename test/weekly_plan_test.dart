@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   boundaryTests();
+  editorOverwriteTest();
   test('Corrupt nutrition preferences cannot pass restore validation', () {
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
@@ -70,11 +71,16 @@ void main() {
       ),
       [a],
     );
-    expect(() => repo.applyPlan(next(7)), throwsStateError);
-    repo.applyPlan(next(8));
-    expect(repo.versions, hasLength(3));
-    expect(repo.targetsForDay(DateTime(2028, 3, 14))!.kcal, a.kcal);
-    expect(repo.targetsForDay(DateTime(2028, 3, 15))!.kcal, b.kcal);
+    // Overlapping the old plan's last day overwrites it: the old plan
+    // is shortened to Mar 6 and the new one takes over from Mar 7.
+    repo.applyPlan(next(7));
+    expect(repo.versions, hasLength(4));
+    expect(repo.plans.first.end, DateTime.utc(2028, 3, 6));
+    expect(repo.plans.first.shortened, isTrue);
+    expect(repo.targetsForDay(DateTime(2028, 3, 6))!.kcal, b.kcal);
+    expect(repo.targetsForDay(DateTime(2028, 3, 7))!.kcal, a.kcal);
+    expect(repo.targetsForDay(DateTime(2028, 3, 13))!.kcal, a.kcal);
+    expect(repo.targetsForDay(DateTime(2028, 3, 14))!.kcal, b.kcal);
     final dir = await Directory.systemTemp.createTemp('phase_restore');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/restore.sqlite';
@@ -88,7 +94,7 @@ void main() {
     restored.close();
     final reopened = ForgeDatabase.open(path);
     addTearDown(reopened.close);
-    expect(WellnessRepository(reopened).versions, hasLength(3));
+    expect(WellnessRepository(reopened).versions, hasLength(4));
     expect(WellnessRepository(reopened).targetsForDay(leap)!.kcal, 2000);
     LocalAccount(
       reopened,
@@ -164,6 +170,53 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+void editorOverwriteTest() {
+  testWidgets('Editor lets an overlapping new plan through with a hint', (
+    tester,
+  ) async {
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WellnessRepository(db);
+    const t = NutritionTargets(2000, 100, 220, 70);
+    repo.saveTargets(t);
+    final today = DateTime.now();
+    repo.saveMetrics(dayKey(today), {'weight': 58.7});
+    repo.applyPlan(
+      WeeklyPlan(
+        PhasePlan(
+          goal: PhaseGoal.bulk,
+          start: today.subtract(const Duration(days: 7)),
+          weeks: 14,
+          initialKg: 58.7,
+          finalKg: 63.4,
+        ),
+        List.filled(14, t),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanEditor(repo: repo, day: today),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New phase / resume draft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 4'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('This will replace your current plan.'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('This will replace your current plan.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 void boundaryTests() {
@@ -246,23 +299,90 @@ void boundaryTests() {
     );
     expect(make(DateTime(2028, 2, 29), 1).overlapsAny([terminated]), isTrue);
 
-    // applyPlan enforces the same rule and leaves versions untouched on
-    // rejection; the freed day after termination accepts the next phase.
+    // applyPlan overwrites instead of rejecting: a plan starting on
+    // the terminated plan's last day shortens it by that day.
     final db = ForgeDatabase.open(':memory:');
     addTearDown(db.close);
     final repo = WellnessRepository(db);
     repo.applyPlan(terminated, now: DateTime(2028, 2, 23));
-    expect(
-      () => repo.applyPlan(
-        make(DateTime(2028, 3, 1), 1),
-        now: DateTime(2028, 2, 23),
-      ),
-      throwsStateError,
-    );
-    expect(repo.versions, hasLength(1));
-    repo.applyPlan(make(DateTime(2028, 3, 2), 1), now: DateTime(2028, 2, 23));
+    repo.applyPlan(make(DateTime(2028, 3, 1), 1), now: DateTime(2028, 2, 23));
+    expect(repo.versions, hasLength(3));
+    expect(repo.plans.first.end, DateTime.utc(2028, 2, 29));
     expect(repo.plans, hasLength(2));
     expect(repo.targetsForDay(DateTime(2028, 3, 2))!.kcal, a.kcal);
+  });
+
+  test('New plan fully covering an old one supersedes it', () {
+    const old = NutritionTargets(2000, 100, 220, 70);
+    const fresh = NutritionTargets(2600, 160, 300, 80);
+    WeeklyPlan plan(DateTime start, int weeks, NutritionTargets t) =>
+        WeeklyPlan(
+          PhasePlan(
+            goal: PhaseGoal.bulk,
+            start: start,
+            weeks: weeks,
+            initialKg: 58.7,
+            finalKg: 63.4,
+          ),
+          List.filled(weeks, t),
+        );
+    final db = ForgeDatabase.open(':memory:');
+    addTearDown(db.close);
+    final repo = WellnessRepository(db);
+    repo.saveTargets(old);
+    // Current plan Dec 21 + 14 weeks; Andrew's new plan starts Dec 28
+    // for 16 weeks and must simply take over.
+    repo.applyPlan(plan(DateTime(2026, 12, 21), 14, old));
+    repo.applyPlan(plan(DateTime(2026, 12, 28), 16, fresh));
+    expect(repo.plans, hasLength(2));
+    expect(repo.plans.first.end, DateTime.utc(2026, 12, 27));
+    expect(repo.plans.first.shortened, isTrue);
+    expect(repo.targetsForDay(DateTime(2026, 12, 27))!.kcal, old.kcal);
+    expect(repo.targetsForDay(DateTime(2026, 12, 28))!.kcal, fresh.kcal);
+    expect(repo.targetsForDay(DateTime(2027, 3, 29))!.kcal, fresh.kcal);
+
+    // A plan starting before an existing future phase supersedes it
+    // outright; it stays in history but supplies no targets.
+    repo.applyPlan(plan(DateTime(2027, 6, 1), 4, old));
+    repo.applyPlan(plan(DateTime(2027, 5, 1), 8, fresh));
+    expect(repo.plans.where((p) => p.superseded), isEmpty);
+    expect(
+      repo.versions.where((p) => p.superseded).single.phase.start,
+      DateTime.utc(2027, 6, 1),
+    );
+    expect(repo.targetsForDay(DateTime(2027, 6, 15))!.kcal, fresh.kcal);
+    // The superseded plan does not resurface after a reload.
+    final reopened = WellnessRepository(db);
+    expect(
+      reopened.plans.any((p) => p.phase.start == DateTime.utc(2027, 6, 1)),
+      isFalse,
+    );
+
+    // Same start day: the new plan replaces the old one.
+    repo.applyPlan(plan(DateTime(2027, 5, 1), 8, old));
+    expect(repo.targetsForDay(DateTime(2027, 5, 1))!.kcal, old.kcal);
+
+    // Backup with superseded/shortened flags validates and restores;
+    // a legacy backup without the flags still reads as not replaced.
+    expect(
+      () => const BackupValidator().validate(
+        BackupExporter(db).export(createdAt: DateTime(2026, 12, 28)),
+      ),
+      returnsNormally,
+    );
+    final legacy = WeeklyPlan.read({
+      'start': '2026-12-21',
+      'end': '2027-03-28',
+      'goal': 'bulk',
+      'weeks': 14,
+      'from': 58.7,
+      'to': 63.4,
+      'targets': List.filled(14, [2000, 100, 220, 70]),
+      'inputs': <String, String>{},
+      'maintenance': <double>[],
+    });
+    expect(legacy.superseded, isFalse);
+    expect(legacy.shortened, isFalse);
   });
 
   test('WeeklyPlan.schedule truncates graph data at termination', () {
