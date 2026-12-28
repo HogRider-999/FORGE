@@ -165,6 +165,9 @@ class _ExercisePickerState extends State<ExercisePicker> {
               ExerciseRepository.matches(e, query),
         )
         .toList();
+    // What you did last is what you most likely add again, so recent
+    // exercises lead the list in recency order (the set arrives newest
+    // first), ahead of favorites. A search prefix match still wins.
     int rank(Exercise e) {
       final names = ExerciseRepository.namesFor(e.id);
       if (query.isNotEmpty &&
@@ -173,22 +176,21 @@ class _ExercisePickerState extends State<ExercisePicker> {
               (names?.$2.startsWith(query) ?? false))) {
         return 0;
       }
-      return e.favorite
+      return widget.recent.contains(e.id)
           ? 1
-          : widget.recent.contains(e.id)
+          : e.favorite
           ? 2
           : 3;
     }
 
     matches.sort((a, b) {
-      if (scope == 2 && query.isEmpty) {
-        final order = (recentOrder[a.id] ?? 999999).compareTo(
-          recentOrder[b.id] ?? 999999,
-        );
-        if (order != 0) return order;
-      }
       final r = rank(a).compareTo(rank(b));
-      return r != 0 ? r : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (r != 0) return r;
+      final order = (recentOrder[a.id] ?? 999999).compareTo(
+        recentOrder[b.id] ?? 999999,
+      );
+      if (order != 0) return order;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
     final scopes = [
       tr(context, 'All', '全部'),

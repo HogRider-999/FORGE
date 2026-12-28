@@ -12,6 +12,7 @@ import 'features/training/application/now_playing.dart';
 import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
+import 'core/empty_state.dart';
 import 'core/forge_components.dart';
 import 'core/profile_avatar.dart';
 import 'core/font_choice.dart';
@@ -734,251 +735,475 @@ class _ForgeAppState extends State<ForgeApp> {
                 ),
               ),
             );
-        Future<void> openSettings() => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (settingsContext) => Scaffold(
-              appBar: AppBar(
-                title: Text(tr(settingsContext, 'Settings', '設定')),
+        Future<void> openNutritionPlan(BuildContext from) async {
+          await Navigator.push(
+            from,
+            MaterialPageRoute<void>(
+              builder: (_) => PlanEditor(
+                repo: WellnessRepository(widget.database),
+                day: DateTime.now(),
               ),
-              body: SafeArea(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    ForgeSection(
-                      title: tr(settingsContext, 'Local account', '本機帳號'),
-                    ),
-                    _SettingsCard(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            children: [
-                              ProfileAvatar(
-                                database: widget.database,
-                                radius: 26,
-                                onChanged: () => setState(() {}),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tr(
-                                        settingsContext,
-                                        'Profile picture',
-                                        '個人頭像',
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    Text(
-                                      tr(
-                                        settingsContext,
-                                        'Tap to change or adjust its position',
-                                        '點一下更換或調整位置',
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: Theme.of(settingsContext)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+            ),
+          );
+          if (mounted) setState(() {});
+        }
+
+        Future<void> openSettings() {
+          final aboutKey = GlobalKey();
+          final trainingKey = GlobalKey();
+          final resetKey = GlobalKey();
+          Future<void> jumpTo(GlobalKey key) async {
+            await WidgetsBinding.instance.endOfFrame;
+            final target = key.currentContext;
+            if (target != null && target.mounted) {
+              await Scrollable.ensureVisible(
+                target,
+                alignment: 0.04,
+                duration: const Duration(milliseconds: 280),
+              );
+            }
+          }
+
+          // Every setting, including the ones inside subpages, with plain
+          // words people might search in either language. Picking one
+          // opens that page or scrolls to it on this page.
+          List<_SettingsEntry> searchEntries(BuildContext ctx) {
+            final account = tr(ctx, 'Local account', '本機帳號');
+            final appearance = ForgeStrings.of(ctx).appearance;
+            final training = tr(ctx, 'Training', '訓練');
+            return [
+              (
+                Icons.manage_accounts_outlined,
+                tr(ctx, 'Profile and plan', '個人資料與計畫'),
+                account,
+                'nickname goal dates 暱稱 目標 課表日期 頭像 avatar profile',
+                editAccount,
+              ),
+              (
+                Icons.language,
+                tr(ctx, 'Language', '語言'),
+                account,
+                'language english chinese 英文 中文 語言',
+                () async => toggleAccountLanguage(ctx, language),
+              ),
+              if (AppUpdates.supported)
+                (
+                  Icons.system_update,
+                  tr(ctx, 'Check for updates', '檢查更新'),
+                  tr(ctx, 'About', '關於'),
+                  'version update about 版本 更新 關於 第幾版',
+                  () => jumpTo(aboutKey),
+                ),
+              (
+                Icons.palette_outlined,
+                tr(ctx, 'Theme', '主題'),
+                appearance,
+                'theme dark light system 深色 淺色 主題 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.text_fields,
+                tr(ctx, 'Font', '字體'),
+                appearance,
+                'font typeface 字體 字型 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.format_size,
+                tr(ctx, 'Text size', '字體大小'),
+                appearance,
+                'text size large small 字級 字體大小 大小 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.auto_awesome_outlined,
+                tr(ctx, 'Liquid Glass', 'Liquid Glass 玻璃導覽'),
+                appearance,
+                'glass blur animation 玻璃 模糊 動畫 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.speed_outlined,
+                tr(ctx, 'Refresh rate', '螢幕更新率'),
+                appearance,
+                'refresh rate hz 60 90 120 更新率 螢幕 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.album_outlined,
+                tr(ctx, 'Music disc', '休息音樂碟'),
+                appearance,
+                'music disc song notification 音樂 碟 歌曲 通知 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
+                Icons.restaurant_menu,
+                tr(ctx, 'Nutrition plan', '營養計畫'),
+                tr(ctx, 'Preferences', '偏好設定'),
+                'nutrition calories macros protein 營養 熱量 蛋白質 目標',
+                () => openNutritionPlan(ctx),
+              ),
+              (
+                Icons.history,
+                tr(ctx, 'Prefill previous set values', '帶入上次組別數據'),
+                training,
+                'prefill previous weight reps 帶入 上次 重量 次數',
+                () => jumpTo(trainingKey),
+              ),
+              (
+                Icons.timer_outlined,
+                tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
+                training,
+                'rest timer auto 休息 計時 自動',
+                () => jumpTo(trainingKey),
+              ),
+              (
+                Icons.skip_next_outlined,
+                tr(ctx, 'Auto-advance in Focus mode', '專注模式自動進至下一組'),
+                training,
+                'focus advance next set 專注 下一組 自動',
+                () => jumpTo(trainingKey),
+              ),
+              (
+                Icons.vibration,
+                tr(ctx, 'Haptic feedback', '觸覺回饋'),
+                training,
+                'haptic vibration 震動 觸覺 回饋',
+                () => jumpTo(trainingKey),
+              ),
+              (
+                Icons.autorenew,
+                tr(ctx, 'Advance completed rotation', '完成後推進循環'),
+                training,
+                'rotation program 循環 課表 推進',
+                () => jumpTo(trainingKey),
+              ),
+              (
+                tools[2].icon,
+                ForgeStrings.of(ctx).dataPrivacy,
+                tr(ctx, 'Data & privacy', '資料與隱私'),
+                'backup restore export import privacy 備份 還原 匯出 匯入 隱私 資料',
+                () => openTool(tools[2]),
+              ),
+              (
+                Icons.restart_alt,
+                tr(ctx, 'Reset local account', '重設本機帳號'),
+                tr(ctx, 'Data & privacy', '資料與隱私'),
+                'reset delete account 重設 重置 刪除 帳號 清除',
+                () => jumpTo(resetKey),
+              ),
+            ];
+          }
+
+          return Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (settingsContext) => Scaffold(
+                appBar: AppBar(
+                  title: Text(tr(settingsContext, 'Settings', '設定')),
+                ),
+                body: SafeArea(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      _SettingsSearchBar(
+                        label: tr(
+                          settingsContext,
+                          'Search settings, e.g. font, backup',
+                          '搜尋設定，例：字體、備份、震動',
+                        ),
+                        onTap: () async {
+                          final action = await Navigator.of(settingsContext)
+                              .push<Future<void> Function()>(
+                                MaterialPageRoute(
+                                  builder: (_) => _SettingsSearchPage(
+                                    entries: searchEntries(settingsContext),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        _SettingsRow(
-                          icon: Icons.manage_accounts_outlined,
-                          title: tr(
-                            settingsContext,
-                            'Profile and plan',
-                            '個人資料與計畫',
-                          ),
-                          subtitle: tr(
-                            settingsContext,
-                            'Nickname, goal and program dates',
-                            '暱稱、目標與課表日期',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: editAccount,
-                        ),
-                        _SettingsRow(
-                          icon: Icons.language,
-                          title: tr(settingsContext, 'Language', '語言'),
-                          subtitle: tr(
-                            settingsContext,
-                            'Tap to switch language',
-                            '點選切換語言',
-                          ),
-                          trailing: AccountLanguage(onLanguage: language),
-                          onTap: () =>
-                              toggleAccountLanguage(settingsContext, language),
-                        ),
-                      ],
-                    ),
-                    if (AppUpdates.supported) UpdateTile(updates),
-                    const SizedBox(height: 24),
-                    ForgeSection(
-                      title: tr(settingsContext, 'Preferences', '偏好設定'),
-                    ),
-                    _SettingsCard(
-                      children: [
-                        _SettingsRow(
-                          icon: tools[3].icon,
-                          title: ForgeStrings.of(settingsContext).appearance,
-                          subtitle: tr(
-                            settingsContext,
-                            'Theme, Liquid Glass, animation and performance',
-                            '主題、玻璃效果、動畫與效能',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openTool(tools[3]),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    _SettingsCard(
-                      children: [
-                        _SettingsRow(
-                          icon: Icons.restaurant_menu,
-                          title: tr(settingsContext, 'Nutrition plan', '營養計畫'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            await Navigator.push(
-                              settingsContext,
-                              MaterialPageRoute<void>(
-                                builder: (_) => PlanEditor(
-                                  repo: WellnessRepository(widget.database),
-                                  day: DateTime.now(),
-                                ),
-                              ),
-                            );
-                            if (mounted) {
-                              setState(() {});
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    ForgeSection(title: tr(settingsContext, 'Training', '訓練')),
-                    StatefulBuilder(
-                      builder: (ctx, refresh) => _SettingsCard(
+                              );
+                          if (action != null) await action();
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      ForgeSection(
+                        title: tr(settingsContext, 'Local account', '本機帳號'),
+                      ),
+                      _SettingsCard(
                         children: [
-                          for (final item in [
-                            (
-                              'prefill_previous',
-                              Icons.history,
-                              tr(
-                                ctx,
-                                'Prefill previous set values',
-                                '帶入上次組別數據',
-                              ),
-                              tr(
-                                ctx,
-                                'Start each set with last time\'s weight and reps',
-                                '每組先帶入上次的重量與次數',
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
                             ),
-                            (
-                              'auto_rest',
-                              Icons.timer_outlined,
-                              tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
-                              tr(
-                                ctx,
-                                'Start resting as soon as a set is done',
-                                '完成一組後自動開始休息計時',
-                              ),
+                            child: Row(
+                              children: [
+                                ProfileAvatar(
+                                  database: widget.database,
+                                  radius: 26,
+                                  onChanged: () => setState(() {}),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr(
+                                          settingsContext,
+                                          'Profile picture',
+                                          '個人頭像',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      Text(
+                                        tr(
+                                          settingsContext,
+                                          'Tap to change or adjust its position',
+                                          '點一下更換或調整位置',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: Theme.of(settingsContext)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            (
-                              'auto_advance_focus',
-                              Icons.skip_next_outlined,
-                              tr(
-                                ctx,
-                                'Auto-advance in Focus mode',
-                                '專注模式自動進至下一組',
-                              ),
-                              tr(
-                                ctx,
-                                'Move to the next set after completing one',
-                                '完成一組後自動跳到下一組',
-                              ),
+                          ),
+                          _SettingsRow(
+                            icon: Icons.manage_accounts_outlined,
+                            title: tr(
+                              settingsContext,
+                              'Profile and plan',
+                              '個人資料與計畫',
                             ),
-                            (
-                              'haptic_enabled',
-                              Icons.vibration,
-                              tr(ctx, 'Haptic feedback', '觸覺回饋'),
-                              tr(
-                                ctx,
-                                'Vibrate when rest ends and on key taps',
-                                '休息結束與重要操作時震動提示',
-                              ),
+                            subtitle: tr(
+                              settingsContext,
+                              'Nickname, goal and program dates',
+                              '暱稱、目標與課表日期',
                             ),
-                            (
-                              'auto_advance_rotation',
-                              Icons.autorenew,
-                              tr(ctx, 'Advance completed rotation', '完成後推進循環'),
-                              tr(
-                                ctx,
-                                'Move rotating programs to the next day after a workout',
-                                '完成訓練後，循環課表自動進到下一天',
-                              ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: editAccount,
+                          ),
+                          _SettingsRow(
+                            icon: Icons.language,
+                            title: tr(settingsContext, 'Language', '語言'),
+                            subtitle: tr(
+                              settingsContext,
+                              'Tap to switch language',
+                              '點選切換語言',
                             ),
-                          ])
-                            _SettingsRow(
-                              icon: item.$2,
-                              title: item.$3,
-                              subtitle: item.$4,
-                              trailing: Switch(
-                                value:
-                                    widget.database.preference(item.$1) !=
-                                    'false',
-                                onChanged: (v) {
-                                  widget.database.setPreference(
-                                    item.$1,
-                                    v.toString(),
-                                  );
-                                  refresh(() {});
-                                },
-                              ),
+                            trailing: AccountLanguage(onLanguage: language),
+                            onTap: () => toggleAccountLanguage(
+                              settingsContext,
+                              language,
                             ),
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    ForgeSection(
-                      title: tr(settingsContext, 'Data & privacy', '資料與隱私'),
-                    ),
-                    _SettingsCard(
-                      children: [
-                        _SettingsRow(
-                          icon: tools[2].icon,
-                          title: ForgeStrings.of(settingsContext).dataPrivacy,
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openTool(tools[2]),
+                      if (AppUpdates.supported) ...[
+                        const SizedBox(height: 24),
+                        Column(
+                          key: aboutKey,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ForgeSection(
+                              title: tr(settingsContext, 'About', '關於'),
+                            ),
+                            _SettingsCard(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  // Own Material so the
+                                  // tile's ink splash
+                                  // paints above the card.
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: UpdateTile(updates),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 24),
-                    ResetAccountTile(
-                      database: widget.database,
-                      onReset: restart,
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      ForgeSection(
+                        title: tr(settingsContext, 'Preferences', '偏好設定'),
+                      ),
+                      _SettingsCard(
+                        children: [
+                          _SettingsRow(
+                            icon: tools[3].icon,
+                            title: ForgeStrings.of(settingsContext).appearance,
+                            subtitle: tr(
+                              settingsContext,
+                              'Theme, font, glass, refresh rate and music disc',
+                              '主題、字體、玻璃、更新率與音樂碟',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => openTool(tools[3]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      _SettingsCard(
+                        children: [
+                          _SettingsRow(
+                            icon: Icons.restaurant_menu,
+                            title: tr(
+                              settingsContext,
+                              'Nutrition plan',
+                              '營養計畫',
+                            ),
+                            subtitle: tr(
+                              settingsContext,
+                              'Calorie and macro targets',
+                              '熱量與營養目標',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => openNutritionPlan(settingsContext),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      KeyedSubtree(
+                        key: trainingKey,
+                        child: ForgeSection(
+                          title: tr(settingsContext, 'Training', '訓練'),
+                        ),
+                      ),
+                      StatefulBuilder(
+                        builder: (ctx, refresh) => _SettingsCard(
+                          children: [
+                            for (final item in [
+                              (
+                                'prefill_previous',
+                                Icons.history,
+                                tr(
+                                  ctx,
+                                  'Prefill previous set values',
+                                  '帶入上次組別數據',
+                                ),
+                                tr(
+                                  ctx,
+                                  'Start each set with last time\'s weight and reps',
+                                  '每組先帶入上次的重量與次數',
+                                ),
+                              ),
+                              (
+                                'auto_rest',
+                                Icons.timer_outlined,
+                                tr(ctx, 'Auto-start rest timer', '自動開始休息計時'),
+                                tr(
+                                  ctx,
+                                  'Start resting as soon as a set is done',
+                                  '完成一組後自動開始休息計時',
+                                ),
+                              ),
+                              (
+                                'auto_advance_focus',
+                                Icons.skip_next_outlined,
+                                tr(
+                                  ctx,
+                                  'Auto-advance in Focus mode',
+                                  '專注模式自動進至下一組',
+                                ),
+                                tr(
+                                  ctx,
+                                  'Move to the next set after completing one',
+                                  '完成一組後自動跳到下一組',
+                                ),
+                              ),
+                              (
+                                'haptic_enabled',
+                                Icons.vibration,
+                                tr(ctx, 'Haptic feedback', '觸覺回饋'),
+                                tr(
+                                  ctx,
+                                  'Vibrate when rest ends and on key taps',
+                                  '休息結束與重要操作時震動提示',
+                                ),
+                              ),
+                              (
+                                'auto_advance_rotation',
+                                Icons.autorenew,
+                                tr(
+                                  ctx,
+                                  'Advance completed rotation',
+                                  '完成後推進循環',
+                                ),
+                                tr(
+                                  ctx,
+                                  'Move rotating programs to the next day after a workout',
+                                  '完成訓練後，循環課表自動進到下一天',
+                                ),
+                              ),
+                            ])
+                              _SettingsRow(
+                                icon: item.$2,
+                                title: item.$3,
+                                subtitle: item.$4,
+                                trailing: Switch(
+                                  value:
+                                      widget.database.preference(item.$1) !=
+                                      'false',
+                                  onChanged: (v) {
+                                    widget.database.setPreference(
+                                      item.$1,
+                                      v.toString(),
+                                    );
+                                    refresh(() {});
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ForgeSection(
+                        title: tr(settingsContext, 'Data & privacy', '資料與隱私'),
+                      ),
+                      _SettingsCard(
+                        children: [
+                          _SettingsRow(
+                            icon: tools[2].icon,
+                            title: ForgeStrings.of(settingsContext).dataPrivacy,
+                            subtitle: tr(
+                              settingsContext,
+                              'Backup, restore and export',
+                              '備份、還原與匯出',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => openTool(tools[2]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      KeyedSubtree(
+                        key: resetKey,
+                        child: ResetAccountTile(
+                          database: widget.database,
+                          onReset: restart,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        );
+          );
+        }
+
         return AppShell(
           key: ValueKey(restoreEpoch),
           liquidGlass: liquidGlass,
@@ -1127,6 +1352,162 @@ class _ForgeAppState extends State<ForgeApp> {
       },
     ),
   );
+}
+
+/// One searchable setting: icon, title, where it lives, extra search
+/// words in both languages, and what picking it does.
+typedef _SettingsEntry = (
+  IconData,
+  String,
+  String,
+  String,
+  Future<void> Function(),
+);
+
+/// Tappable search bar at the top of Settings; opens the search page.
+class _SettingsSearchBar extends StatelessWidget {
+  const _SettingsSearchBar({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.search, size: 20, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Search page for Settings. Picking a result pops back to Settings and
+/// hands the entry's action to it, so subpages open from there and
+/// on-page settings scroll into view.
+class _SettingsSearchPage extends StatefulWidget {
+  const _SettingsSearchPage({required this.entries});
+  final List<_SettingsEntry> entries;
+
+  @override
+  State<_SettingsSearchPage> createState() => _SettingsSearchPageState();
+}
+
+class _SettingsSearchPageState extends State<_SettingsSearchPage> {
+  final controller = TextEditingController();
+  var query = '';
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final needle = query.replaceAll(' ', '');
+    final results = needle.isEmpty
+        ? widget.entries
+        : widget.entries
+              .where(
+                (e) => '${e.$2} ${e.$3} ${e.$4}'
+                    .toLowerCase()
+                    .replaceAll(' ', '')
+                    .contains(needle),
+              )
+              .toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: controller,
+          autofocus: true,
+          onChanged: (value) =>
+              setState(() => query = value.trim().toLowerCase()),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: tr(
+              context,
+              'Search settings, e.g. font, backup',
+              '搜尋設定，例：字體、備份、震動',
+            ),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: tr(context, 'Clear search', '清除搜尋'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      controller.clear();
+                      setState(() => query = '');
+                    },
+                  ),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: results.isEmpty
+            ? EmptyState(
+                icon: Icons.search_off_outlined,
+                message: tr(
+                  context,
+                  'No settings match "$query". Try a shorter word.',
+                  '找不到「$query」相關設定，換個短一點的詞試試。',
+                ),
+                action: TextButton(
+                  onPressed: () {
+                    controller.clear();
+                    setState(() => query = '');
+                  },
+                  child: Text(tr(context, 'Clear search', '清除搜尋')),
+                ),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _SettingsCard(
+                    children: [
+                      for (final e in results)
+                        _SettingsRow(
+                          icon: e.$1,
+                          title: e.$2,
+                          subtitle: e.$3,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).pop(e.$5),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 /// Flat grouped list (iOS Settings style): one plain surface, rows

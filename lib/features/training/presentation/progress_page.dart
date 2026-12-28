@@ -41,6 +41,20 @@ class _ProgressPageState extends State<ProgressPage> {
 
   /// Exercise whose PR history is expanded on the PRs tab.
   String? expandedPr;
+
+  /// PRs tab lookup: search text plus sort (0 heaviest, 1 newest
+  /// record first, 2 name). Only shown once the list is long enough
+  /// that scanning it stops being the fastest way to find one.
+  String prQuery = '';
+  int prSort = 0;
+  final prSearch = TextEditingController();
+
+  @override
+  void dispose() {
+    prSearch.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -764,48 +778,83 @@ class _ProgressPageState extends State<ProgressPage> {
                           ? null
                           : exerciseId,
                     );
-                    return Column(
+                    final query = prQuery.trim().toLowerCase();
+                    final visible = ranked
+                        .where(
+                          (r) =>
+                              query.isEmpty ||
+                              r.name.toLowerCase().contains(query) ||
+                              r.id
+                                  .toLowerCase()
+                                  .replaceAll('-', ' ')
+                                  .contains(query),
+                        )
+                        .toList();
+                    if (prSort == 1) {
+                      visible.sort((a, b) {
+                        final byDate = b.at.compareTo(a.at);
+                        return byDate != 0 ? byDate : b.kg.compareTo(a.kg);
+                      });
+                    } else if (prSort == 2) {
+                      visible.sort(
+                        (a, b) => a.name.toLowerCase().compareTo(
+                          b.name.toLowerCase(),
+                        ),
+                      );
+                    }
+                    // Searching or re-sorting drops the Top PR hero and
+                    // the rank numbers: neither means anything then.
+                    final browsing = query.isNotEmpty || prSort != 0;
+                    Widget prRow(
+                      ({
+                        String id,
+                        String name,
+                        double kg,
+                        int reps,
+                        DateTime at,
+                      })
+                      r, {
+                      int? rank,
+                    }) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          tr(context, 'Top PR', '最高紀錄'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         InkWell(
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
-                          onTap: () => toggle(top.id),
+                          onTap: () => toggle(r.id),
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
+                            constraints: const BoxConstraints(minHeight: 52),
                             child: Row(
                               children: [
+                                if (rank != null)
+                                  SizedBox(
+                                    width: 32,
+                                    child: Text(
+                                      '$rank',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
-                                        top.name,
-                                        maxLines: 2,
+                                        r.name,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleMedium,
                                       ),
                                       Text(
-                                        '${format(top.kg)} kg × ${top.reps}',
-                                        style: theme.textTheme.headlineMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                      ),
-                                      Text(
-                                        dateLabel(top.at),
+                                        dateLabel(r.at),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: colors.onSurfaceVariant,
@@ -817,50 +866,131 @@ class _ProgressPageState extends State<ProgressPage> {
                                     ],
                                   ),
                                 ),
-                                expandToggle(top.id),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (expandedPr == top.id) prHistoryList(top.id),
-                        const SizedBox(height: 12),
-                        for (var i = 1; i < ranked.length; i++) ...[
-                          const Divider(height: 1),
-                          InkWell(
-                            splashColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            onTap: () => toggle(ranked[i].id),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 52),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 32,
+                                const SizedBox(width: 12),
+                                // Shrinks instead of squeezing the name
+                                // out at 320px with large text.
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
                                     child: Text(
-                                      '${i + 1}',
-                                      style: theme.textTheme.bodyMedium
+                                      '${format(r.kg)} kg × ${r.reps}',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: theme.textTheme.labelLarge
                                           ?.copyWith(
-                                            color: colors.onSurfaceVariant,
                                             fontFeatures: const [
                                               FontFeature.tabularFigures(),
                                             ],
                                           ),
                                     ),
                                   ),
+                                ),
+                                expandToggle(r.id),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (expandedPr == r.id)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: rank == null ? 0 : 32,
+                            ),
+                            child: prHistoryList(r.id),
+                          ),
+                      ],
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (ranked.length >= 4) ...[
+                          TextField(
+                            controller: prSearch,
+                            onChanged: (v) => setState(() => prQuery = v),
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: tr(context, 'Search exercise', '搜尋動作'),
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              suffixIcon: prQuery.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: tr(context, 'Clear', '清除'),
+                                      icon: const Icon(Icons.clear, size: 20),
+                                      onPressed: () => setState(() {
+                                        prSearch.clear();
+                                        prQuery = '';
+                                      }),
+                                    ),
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 16,
+                            children: [
+                              for (final (i, label) in [
+                                (0, tr(context, 'Heaviest', '最重')),
+                                (1, tr(context, 'Newest', '最新')),
+                                (2, tr(context, 'Name', '名稱')),
+                              ])
+                                _TextChoice(
+                                  label: label,
+                                  selected: prSort == i,
+                                  onTap: () => setState(() => prSort = i),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (visible.isEmpty)
+                          Text(
+                            tr(
+                              context,
+                              'No exercise matches “${prQuery.trim()}”.',
+                              '沒有符合「${prQuery.trim()}」的動作。',
+                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          )
+                        else if (!browsing) ...[
+                          Text(
+                            tr(context, 'Top PR', '最高紀錄'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          InkWell(
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: () => toggle(top.id),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Row(
+                                children: [
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          ranked[i].name,
-                                          maxLines: 1,
+                                          top.name,
+                                          maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleMedium,
                                         ),
                                         Text(
-                                          dateLabel(ranked[i].at),
+                                          '${format(top.kg)} kg × ${top.reps}',
+                                          style: theme.textTheme.headlineMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                        ),
+                                        Text(
+                                          dateLabel(top.at),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
@@ -872,26 +1002,22 @@ class _ProgressPageState extends State<ProgressPage> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    '${format(ranked[i].kg)} kg × ${ranked[i].reps}',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                  expandToggle(ranked[i].id),
+                                  expandToggle(top.id),
                                 ],
                               ),
                             ),
                           ),
-                          if (expandedPr == ranked[i].id)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 32),
-                              child: prHistoryList(ranked[i].id),
-                            ),
-                        ],
+                          if (expandedPr == top.id) prHistoryList(top.id),
+                          const SizedBox(height: 12),
+                          for (var i = 1; i < ranked.length; i++) ...[
+                            const Divider(height: 1),
+                            prRow(ranked[i], rank: i + 1),
+                          ],
+                        ] else
+                          for (var i = 0; i < visible.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            prRow(visible[i]),
+                          ],
                       ],
                     );
                   },

@@ -171,6 +171,37 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
               !day.isBefore(monday) &&
               day.isBefore(DateTime(monday.year, monday.month, monday.day + 7));
         });
+    // Flat item list for the builder: the week card, then a month
+    // header (count + minutes) before each month's sessions, so a
+    // long history scans by month instead of one undated stream.
+    // A single selected day needs no header.
+    final items = <Object>[];
+    if (selected == null) {
+      items.add('week');
+      var i = 0;
+      while (i < sessions.length) {
+        final first = sessions[i].startedAt.toLocal();
+        var j = i, minutes = 0;
+        while (j < sessions.length) {
+          final at = sessions[j].startedAt.toLocal();
+          if (at.year != first.year || at.month != first.month) break;
+          final span = sessions[j].finishedAt
+              ?.difference(sessions[j].startedAt)
+              .inMinutes;
+          if (span != null && span > 0) minutes += span;
+          j++;
+        }
+        items.add((
+          month: DateTime(first.year, first.month),
+          count: j - i,
+          minutes: minutes,
+        ));
+        items.addAll(sessions.sublist(i, j));
+        i = j;
+      }
+    } else {
+      items.addAll(sessions);
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -279,7 +310,7 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
             )
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              itemCount: sessions.length + (selected == null ? 1 : 0),
+              itemCount: items.length,
               itemBuilder: (context, index) {
                 final theme = Theme.of(context);
                 final colors = theme.colorScheme;
@@ -347,7 +378,82 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                     ),
                   );
                 }
-                final session = sessions[index - (selected == null ? 1 : 0)];
+                final item = items[index];
+                if (item is! WorkoutSession) {
+                  final group =
+                      item as ({DateTime month, int count, int minutes});
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            // The year only earns its place once it is
+                            // not this year; cards already carry dates.
+                            group.month.year == DateTime.now().year
+                                ? tr(
+                                    context,
+                                    const [
+                                      'January',
+                                      'February',
+                                      'March',
+                                      'April',
+                                      'May',
+                                      'June',
+                                      'July',
+                                      'August',
+                                      'September',
+                                      'October',
+                                      'November',
+                                      'December',
+                                    ][group.month.month - 1],
+                                    '${group.month.month}月',
+                                  )
+                                : MaterialLocalizations.of(context)
+                                      .formatMonthYear(group.month),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            [
+                              tr(
+                                context,
+                                group.count == 1
+                                    ? '1 workout'
+                                    : '${group.count} workouts',
+                                '${group.count} 次訓練',
+                              ),
+                              if (group.minutes > 0)
+                                tr(
+                                  context,
+                                  '${group.minutes} min',
+                                  '${group.minutes} 分鐘',
+                                ),
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final session = item;
                 final minutes = session.finishedAt
                     ?.difference(session.startedAt)
                     .inMinutes;

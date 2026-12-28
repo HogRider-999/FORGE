@@ -496,3 +496,20 @@
   the lime F (replaces the lime label + music-note icon).
 - Verification: format/analyze/test below; not pushed/committed,
   no schema/workflow/binary changes.
+
+## 2026-12-28 autonomous improvement round (local)
+- Andrew: "那你繼續找幾個東西做，做好了跟我講". Six improvements:
+  1. Finish summary warns about unfinished sets (names + count) with
+     honest Keep training / Finish anyway buttons; all-done unchanged.
+  2. Exercise picker ranks recent exercises by recency above
+     favorites (search prefix still first).
+  3. Progress PR list gets search + sort (heaviest/latest/name) when
+     4+ PRs; hero/rank hidden while searching; fixed 320px/1.6x PR
+     row overflow.
+  4. Workout history month headers with real sessions/minutes.
+  5. Settings search (bilingual keywords, incl. sub-page items;
+     jumps to page or scrolls to row) + About section making the
+     version/update tile findable; plainer row subtitles.
+  6. Empty states vertically centered with consistent CTA sizes.
+- Verification: format/analyze/test below; not pushed/committed, no
+  schema/workflow/binary changes.

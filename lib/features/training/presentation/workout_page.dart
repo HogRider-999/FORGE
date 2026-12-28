@@ -785,6 +785,16 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     ];
     final completed = rows.length,
         working = rows.where((r) => r.$3.type != TrainingSetType.warmup).length;
+    // Sets still unchecked (and exercises with no sets at all) are easy to
+    // lose by tapping Finish out of habit, so the summary names them and
+    // the confirm button says what it really does.
+    final pending = <(WorkoutExercise, int)>[];
+    for (final e in exercises) {
+      final sets = controller.sets(e.id);
+      final left = sets.where((v) => !v.completed).length;
+      if (left > 0 || sets.isEmpty) pending.add((e, left));
+    }
+    final pendingSets = pending.fold<int>(0, (n, r) => n + r.$2);
     final volume = rows
         .where(
           (r) =>
@@ -882,6 +892,47 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   session.templateName ?? tr(ctx, 'Workout', '訓練'),
                   style: Theme.of(ctx).textTheme.titleLarge,
                 ),
+                if (pending.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: Theme.of(ctx).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          pendingSets > 0
+                              ? tr(
+                                  ctx,
+                                  pendingSets == 1
+                                      ? '1 set not done yet: '
+                                      : '$pendingSets sets not done yet: ',
+                                  '還有 $pendingSets 組未完成：',
+                                )
+                              : tr(ctx, 'No sets logged for: ', '這些動作還沒有組別：'),
+                          style: Theme.of(ctx).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 26, top: 2),
+                    child: Text(
+                      [
+                        for (final r in pending)
+                          r.$2 > 0
+                              ? '${movementLabel(ctx, r.$1.exerciseId, r.$1.name)} (${r.$2})'
+                              : movementLabel(ctx, r.$1.exerciseId, r.$1.name),
+                      ].join(' · '),
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 16,
@@ -996,12 +1047,20 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr(ctx, 'Edit workout', '返回編輯')),
+            child: Text(
+              pending.isEmpty
+                  ? tr(ctx, 'Edit workout', '返回編輯')
+                  : tr(ctx, 'Keep training', '繼續訓練'),
+            ),
           ),
           _CopySummaryButton(text: copyText),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr(ctx, 'Save & finish', '儲存並結束')),
+            child: Text(
+              pending.isEmpty
+                  ? tr(ctx, 'Save & finish', '儲存並結束')
+                  : tr(ctx, 'Finish anyway', '仍要結束'),
+            ),
           ),
         ],
       ),
