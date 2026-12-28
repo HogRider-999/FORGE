@@ -107,148 +107,277 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Widget _bottomNavigation(BuildContext context, double availableWidth) {
     final destinations = widget.destinations;
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final glass = widget.liquidGlass && !widget.reduceBlur;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final labelHeight = MediaQuery.textScalerOf(context).scale(11) * 1.2;
-    final height = (32 + labelHeight * 2 + 10).clamp(68.0, 160.0).toDouble();
-    final margin = availableWidth < 360 ? 10.0 : 20.0;
+    final height = (34 + labelHeight * 2 + 10).clamp(70.0, 160.0).toDouble();
+    final margin = availableWidth < 360 ? 10.0 : 14.0;
     final radius = BorderRadius.circular(999);
+    // Apple Music-style liquid glass: strong blur plus a saturation
+    // boost so scrolling content bleeds its colour through the bar,
+    // with only a whisper of tint on top for legibility.
+    const saturation = 1.45;
+    const lumR = 0.2126, lumG = 0.7152, lumB = 0.0722;
+    final filter = glass
+        ? ui.ImageFilter.compose(
+            outer: ui.ColorFilter.matrix(<double>[
+              lumR + (1 - lumR) * saturation,
+              lumG - lumG * saturation,
+              lumB - lumB * saturation,
+              0,
+              0,
+              lumR - lumR * saturation,
+              lumG + (1 - lumG) * saturation,
+              lumB - lumB * saturation,
+              0,
+              0,
+              lumR - lumR * saturation,
+              lumG - lumG * saturation,
+              lumB + (1 - lumB) * saturation,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+            ]),
+            inner: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+          )
+        : ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
+    final tint = glass
+        ? LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? [
+                    Colors.white.withValues(alpha: .14),
+                    Colors.white.withValues(alpha: .05),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: .55),
+                    Colors.white.withValues(alpha: .32),
+                  ],
+          )
+        : null;
 
     return SafeArea(
-      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 16),
+      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 14),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 384),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: widget.liquidGlass && !widget.reduceBlur
-                  ? colors.surface.withValues(alpha: .42)
-                  : colors.surface,
-              borderRadius: radius,
-              border: Border.all(
-                color: colors.onSurface.withValues(
-                  alpha: widget.liquidGlass && !widget.reduceBlur ? .18 : .08,
-                ),
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: glass ? null : colors.surfaceContainerHigh,
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .45 : .18),
+                    blurRadius: 32,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 12),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .25 : .08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .18),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(
-                  sigmaX: widget.liquidGlass && !widget.reduceBlur ? 18 : 0,
-                  sigmaY: widget.liquidGlass && !widget.reduceBlur ? 18 : 0,
-                ),
-                child: SizedBox(
-                  height: height,
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final slotWidth =
-                            constraints.maxWidth / destinations.length;
-                        return Stack(
-                          fit: StackFit.expand,
-                          clipBehavior: Clip.hardEdge,
-                          children: [
-                            AnimatedPositionedDirectional(
-                              key: const ValueKey('forge-nav-indicator'),
-                              duration: reducedMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 240),
-                              curve: _motionCurve,
-                              start: slotWidth * selected,
-                              width: slotWidth,
-                              top: 0,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(
-                                      alpha: .16,
-                                    ),
-                                    borderRadius: radius,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Row(
+              child: ClipRRect(
+                borderRadius: radius,
+                child: BackdropFilter(
+                  filter: filter,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: tint,
+                      color: glass ? null : colors.surfaceContainerHigh,
+                      borderRadius: radius,
+                      // Edge highlight: bright hairline catching light
+                      // along the rim, like the reference.
+                      border: Border.all(
+                        color: glass
+                            ? Colors.white.withValues(alpha: dark ? .32 : .65)
+                            : colors.onSurface.withValues(alpha: .10),
+                        width: .8,
+                      ),
+                    ),
+                    child: SizedBox(
+                      height: height,
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final slotWidth =
+                                constraints.maxWidth / destinations.length;
+                            return Stack(
+                              fit: StackFit.expand,
+                              clipBehavior: Clip.hardEdge,
                               children: [
-                                for (final (index, item)
-                                    in destinations.indexed)
-                                  Expanded(
-                                    child: Semantics(
-                                      selected: index == selected,
-                                      label: item.label,
-                                      button: true,
-                                      onTap: () => _select(index),
-                                      child: Material(
-                                        color: Colors.transparent,
-                                        child: InkWell(
-                                          borderRadius: radius,
-                                          onTap: () => _select(index),
-                                          splashFactory: NoSplash.splashFactory,
-                                          splashColor: Colors.transparent,
-                                          highlightColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          child: ExcludeSemantics(
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  item.icon,
-                                                  size: 24,
-                                                  color: index == selected
-                                                      ? colors.primary
-                                                      : colors.onSurfaceVariant,
-                                                ),
-                                                const SizedBox(height: 3),
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 3,
-                                                      ),
-                                                  child: Text(
-                                                    item.label,
-                                                    textAlign: TextAlign.center,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      height: 1.2,
-                                                      fontWeight:
-                                                          index == selected
-                                                          ? FontWeight.w600
-                                                          : FontWeight.w400,
-                                                      color: index == selected
-                                                          ? colors.onSurface
-                                                          : colors
-                                                                .onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
+                                AnimatedPositionedDirectional(
+                                  key: const ValueKey('forge-nav-indicator'),
+                                  duration: reducedMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 280),
+                                  curve: _motionCurve,
+                                  start: slotWidth * selected,
+                                  width: slotWidth,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            colors.primary.withValues(
+                                              alpha: dark ? .34 : .26,
                                             ),
+                                            colors.primary.withValues(
+                                              alpha: dark ? .18 : .14,
+                                            ),
+                                          ],
+                                        ),
+                                        borderRadius: radius,
+                                        border: Border.all(
+                                          color: colors.primary.withValues(
+                                            alpha: .35,
                                           ),
+                                          width: .8,
                                         ),
                                       ),
                                     ),
                                   ),
+                                ),
+                                Row(
+                                  children: [
+                                    for (final (index, item)
+                                        in destinations.indexed)
+                                      Expanded(
+                                        child: Semantics(
+                                          selected: index == selected,
+                                          label: item.label,
+                                          button: true,
+                                          onTap: () => _select(index),
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: InkWell(
+                                              borderRadius: radius,
+                                              onTap: () => _select(index),
+                                              splashFactory:
+                                                  NoSplash.splashFactory,
+                                              splashColor: Colors.transparent,
+                                              highlightColor:
+                                                  Colors.transparent,
+                                              hoverColor: Colors.transparent,
+                                              focusColor: Colors.transparent,
+                                              child: ExcludeSemantics(
+                                                child: Column(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    Icon(
+                                                      item.icon,
+                                                      size: 25,
+                                                      color: index == selected
+                                                          ? colors.primary
+                                                          : colors.onSurface
+                                                                .withValues(
+                                                                  alpha: .78,
+                                                                ),
+                                                      shadows: glass
+                                                          ? [
+                                                              Shadow(
+                                                                color: Colors
+                                                                    .black
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          dark
+                                                                          ? .35
+                                                                          : .12,
+                                                                    ),
+                                                                blurRadius: 6,
+                                                                offset:
+                                                                    const Offset(
+                                                                      0,
+                                                                      1,
+                                                                    ),
+                                                              ),
+                                                            ]
+                                                          : null,
+                                                    ),
+                                                    const SizedBox(height: 3),
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 3,
+                                                          ),
+                                                      child: Text(
+                                                        item.label,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          height: 1.2,
+                                                          fontWeight:
+                                                              index == selected
+                                                              ? FontWeight.w700
+                                                              : FontWeight.w500,
+                                                          color:
+                                                              index == selected
+                                                              ? colors.onSurface
+                                                              : colors.onSurface
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          .78,
+                                                                    ),
+                                                          shadows: glass
+                                                              ? [
+                                                                  Shadow(
+                                                                    color: Colors
+                                                                        .black
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              dark
+                                                                              ? .35
+                                                                              : .12,
+                                                                        ),
+                                                                    blurRadius:
+                                                                        6,
+                                                                    offset:
+                                                                        const Offset(
+                                                                          0,
+                                                                          1,
+                                                                        ),
+                                                                  ),
+                                                                ]
+                                                              : null,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ],
-                            ),
-                          ],
-                        );
-                      },
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),

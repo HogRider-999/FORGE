@@ -470,15 +470,11 @@ class _ForgeAppState extends State<ForgeApp> {
                           children: [
                             _SettingsRow(
                               icon: Icons.auto_awesome_outlined,
-                              title: tr(
-                                ctx,
-                                'Liquid Glass',
-                                'Liquid Glass 玻璃導覽',
-                              ),
+                              title: tr(ctx, 'Glass navigation bar', '玻璃導覽列'),
                               subtitle: tr(
                                 ctx,
-                                'Frosted glass on the floating navigation bar',
-                                '浮動底部導覽列使用毛玻璃效果',
+                                'Content colours bleed through the floating bar. Off uses a solid bar.',
+                                '內容顏色會透出暈染，關掉改用實心導覽列',
                               ),
                               trailing: Switch(
                                 value: liquidGlass,
@@ -497,19 +493,22 @@ class _ForgeAppState extends State<ForgeApp> {
                               title: tr(ctx, 'Reduce blur', '減少模糊'),
                               subtitle: tr(
                                 ctx,
-                                'Use solid fills instead of frosted glass',
+                                'Solid fills instead of frosted glass',
                                 '以實色填滿取代毛玻璃',
                               ),
                               trailing: Switch(
                                 value: reduceBlur,
-                                onChanged: (v) {
-                                  setAppearance(
-                                    'reduce_blur',
-                                    v,
-                                    (x) => reduceBlur = x,
-                                  );
-                                  refresh(() {});
-                                },
+                                // Meaningless while the glass bar is off.
+                                onChanged: !liquidGlass
+                                    ? null
+                                    : (v) {
+                                        setAppearance(
+                                          'reduce_blur',
+                                          v,
+                                          (x) => reduceBlur = x,
+                                        );
+                                        refresh(() {});
+                                      },
                               ),
                             ),
                             _SettingsRow(
@@ -817,9 +816,9 @@ class _ForgeAppState extends State<ForgeApp> {
               ),
               (
                 Icons.auto_awesome_outlined,
-                tr(ctx, 'Liquid Glass', 'Liquid Glass 玻璃導覽'),
+                tr(ctx, 'Glass navigation bar', '玻璃導覽列'),
                 appearance,
-                'glass blur animation 玻璃 模糊 動畫 外觀',
+                'glass navigation bar liquid blur 玻璃 導覽 導覽列 效果 模糊 外觀',
                 () => openTool(tools[3]),
               ),
               (

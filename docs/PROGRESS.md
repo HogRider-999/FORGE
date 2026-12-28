@@ -1,5 +1,33 @@
 # Progress
 
+## 2026-12-28 — Apple Music-style glass navigation bar + option (local)
+
+- Andrew shared an Apple Music screenshot: "我要這樣 navigate bar
+  的效果", then "要有選項可以選，要或不要這種效果".
+- Bar rebuilt as strong liquid glass: BackdropFilter blur sigma
+  30 composed with a 1.45 saturation boost so scrolling content
+  bleeds its colour through (pink wash in the reference), only a
+  light white tint gradient on top (dark .14→.05, light .55→.32),
+  bright hairline edge highlight (.8dp, white .32 dark / .65
+  light), soft double shadow, 14dp side margins / 14dp lift,
+  max width 440, RepaintBoundary so blur stays scoped to the bar.
+- Selected tab: lime gradient capsule with hairline rim sliding
+  between slots; unselected icons/labels at .78 opacity with a
+  soft shadow so they stay legible over bright content. Content
+  bottom padding unchanged (104 MediaQuery + 112 list padding),
+  last item still clears the bar.
+- Option: Settings > Appearance "Glass navigation bar /
+  玻璃導覽列" switch (existing liquid_glass preference, default
+  on, saved value preserved); subtitle says off = solid bar.
+  Reduce blur switch disables while glass is off (it only
+  matters with glass on). Settings search finds it via
+  glass/navigation/玻璃/導覽/效果 keywords.
+- Verification: format clean, analyze no issues, flutter test
+  326/326 (324 baseline +2: light-theme glass + settings search
+  finds 玻璃導覽列; reduce-blur-disabled assertion added).
+  Device check: colour bleed while scrolling, legibility over
+  bright cards, toggle off/on feel.
+
 ## 2026-12-28 — Floating glass navigation restored (local)
 
 - Andrew: the floating navigation bar was gone and appearance

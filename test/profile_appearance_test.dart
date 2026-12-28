@@ -72,16 +72,18 @@ void main() {
     final heading = tester.widget<Text>(find.text('Appearance').last);
     expect(heading.style?.color, isNot(Colors.white));
 
-    await tester.scrollUntilVisible(find.text('Liquid Glass'), 200);
+    await tester.scrollUntilVisible(find.text('Glass navigation bar'), 200);
     await tester.pumpAndSettle();
-    expect(find.text('Liquid Glass'), findsOneWidget);
-    // Defaults: Liquid Glass and music disc on, the rest off.
+    expect(find.text('Glass navigation bar'), findsOneWidget);
+    // Defaults: glass navigation bar and music disc on, the rest off.
     expect(switchValues(), [true, false, false, true]);
     final switches = find.byType(Switch);
-    await tester.tap(switches.at(0)); // Liquid Glass off
+    await tester.tap(switches.at(0)); // Glass navigation bar off
     await tester.pumpAndSettle();
     expect(db.preference('liquid_glass'), 'false');
     expect(switchValues(), [false, false, false, true]);
+    // Reduce blur is disabled while the glass bar is off.
+    expect(tester.widget<Switch>(switches.at(1)).onChanged, isNull);
     await tester.tap(switches.at(0)); // and back on
     await tester.pumpAndSettle();
     expect(switchValues(), [true, false, false, true]);

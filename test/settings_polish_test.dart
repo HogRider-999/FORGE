@@ -48,6 +48,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('settings search finds the glass navigation bar (zh)', (
+    tester,
+  ) async {
+    await openSettings(tester, zh: true);
+    await tester.tap(find.textContaining('搜尋設定'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '導覽');
+    await tester.pumpAndSettle();
+    expect(label('玻璃導覽列'), findsOneWidget);
+    await tester.tap(label('玻璃導覽列'));
+    await tester.pumpAndSettle();
+    expect(find.text('外觀'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('settings search jumps to an on-page toggle (zh)', (
     tester,
   ) async {
