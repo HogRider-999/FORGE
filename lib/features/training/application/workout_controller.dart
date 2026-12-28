@@ -185,6 +185,49 @@ class WorkoutController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Start a new workout copied from a finished one: same exercises and
+  /// sets (load/reps/time/distance and set type), all unchecked, so an
+  /// ad-hoc workout does not have to be rebuilt exercise by exercise.
+  /// Effort from last time (RIR/RPE/failure/notes) is not carried over —
+  /// that belongs to today. Archived exercises are skipped and counted.
+  /// Returns null when a workout is already running or nothing in the
+  /// old workout can be repeated.
+  ({int exercises, int skipped})? repeatFinished(String sessionId) {
+    if (active != null) return null;
+    if (!workouts.history().any((s) => s.id == sessionId)) return null;
+    final available = {for (final e in library.list()) e.id};
+    final source = workouts.exercises(sessionId);
+    final repeatable = [
+      for (final e in source)
+        if (available.contains(e.exerciseId)) e,
+    ];
+    if (repeatable.isEmpty) return null;
+    final newSessionId = _uuid.v4();
+    workouts.start(newSessionId, DateTime.now());
+    for (final exercise in repeatable) {
+      final newExerciseId = _uuid.v4();
+      workouts.addExercise(newSessionId, newExerciseId, exercise.exerciseId);
+      for (final set in workouts.sets(exercise.id)) {
+        workouts.addSet(
+          newExerciseId,
+          WorkoutSet(
+            id: _uuid.v4(),
+            loadKg: set.loadKg,
+            repetitions: set.repetitions,
+            durationSeconds: set.durationSeconds,
+            distanceMeters: set.distanceMeters,
+            type: set.type,
+          ),
+        );
+      }
+    }
+    notifyListeners();
+    return (
+      exercises: repeatable.length,
+      skipped: source.length - repeatable.length,
+    );
+  }
+
   void addExercise(String sessionId, String exerciseId) {
     workouts.addExercise(sessionId, _uuid.v4(), exerciseId);
     notifyListeners();

@@ -212,7 +212,7 @@ class _WorkoutSetTable extends StatelessWidget {
                 ? clockDuration(value.toInt())
                 : field == 'distance'
                 ? kmInputText(value.toDouble())
-                : value.toString(),
+                : _trimNum(value.toDouble()),
             textAlign: TextAlign.center,
             // Done values recede so the eye lands on the set still to do.
             style: TextStyle(

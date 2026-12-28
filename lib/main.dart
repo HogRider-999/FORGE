@@ -9,7 +9,6 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 
 import 'features/training/application/now_playing.dart';
-import 'features/quotes/greg_plitt_quotes.dart';
 import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
@@ -710,60 +709,6 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 24),
-                        ForgeSection(title: tr(ctx, 'Motivation', '激勵名言')),
-                        _SettingsCard(
-                          children: [
-                            _SettingsRow(
-                              icon: Icons.format_quote_rounded,
-                              title: tr(
-                                ctx,
-                                'Greg Plitt quotes',
-                                'Greg Plitt 名言',
-                              ),
-                              subtitle: tr(
-                                ctx,
-                                'A quote on Today and by the rest timer. Tap to hear it read aloud.',
-                                'Today 主頁與休息計時器旁顯示一句，點按可朗讀',
-                              ),
-                              trailing: Switch(
-                                value: prefBool(gregPlittQuotesKey, true),
-                                onChanged: (v) {
-                                  widget.database.setPreference(
-                                    gregPlittQuotesKey,
-                                    v.toString(),
-                                  );
-                                  refresh(() {});
-                                },
-                              ),
-                            ),
-                            _SettingsRow(
-                              icon: Icons.volume_up_outlined,
-                              title: tr(
-                                ctx,
-                                'Read quotes aloud automatically',
-                                '自動朗讀名言',
-                              ),
-                              subtitle: tr(
-                                ctx,
-                                'Speak the quote when the app opens and when a rest starts. System voice, in English.',
-                                '開啟 App 與休息開始時自動念出，系統英文語音',
-                              ),
-                              trailing: Switch(
-                                value: prefBool(gregPlittAutoSpeakKey, false),
-                                onChanged: prefBool(gregPlittQuotesKey, true)
-                                    ? (v) {
-                                        widget.database.setPreference(
-                                          gregPlittAutoSpeakKey,
-                                          v.toString(),
-                                        );
-                                        refresh(() {});
-                                      }
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -888,13 +833,6 @@ class _ForgeAppState extends State<ForgeApp> {
                 tr(ctx, 'Music disc', '休息音樂碟'),
                 appearance,
                 'music disc song notification 音樂 碟 歌曲 通知 外觀',
-                () => openTool(tools[3]),
-              ),
-              (
-                Icons.format_quote_rounded,
-                tr(ctx, 'Greg Plitt quotes', 'Greg Plitt 名言'),
-                appearance,
-                'greg plitt quote motivation speak aloud 名言 激勵 朗讀 語音 外觀',
                 () => openTool(tools[3]),
               ),
               (

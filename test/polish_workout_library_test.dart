@@ -110,7 +110,7 @@ void main() {
     await tester.pumpWidget(_harness(WorkoutPage(database: db)));
     await tester.pump();
 
-    await tester.tap(find.textContaining('60.0 kg').first);
+    await tester.tap(find.bySemanticsLabel(RegExp('Use previous values')));
     await tester.pump();
 
     final set = WorkoutRepository(db).sets('se_now').first;

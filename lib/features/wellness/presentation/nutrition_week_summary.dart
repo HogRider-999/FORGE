@@ -20,6 +20,8 @@ class NutritionWeekData {
     required this.targetAverage,
     required this.proteinGoalDays,
     required this.proteinGoalEligibleDays,
+    required this.kcalOnTargetDays,
+    required this.kcalEligibleDays,
   });
 
   /// Days with at least one food entry, out of the 7 shown.
@@ -38,6 +40,13 @@ class NutritionWeekData {
   /// Days without a record or a target count in neither number.
   final int proteinGoalDays;
   final int proteinGoalEligibleDays;
+
+  /// Recorded days whose calories landed within ±10% of that day's
+  /// target, out of [kcalEligibleDays] (recorded days with a positive
+  /// kcal target). A weekly average can hide wild swings; this counts
+  /// how often a single day actually landed near the goal.
+  final int kcalOnTargetDays;
+  final int kcalEligibleDays;
 }
 
 NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
@@ -62,6 +71,14 @@ NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
         .where((d) => d.total!.protein >= d.target!.protein)
         .length,
     proteinGoalEligibleDays: eligible.length,
+    kcalOnTargetDays: eligible
+        .where(
+          (d) =>
+              d.target!.kcal > 0 &&
+              (d.total!.kcal - d.target!.kcal).abs() <= d.target!.kcal * 0.1,
+        )
+        .length,
+    kcalEligibleDays: eligible.where((d) => d.target!.kcal > 0).length,
   );
 }
 
@@ -483,6 +500,34 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                         context,
                         'Protein goal met ${data.proteinGoalDays}/${data.proteinGoalEligibleDays} logged days',
                         '蛋白質達標 ${data.proteinGoalDays}/${data.proteinGoalEligibleDays} 天（有紀錄且有目標）',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (data.kcalEligibleDays > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    Icons.track_changes_outlined,
+                    size: 16,
+                    color: data.kcalOnTargetDays > 0
+                        ? c.primary
+                        : c.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        context,
+                        'Calories close to target (±10%) ${data.kcalOnTargetDays}/${data.kcalEligibleDays} logged days',
+                        '熱量接近目標（±10% 內）${data.kcalOnTargetDays}/${data.kcalEligibleDays} 天（有紀錄且有目標）',
                       ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.onSurfaceVariant,

@@ -1,4 +1,5 @@
 import 'equipment_icon.dart';
+import '../../wellness/application/weight_trend.dart';
 import '../../wellness/data/weekly_plan.dart';
 import 'exercise_picker.dart';
 
@@ -15,7 +16,6 @@ import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
 import '../../wellness/presentation/metrics_page.dart';
-import '../../quotes/greg_plitt_quote_card.dart';
 
 /// "1 set" / "3 sets" in English; Traditional Chinese needs no plural form.
 String _plural(
@@ -624,6 +624,37 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       previousKg =
           repo.metrics(WellnessRepository.dateKey(past))['weight'] as num?;
     }
+    // 7-day average vs the 7 days before: one morning reading swings
+    // with water, the average shows the real direction.
+    final weightTrend = computeWeightTrend([
+      for (var back = 13; back >= 0; back--)
+        (repo.metrics(
+                  WellnessRepository.dateKey(
+                    DateTime(now.year, now.month, now.day - back),
+                  ),
+                )['weight']
+                as num?)
+            ?.toDouble(),
+    ]);
+    final trendAvg = weightTrend.recentAverage;
+    final trendChange = weightTrend.change;
+    String signed1(double v) =>
+        '${v > 0
+            ? '+'
+            : v < 0
+            ? '−'
+            : ''}${v.abs().toStringAsFixed(1)}';
+    final weightSubtitle = trendAvg == null
+        ? null
+        : trendChange != null
+        ? t(
+            '7-day average ${trendAvg.toStringAsFixed(1)} kg · ${signed1(trendChange)} kg vs prior 7 days',
+            '近 7 天平均 ${trendAvg.toStringAsFixed(1)} kg · 較前 7 天 ${signed1(trendChange)} kg',
+          )
+        : t(
+            '7-day average ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} weigh-ins',
+            '近 7 天平均 ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} 天紀錄',
+          );
     void nutrition([String? action]) {
       visit(
         NutritionPage(database: db, initialAction: action),
@@ -753,10 +784,6 @@ class _TrainingDashboardState extends State<TrainingDashboard>
               const SizedBox(height: 14),
               _Entrance(
                 index: 1,
-                child: GregPlittQuoteCard(database: widget.database),
-              ),
-              _Entrance(
-                index: 1,
                 child: card(() => weight(repo, day, kg), [
                   label(t('Body weight', '體重')),
                   const SizedBox(height: 6),
@@ -780,11 +807,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              kg == null
-                                  ? t('Not logged yet', '尚未記錄')
-                                  : previousKg == null
-                                  ? t('Logged today', '今天已記錄')
-                                  : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last', '較上次')}',
+                              weightSubtitle ??
+                                  (kg == null
+                                      ? t('Not logged yet', '尚未記錄')
+                                      : previousKg == null
+                                      ? t('Logged today', '今天已記錄')
+                                      : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last', '較上次')}'),
                               style: small,
                             ),
                           ],

@@ -11,6 +11,61 @@ class WorkoutHistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<WorkoutHistoryPage> {
   late final workouts = WorkoutRepository(widget.database);
   DateTime? selected;
+  final search = TextEditingController();
+  String query = '';
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  /// Find a past workout by what was in it, not only by date: workout
+  /// or program name, note, or any exercise name in English or Chinese.
+  bool _matches(WorkoutSession session) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    bool hit(String? value) => value != null && value.toLowerCase().contains(q);
+    if (hit(session.templateName) ||
+        hit(session.programName) ||
+        hit(session.note)) {
+      return true;
+    }
+    return workouts.exercises(session.id).any((e) {
+      final pair = ExerciseRepository.namesFor(e.exerciseId);
+      return hit(e.name) || hit(pair?.$1) || hit(pair?.$2);
+    });
+  }
+
+  Widget _searchField(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      key: const ValueKey('history_search'),
+      controller: search,
+      textInputAction: TextInputAction.search,
+      onChanged: (value) => setState(() => query = value),
+      decoration: InputDecoration(
+        isDense: true,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        hintText: tr(
+          context,
+          'Search workout or exercise, e.g. squat',
+          '搜尋訓練或動作，例如：深蹲',
+        ),
+        suffixIcon: query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: tr(context, 'Clear search', '清除搜尋'),
+                icon: const Icon(Icons.clear, size: 20),
+                onPressed: () => setState(() {
+                  search.clear();
+                  query = '';
+                }),
+              ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+  );
 
   static String _key(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -156,8 +211,9 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
     final sessions = history
         .where(
           (item) =>
-              selected == null ||
-              DateUtils.isSameDay(selected, item.startedAt.toLocal()),
+              (selected == null ||
+                  DateUtils.isSameDay(selected, item.startedAt.toLocal())) &&
+              _matches(item),
         )
         .toList();
     // Skipped days stay visible even before the first workout exists.
@@ -175,9 +231,11 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
     // header (count + minutes) before each month's sessions, so a
     // long history scans by month instead of one undated stream.
     // A single selected day needs no header.
-    final items = <Object>[];
+    final items = <Object>['search'];
     if (selected == null) {
-      items.add('week');
+      // While searching, results lead; the week card would only push
+      // them down.
+      if (query.trim().isEmpty) items.add('week');
       var i = 0;
       while (i < sessions.length) {
         final first = sessions[i].startedAt.toLocal();
@@ -239,7 +297,12 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
       body: sessions.isEmpty
           ? Column(
               children: [
-                if (skippedThisWeek)
+                if (history.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _searchField(context),
+                  ),
+                if (skippedThisWeek && query.trim().isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: Container(
@@ -278,8 +341,16 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                             'No completed workouts yet. Your first one will show up here.',
                             '尚無已完成的訓練，完成第一次訓練後會顯示在這裡。',
                           )
+                        : query.trim().isNotEmpty
+                        ? tr(
+                            context,
+                            'No workout matches “${query.trim()}”. Try an exercise name.',
+                            '沒有符合「${query.trim()}」的訓練，試試動作名稱。',
+                          )
                         : s.noHistory,
-                    icon: Icons.history,
+                    icon: query.trim().isNotEmpty
+                        ? Icons.search_off
+                        : Icons.history,
                     action: history.isEmpty
                         ? FilledButton.icon(
                             onPressed: () async {
@@ -301,8 +372,16 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
                             ),
                           )
                         : TextButton(
-                            onPressed: () => setState(() => selected = null),
-                            child: Text(s.allDates),
+                            onPressed: () => setState(() {
+                              selected = null;
+                              search.clear();
+                              query = '';
+                            }),
+                            child: Text(
+                              query.trim().isNotEmpty
+                                  ? tr(context, 'Clear search', '清除搜尋')
+                                  : s.allDates,
+                            ),
                           ),
                   ),
                 ),
@@ -314,7 +393,8 @@ class _HistoryPageState extends State<WorkoutHistoryPage> {
               itemBuilder: (context, index) {
                 final theme = Theme.of(context);
                 final colors = theme.colorScheme;
-                if (index == 0 && selected == null) {
+                if (items[index] == 'search') return _searchField(context);
+                if (items[index] == 'week') {
                   Widget stat(String value, String label) => Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -745,9 +825,76 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                 ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _CopySummaryButton(text: copyText),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('repeat_workout'),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final controller = WorkoutController(
+                          widget.workouts.database,
+                        );
+                        if (controller.active != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                tr(
+                                  context,
+                                  'Finish or discard the workout in progress first.',
+                                  '先完成或捨棄正在進行的訓練。',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        final result = controller.repeatFinished(session.id);
+                        if (!mounted) return;
+                        if (result == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                tr(
+                                  context,
+                                  'Nothing in this workout can be repeated.',
+                                  '這次訓練沒有可以重做的動作。',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        if (result.skipped > 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                tr(
+                                  context,
+                                  result.skipped == 1
+                                      ? '1 archived exercise was skipped.'
+                                      : '${result.skipped} archived exercises were skipped.',
+                                  '已略過 ${result.skipped} 個已封存的動作。',
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        await Navigator.of(context).pushReplacement(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                WorkoutPage(database: widget.workouts.database),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.replay, size: 18),
+                label: Text(tr(context, 'Do this workout again', '照這次再練一次')),
+              ),
+              _CopySummaryButton(text: copyText),
+            ],
           ),
           if (busy) const LinearProgressIndicator(),
           ListTile(

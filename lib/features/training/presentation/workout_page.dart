@@ -24,9 +24,6 @@ import 'exercise_picker.dart';
 import 'vinyl_disc.dart';
 import 'warmup_sheet.dart';
 import 'equipment_icon.dart';
-import '../../quotes/greg_plitt_quote_card.dart';
-import '../../quotes/greg_plitt_quotes.dart';
-import '../../quotes/quote_speaker.dart';
 
 part 'workout_history_page.dart';
 part 'workout_set_table.dart';
@@ -98,19 +95,11 @@ enum WorkoutView { table, focus, mixed }
 enum _ItemAction { up, down, remove }
 
 class WorkoutPage extends StatefulWidget {
-  const WorkoutPage({
-    super.key,
-    required this.database,
-    this.nowPlaying,
-    this.quoteSpeaker,
-  });
+  const WorkoutPage({super.key, required this.database, this.nowPlaying});
   final ForgeDatabase database;
 
   /// Injectable for tests; defaults to the Android media bridge.
   final NowPlayingService? nowPlaying;
-
-  /// Injectable for tests; defaults to system text-to-speech.
-  final QuoteSpeaker? quoteSpeaker;
   @override
   State<WorkoutPage> createState() => _WorkoutPageState();
 }
@@ -165,7 +154,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   /// Rest timer shows as a slim pill; full controls expand on tap.
   /// Collapses again once the timer ends or is dismissed.
   bool restExpanded = false;
-  bool _restWasActive = false;
   Timer? refreshTimer;
   Timer? expiry;
   DateTime? tracked;
@@ -212,8 +200,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     controller.addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
     _watchMusic();
-    _restWasActive =
-        noteSession != null && controller.restRemaining(noteSession!) != null;
     watchRest();
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || noteSession == null) return;
@@ -247,19 +233,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
   void _changed() {
     _syncNote();
-    // Auto-read the Greg Plitt line once when a rest starts (opt-in in
-    // Settings, off by default); adjusting the timer does not re-read.
-    final resting =
-        noteSession != null && controller.restRemaining(noteSession!) != null;
-    if (resting &&
-        !_restWasActive &&
-        gregPlittQuotesOn(widget.database) &&
-        gregPlittAutoSpeakOn(widget.database)) {
-      (widget.quoteSpeaker ?? sharedQuoteSpeaker).speak(
-        gregPlittQuoteFor(DateTime.now(), seed: 7),
-      );
-    }
-    _restWasActive = resting;
     _watchMusic();
     watchRest();
     if (noteSession == null || controller.restRemaining(noteSession!) == null) {
@@ -2243,13 +2216,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                     _musicLine(colors),
                                     const SizedBox(height: 8),
                                   ],
-                                  if (gregPlittQuotesOn(widget.database)) ...[
-                                    GregPlittQuoteLine(
-                                      database: widget.database,
-                                      speaker: widget.quoteSpeaker,
-                                    ),
-                                    const SizedBox(height: 8),
-                                  ],
                                   Wrap(
                                     spacing: 6,
                                     runSpacing: 6,
@@ -2783,7 +2749,7 @@ class _RestDialogState extends State<_RestDialog> {
 
 String _setSummary(ForgeStrings s, WorkoutSet set) {
   final values = <String>[
-    if (set.loadKg != null) s.loadValue(set.loadKg.toString()),
+    if (set.loadKg != null) s.loadValue(_trimNum(set.loadKg!)),
     if (set.repetitions != null) s.repValue(set.repetitions.toString()),
     if (set.durationSeconds != null) s.durationValue(set.durationSeconds!),
     if (set.distanceMeters != null) s.smartDistanceValue(set.distanceMeters!),
@@ -2979,7 +2945,10 @@ class _SetDialogState extends State<_SetDialog> {
   void initState() {
     super.initState();
     load = TextEditingController(
-      text: (widget.existing ?? widget.initialValues)?.loadKg?.toString() ?? '',
+      text: switch ((widget.existing ?? widget.initialValues)?.loadKg) {
+        final double v => _trimNum(v),
+        null => '',
+      },
     );
     reps = TextEditingController(
       text:
@@ -3000,7 +2969,9 @@ class _SetDialogState extends State<_SetDialog> {
     setType = widget.existing?.type ?? TrainingSetType.working;
     failure = widget.existing?.failure ?? false;
     rir = TextEditingController(text: widget.existing?.rir?.toString() ?? '');
-    rpe = TextEditingController(text: widget.existing?.rpe?.toString() ?? '');
+    rpe = TextEditingController(
+      text: widget.existing?.rpe == null ? '' : _trimNum(widget.existing!.rpe!),
+    );
     technique = TextEditingController(text: widget.existing?.technique ?? '');
     setNote = TextEditingController(text: widget.existing?.note ?? '');
   }
@@ -3131,7 +3102,7 @@ class _SetDialogState extends State<_SetDialog> {
                 TextButton(
                   onPressed: () {
                     final p = widget.previous!;
-                    load.text = p.loadKg?.toString() ?? '';
+                    load.text = p.loadKg == null ? '' : _trimNum(p.loadKg!);
                     reps.text = p.repetitions?.toString() ?? '';
                     duration.text = p.durationSeconds == null
                         ? ''

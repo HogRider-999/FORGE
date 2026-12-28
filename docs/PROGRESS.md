@@ -589,3 +589,19 @@
   flutter test 331/331 passed (326 baseline + 5 new). Not
   pushed/committed; no schema/workflow/binary changes. Native TTS
   on device and web speech still need Andrew's check.
+
+## 2026-12-28 quotes removed + five improvements (local)
+- Andrew: remove the Greg Plitt quotes, back to previous version,
+  then find five things to improve. Quotes removed whole: Today
+  card, rest-timer line, Settings toggles + search entry,
+  flutter_tts dependency; the three lib/features/quotes files and
+  their test are stubs (connector cannot push deletions).
+- Five improvements:
+  1. Repeat a past workout from history detail (exercises + sets
+     copied unchecked; RPE/notes not carried; archived skipped).
+  2. Workout history search by workout/note/exercise name (EN/zh).
+  3. Weight numbers unified (60 / 62.5, no more 60.0 kg).
+  4. Today weight card: 7-day average vs previous 7 days.
+  5. Nutrition week: days within ±10% of kcal target.
+- Verification: format/analyze/test below; not pushed/committed,
+  no schema/workflow/binary changes.
