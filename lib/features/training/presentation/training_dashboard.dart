@@ -701,7 +701,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
             children: [
               _Entrance(
                 index: 0,

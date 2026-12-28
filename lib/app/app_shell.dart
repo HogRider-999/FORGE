@@ -115,18 +115,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final radius = BorderRadius.circular(999);
 
     return SafeArea(
-      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 12),
+      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 16),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(maxWidth: 384),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: widget.liquidGlass && !widget.reduceBlur
-                  ? colors.surface.withValues(alpha: .55)
+                  ? colors.surface.withValues(alpha: .42)
                   : colors.surface,
               borderRadius: radius,
-              border: Border.all(color: colors.outlineVariant),
+              border: Border.all(
+                color: colors.onSurface.withValues(
+                  alpha: widget.liquidGlass && !widget.reduceBlur ? .18 : .08,
+                ),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: .18),
@@ -264,7 +268,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, constraints) {
         final expanded = constraints.maxWidth >= 720;
+        final floating = showNavigation && !expanded;
         return Scaffold(
+          // Content scrolls behind the floating glass bar; without this
+          // the backdrop is the solid scaffold background and the glass
+          // reads as a solid bar glued to the bottom edge.
+          extendBody: floating,
           body: SafeArea(
             bottom: !showNavigation || expanded,
             child: Row(
@@ -282,7 +291,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ),
                     ],
                   ),
-                Expanded(child: _page(context, destinations[selected].page)),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(
+                          padding: mq.padding.copyWith(
+                            bottom: floating
+                                ? mq.padding.bottom + 104
+                                : mq.padding.bottom,
+                          ),
+                        ),
+                        child: _page(context, destinations[selected].page),
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
           ),

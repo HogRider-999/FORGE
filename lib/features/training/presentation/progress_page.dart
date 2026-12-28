@@ -353,7 +353,7 @@ class _ProgressPageState extends State<ProgressPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
           children: [
             ForgeHeading(title: s.progress),
             if (all.isEmpty) ...[

@@ -1233,7 +1233,7 @@ class _ForgeAppState extends State<ForgeApp> {
               label: strings.more,
               icon: Icons.more_horiz,
               page: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
                 children: [
                   ForgeHeading(
                     title: strings.more,

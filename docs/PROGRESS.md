@@ -1,5 +1,28 @@
 # Progress
 
+## 2026-12-28 — Floating glass navigation restored (local)
+
+- Andrew: the floating navigation bar was gone and appearance
+  effects seemed missing; screenshot showed a solid pill glued
+  to the bottom. Root cause: Scaffold did not extend the body
+  behind the bar, so the backdrop blur sat over the solid
+  scaffold background — glass was technically on (preference
+  default true, wired through) but invisible.
+- AppShell now uses extendBody on phones: content scrolls
+  behind the bar, glass alpha lowered, brighter hairline
+  border, 16dp bottom lift, max width 384. MediaQuery bottom
+  padding grows by 104 and the four tab roots pad their lists
+  by 112 so the last item clears the bar.
+- Appearance verified intact: Liquid Glass default on, Reduce
+  blur/animation default off, font/text-size/refresh-rate
+  preferences read and applied as before; saved preferences
+  untouched.
+- Verification: format clean, analyze no issues, flutter test
+  324/324 (322 baseline +2 app_shell_glass: floating insets +
+  blur 18 default, reduce-blur solid but still floating).
+  Device check: glass over scrolling content, last list item
+  reachable on each tab.
+
 ## 2026-12-28 — Manual food form fixed: plain, short, Save above keyboard (local)
 
 - Andrew's video: the create/edit food form was a long list of
