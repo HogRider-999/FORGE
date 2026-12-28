@@ -4,7 +4,9 @@ import 'font_choice.dart';
 
 class ForgeTheme {
   static const lime = Color(0xffa3e635);
-  static const radius = BorderRadius.all(Radius.circular(16));
+
+  /// Single card/panel radius used app-wide (ForgePanel included).
+  static const radius = BorderRadius.all(Radius.circular(18));
 
   static ThemeData make(
     Brightness brightness, {
@@ -37,7 +39,7 @@ class ForgeTheme {
         );
     final shape = RoundedRectangleBorder(borderRadius: radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
     );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -69,13 +71,13 @@ class ForgeTheme {
         ),
         headlineSmall: type.headlineSmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 24,
+          fontSize: 23,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.6,
         ),
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 26,
+          fontSize: 25,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
         ),
@@ -86,8 +88,9 @@ class ForgeTheme {
           letterSpacing: -0.4,
         ),
         titleMedium: type.titleMedium?.copyWith(
-          fontSize: 18,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
+          letterSpacing: -0.3,
         ),
         titleSmall: type.titleSmall?.copyWith(
           fontSize: 15,
@@ -98,6 +101,7 @@ class ForgeTheme {
         bodyMedium: type.bodyMedium?.copyWith(
           fontSize: 14,
           height: 1.35,
+          letterSpacing: -0.1,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
         bodySmall: type.bodySmall?.copyWith(
@@ -106,7 +110,10 @@ class ForgeTheme {
           color: muted,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        labelLarge: type.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
         labelMedium: type.labelMedium?.copyWith(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
@@ -114,7 +121,7 @@ class ForgeTheme {
         labelSmall: type.labelSmall?.copyWith(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
+          letterSpacing: 0.5,
         ),
       ),
       appBarTheme: AppBarThemeData(
@@ -125,7 +132,7 @@ class ForgeTheme {
         centerTitle: false,
         titleTextStyle: type.titleLarge?.copyWith(
           color: ink,
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
@@ -133,11 +140,12 @@ class ForgeTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: panel,
-        height: 64,
+        height: 58,
         indicatorColor: line,
         indicatorShape: shape,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
+            size: 22,
             color: states.contains(WidgetState.selected) ? accent : muted,
           ),
         ),
@@ -145,7 +153,7 @@ class ForgeTheme {
           (states) => TextStyle(
             fontFamily: family,
             fontFamilyFallback: fallback,
-            fontSize: 12,
+            fontSize: 10.5,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
                 : FontWeight.w500,
@@ -162,7 +170,7 @@ class ForgeTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 50),
           shape: buttonShape,
           overlayColor: Colors.transparent,
           backgroundColor: lime,
@@ -212,15 +220,15 @@ class ForgeTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: 50),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 14,
+          vertical: 13,
         ),
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(
-          borderSide: BorderSide(color: accent, width: 2),
+          borderSide: BorderSide(color: accent, width: 1.5),
         ),
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
@@ -229,7 +237,7 @@ class ForgeTheme {
         suffixIconColor: muted,
       ),
       dialogTheme: DialogThemeData(backgroundColor: panel, shape: shape),
-      dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
+      dividerTheme: DividerThemeData(color: line, space: 1, thickness: .7),
       cardTheme: CardThemeData(
         color: panel,
         elevation: 0,
@@ -238,7 +246,7 @@ class ForgeTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: elevated,
-        selectedColor: accent.withValues(alpha: dark ? .22 : .18),
+        selectedColor: accent.withValues(alpha: dark ? .16 : .12),
         disabledColor: elevated,
         checkmarkColor: accent,
         side: BorderSide.none,
@@ -262,7 +270,7 @@ class ForgeTheme {
         color: accent,
         linearTrackColor: line,
         circularTrackColor: line,
-        linearMinHeight: 6,
+        linearMinHeight: 5,
         borderRadius: BorderRadius.circular(999),
       ),
       switchTheme: SwitchThemeData(
@@ -296,7 +304,7 @@ class ForgeTheme {
         collapsedShape: Border(),
       ),
       listTileTheme: ListTileThemeData(
-        minTileHeight: 52,
+        minTileHeight: 50,
         tileColor: Colors.transparent,
         selectedTileColor: Colors.transparent,
         iconColor: muted,
@@ -306,8 +314,8 @@ class ForgeTheme {
           fontWeight: FontWeight.w500,
         ),
         subtitleTextStyle: type.bodySmall?.copyWith(color: muted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: panel,
@@ -315,13 +323,13 @@ class ForgeTheme {
         showDragHandle: true,
         dragHandleColor: muted,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: elevated,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: TextStyle(
           fontFamily: family,
           fontFamilyFallback: fallback,
@@ -335,7 +343,7 @@ class ForgeTheme {
           overlayColor: Colors.transparent,
           backgroundColor: elevated,
           foregroundColor: muted,
-          selectedBackgroundColor: accent.withValues(alpha: dark ? .22 : .18),
+          selectedBackgroundColor: accent.withValues(alpha: dark ? .16 : .12),
           selectedForegroundColor: accent,
           side: BorderSide.none,
           shape: RoundedRectangleBorder(
@@ -386,9 +394,9 @@ class ForgeTheme {
         ),
         actionTextColor: lime,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         // Float above the bottom navigation / primary action button.
-        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
       ),
     );
   }

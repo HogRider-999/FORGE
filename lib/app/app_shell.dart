@@ -112,14 +112,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final dark = theme.brightness == Brightness.dark;
     final glass = widget.liquidGlass && !widget.reduceBlur;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final labelHeight = MediaQuery.textScalerOf(context).scale(11) * 1.2;
-    final height = (34 + labelHeight * 2 + 10).clamp(70.0, 160.0).toDouble();
-    final margin = availableWidth < 360 ? 10.0 : 14.0;
+    // Compact floating capsule (Apple Music scale): ~56dp at the
+    // standard text size, growing only as the label itself scales so
+    // large-text users keep a readable, tappable bar without it
+    // ballooning. Each slot stays well above the 44dp touch minimum.
+    final labelHeight = MediaQuery.textScalerOf(context).scale(10) * 1.15;
+    final height = (44.5 + labelHeight).clamp(56.0, 84.0).toDouble();
+    final margin = availableWidth < 360 ? 14.0 : 20.0;
     final radius = BorderRadius.circular(999);
     // Apple Music-style liquid glass: strong blur plus a saturation
     // boost so scrolling content bleeds its colour through the bar,
     // with only a whisper of tint on top for legibility.
-    const saturation = 1.45;
+    const saturation = 1.55;
     const lumR = 0.2126, lumG = 0.7152, lumB = 0.0722;
     final filter = glass
         ? ui.ImageFilter.compose(
@@ -154,22 +158,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             end: Alignment.bottomCenter,
             colors: dark
                 ? [
-                    Colors.white.withValues(alpha: .14),
-                    Colors.white.withValues(alpha: .05),
+                    Colors.white.withValues(alpha: .07),
+                    Colors.white.withValues(alpha: .02),
                   ]
                 : [
-                    Colors.white.withValues(alpha: .55),
-                    Colors.white.withValues(alpha: .32),
+                    Colors.white.withValues(alpha: .38),
+                    Colors.white.withValues(alpha: .18),
                   ],
           )
         : null;
 
     return SafeArea(
-      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 14),
+      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 12),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: const BoxConstraints(maxWidth: 380),
           child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -177,15 +181,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 borderRadius: radius,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .45 : .18),
-                    blurRadius: 32,
-                    spreadRadius: -4,
-                    offset: const Offset(0, 12),
+                    color: Colors.black.withValues(alpha: dark ? .34 : .13),
+                    blurRadius: 24,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 8),
                   ),
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .25 : .08),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: Colors.black.withValues(alpha: dark ? .16 : .05),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
                   ),
                 ],
               ),
@@ -202,15 +206,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       // along the rim, like the reference.
                       border: Border.all(
                         color: glass
-                            ? Colors.white.withValues(alpha: dark ? .32 : .65)
-                            : colors.onSurface.withValues(alpha: .10),
-                        width: .8,
+                            ? Colors.white.withValues(alpha: dark ? .22 : .55)
+                            : colors.onSurface.withValues(alpha: .08),
+                        width: .7,
                       ),
                     ),
                     child: SizedBox(
                       height: height,
                       child: Padding(
-                        padding: const EdgeInsets.all(5),
+                        padding: const EdgeInsets.all(4),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final slotWidth =
@@ -231,25 +235,50 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   bottom: 0,
                                   child: IgnorePointer(
                                     child: DecoratedBox(
+                                      // Restrained neutral capsule; the
+                                      // lime accent lives only on the
+                                      // selected icon and label.
                                       decoration: BoxDecoration(
                                         gradient: LinearGradient(
                                           begin: Alignment.topCenter,
                                           end: Alignment.bottomCenter,
-                                          colors: [
-                                            colors.primary.withValues(
-                                              alpha: dark ? .34 : .26,
-                                            ),
-                                            colors.primary.withValues(
-                                              alpha: dark ? .18 : .14,
-                                            ),
-                                          ],
+                                          colors: glass
+                                              ? dark
+                                                    ? [
+                                                        Colors.white.withValues(
+                                                          alpha: .13,
+                                                        ),
+                                                        Colors.white.withValues(
+                                                          alpha: .07,
+                                                        ),
+                                                      ]
+                                                    : [
+                                                        Colors.white.withValues(
+                                                          alpha: .62,
+                                                        ),
+                                                        Colors.white.withValues(
+                                                          alpha: .42,
+                                                        ),
+                                                      ]
+                                              : [
+                                                  colors.onSurface.withValues(
+                                                    alpha: .08,
+                                                  ),
+                                                  colors.onSurface.withValues(
+                                                    alpha: .06,
+                                                  ),
+                                                ],
                                         ),
                                         borderRadius: radius,
                                         border: Border.all(
-                                          color: colors.primary.withValues(
-                                            alpha: .35,
-                                          ),
-                                          width: .8,
+                                          color: glass
+                                              ? Colors.white.withValues(
+                                                  alpha: dark ? .16 : .5,
+                                                )
+                                              : colors.onSurface.withValues(
+                                                  alpha: .05,
+                                                ),
+                                          width: .7,
                                         ),
                                       ),
                                     ),
@@ -284,7 +313,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                   children: [
                                                     Icon(
                                                       item.icon,
-                                                      size: 25,
+                                                      size: 22,
                                                       color: index == selected
                                                           ? colors.primary
                                                           : colors.onSurface
@@ -312,7 +341,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                             ]
                                                           : null,
                                                     ),
-                                                    const SizedBox(height: 3),
+                                                    const SizedBox(height: 2),
                                                     Padding(
                                                       padding:
                                                           const EdgeInsets.symmetric(
@@ -322,19 +351,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                         item.label,
                                                         textAlign:
                                                             TextAlign.center,
-                                                        maxLines: 2,
+                                                        maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                         style: TextStyle(
-                                                          fontSize: 11,
-                                                          height: 1.2,
+                                                          fontSize: 10,
+                                                          height: 1.15,
+                                                          letterSpacing: .1,
                                                           fontWeight:
                                                               index == selected
                                                               ? FontWeight.w700
                                                               : FontWeight.w500,
                                                           color:
                                                               index == selected
-                                                              ? colors.onSurface
+                                                              ? colors.primary
                                                               : colors.onSurface
                                                                     .withValues(
                                                                       alpha:
@@ -427,8 +457,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       return MediaQuery(
                         data: mq.copyWith(
                           padding: mq.padding.copyWith(
+                            // Scaffold already adds the floating bar's
+                            // height + lift (~68) to the body padding;
+                            // add only breathing room so content clears
+                            // the capsule with ~84 total, not double.
                             bottom: floating
-                                ? mq.padding.bottom + 104
+                                ? mq.padding.bottom + 16
                                 : mq.padding.bottom,
                           ),
                         ),

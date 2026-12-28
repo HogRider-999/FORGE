@@ -8,18 +8,30 @@ Widget shell({
   bool liquidGlass = true,
   bool reduceBlur = false,
   Brightness brightness = Brightness.dark,
+  double textScale = 1,
+  ValueChanged<double>? onBottomPadding,
 }) => MaterialApp(
   theme: ThemeData(brightness: brightness),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  ),
   home: AppShell(
     liquidGlass: liquidGlass,
     reduceBlur: reduceBlur,
-    destinations: const [
+    destinations: [
       ShellDestination(
         label: 'Home',
         icon: Icons.home_outlined,
-        page: ColoredBox(color: Colors.red),
+        page: Builder(
+          builder: (context) {
+            onBottomPadding?.call(MediaQuery.paddingOf(context).bottom);
+            return const ColoredBox(color: Colors.red);
+          },
+        ),
       ),
-      ShellDestination(
+      const ShellDestination(
         label: 'Training',
         icon: Icons.fitness_center,
         page: ColoredBox(color: Colors.blue),
@@ -75,5 +87,90 @@ void main() {
     await tester.tap(find.text('Training'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bar is compact, truly transparent, accent-only selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    double? bottomPadding;
+    await tester.pumpWidget(shell(onBottomPadding: (v) => bottomPadding = v));
+    final nav = tester.getRect(find.byType(BackdropFilter));
+    // One size smaller than the old ~70dp bar, capped width, floating.
+    expect(nav.height, lessThanOrEqualTo(62));
+    expect(nav.height, greaterThanOrEqualTo(52));
+    expect(nav.width, lessThanOrEqualTo(380));
+    expect(nav.left, greaterThanOrEqualTo(18));
+    expect(390 - nav.right, greaterThanOrEqualTo(18));
+    expect(844 - nav.bottom, greaterThanOrEqualTo(12));
+    // Content padding tracks the compact bar, no oversized dead space.
+    expect(bottomPadding, 84);
+    // First gradient in the bar is the glass tint: barely-there alpha
+    // so blurred content actually shows through.
+    final gradients = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.gradient)
+        .whereType<LinearGradient>()
+        .toList();
+    expect(gradients, isNotEmpty);
+    for (final color in gradients.first.colors) {
+      expect(color.a, lessThanOrEqualTo(.08));
+    }
+    // No lime block: the selected capsule gradient is neutral white.
+    final capsule = gradients.last;
+    for (final color in capsule.colors) {
+      expect(color.r, color.g);
+      expect(color.g, color.b);
+    }
+    // Small icon/label, but each slot still clears 44dp touch height.
+    expect(tester.widget<Icon>(find.byIcon(Icons.home_outlined)).size, 22);
+    expect(tester.widget<Text>(find.text('Home')).style?.fontSize, 10);
+    expect(
+      tester.getSize(find.byType(InkWell).first).height,
+      greaterThanOrEqualTo(44),
+    );
+  });
+
+  testWidgets('large text grows the bar modestly without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(shell(textScale: 1.6));
+    final nav = tester.getRect(find.byType(BackdropFilter));
+    expect(nav.height, greaterThan(56));
+    expect(nav.height, lessThanOrEqualTo(72));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass off is solid yet equally compact and floating', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final variant in [
+      shell(reduceBlur: true),
+      shell(liquidGlass: false),
+    ]) {
+      await tester.pumpWidget(variant);
+      final nav = tester.getRect(find.byType(BackdropFilter));
+      expect(nav.height, lessThanOrEqualTo(62));
+      expect(nav.left, greaterThanOrEqualTo(18));
+      final solid = ThemeData(brightness: Brightness.dark)
+          .colorScheme
+          .surfaceContainerHigh;
+      final colors = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => d.decoration)
+          .whereType<BoxDecoration>()
+          .map((d) => d.color);
+      expect(colors, contains(solid));
+    }
   });
 }

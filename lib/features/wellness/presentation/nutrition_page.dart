@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../meal_plan/meal_plan_section.dart';
+import 'macro_display.dart';
 import 'nutrition_week_summary.dart';
 import 'phase_graph.dart';
 
@@ -414,6 +415,17 @@ class _MacroRow extends StatelessWidget {
   }
 }
 
+/// Macro section honoring the user's display preference: the shared
+/// donut chart, or the original progress bars. Used by the Nutrition
+/// hero and [NutritionCard] so Today and Nutrition read the same way.
+Widget _macroSection({
+  required NutritionTargets total,
+  required NutritionTargets? target,
+  required NutritionDisplay display,
+}) => display == NutritionDisplay.donut
+    ? MacroDisplay(total: total, target: target, display: display)
+    : _MacroBreakdown(total: total, target: target);
+
 class NutritionCard extends StatelessWidget {
   const NutritionCard({
     super.key,
@@ -422,17 +434,23 @@ class NutritionCard extends StatelessWidget {
     required this.onWizard,
     required this.onManual,
     this.onRecent,
+    this.display = NutritionDisplay.bars,
   });
   final NutritionTargets total;
   final NutritionTargets? targets;
   final VoidCallback onWizard, onManual;
   final VoidCallback? onRecent;
+
+  /// Bars or donut, from the `nutrition_display` preference
+  /// (`nutritionDisplayOf(db)`); defaults to bars.
+  final NutritionDisplay display;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), c = theme.colorScheme;
     final target = targets;
     final remaining = target == null ? null : target.kcal - total.kcal;
     return ForgePanel(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -460,7 +478,7 @@ class NutritionCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Semantics(
@@ -470,8 +488,8 @@ class NutritionCard extends StatelessWidget {
                     ? '${_n(total.kcal)} kcal'
                     : '${_n(total.kcal)} / ${_n(target.kcal)} kcal',
                 child: SizedBox(
-                  width: 106,
-                  height: 106,
+                  width: 96,
+                  height: 96,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -516,7 +534,7 @@ class NutritionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -558,9 +576,9 @@ class NutritionCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          _MacroBreakdown(total: total, target: target),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
+          _macroSection(total: total, target: target, display: display),
+          const SizedBox(height: 12),
           Row(
             children: [
               if (onRecent != null) ...[
@@ -2732,7 +2750,7 @@ class _NutritionPageState extends State<NutritionPage>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               children: [
                 if (busy) ...[
                   // Static bar, not an indeterminate spinner: panels opened
@@ -2799,9 +2817,9 @@ class _NutritionPageState extends State<NutritionPage>
                   logged: foods.isNotEmpty,
                   onChanged: () => setState(() {}),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   decoration: box(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2825,9 +2843,9 @@ class _NutritionPageState extends State<NutritionPage>
                                   child: Text(
                                     _n(total.kcal),
                                     style: const TextStyle(
-                                      fontSize: 35,
+                                      fontSize: 32,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: -1.2,
+                                      letterSpacing: -1.0,
                                       fontFeatures: [
                                         FontFeature.tabularFigures(),
                                       ],
@@ -2847,7 +2865,7 @@ class _NutritionPageState extends State<NutritionPage>
                                 // The number the next meal is planned
                                 // around: no mental subtraction needed.
                                 if (goal != null) ...[
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 6),
                                   Builder(
                                     builder: (_) {
                                       final left = goal.kcal - total.kcal;
@@ -2872,7 +2890,7 @@ class _NutritionPageState extends State<NutritionPage>
                                     },
                                   ),
                                 ],
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 4),
                                 Text(
                                   goalSource,
                                   maxLines: 2,
@@ -2904,15 +2922,15 @@ class _NutritionPageState extends State<NutritionPage>
                                   : '${_n(total.kcal)} / ${_n(goal.kcal)} kcal'
                                         ' · ${(v * 100).round()}%',
                               child: SizedBox(
-                                width: 96,
-                                height: 96,
+                                width: 88,
+                                height: 88,
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
                                     SizedBox.expand(
                                       child: CircularProgressIndicator(
                                         value: v.clamp(0.0, 1.0).toDouble(),
-                                        strokeWidth: 8,
+                                        strokeWidth: 7,
                                         strokeCap: StrokeCap.round,
                                         color:
                                             goal != null &&
@@ -2942,15 +2960,19 @@ class _NutritionPageState extends State<NutritionPage>
                           ),
                         ],
                       ),
-                      const Divider(height: 20),
-                      _MacroBreakdown(total: total, target: goal),
+                      const Divider(height: 16),
+                      _macroSection(
+                        total: total,
+                        target: goal,
+                        display: nutritionDisplayOf(widget.database),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 56),
+                    minimumSize: const Size(0, 52),
                     textStyle: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -2977,7 +2999,7 @@ class _NutritionPageState extends State<NutritionPage>
                   ),
                 quick(),
                 if (goal == null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   ForgePanel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3039,7 +3061,7 @@ class _NutritionPageState extends State<NutritionPage>
                       double sum(double Function(FoodEntry) pick) =>
                           list.fold(0, (a, x) => a + pick(x));
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: 6),
                         child: Material(
                           color: surface,
                           shape: RoundedRectangleBorder(
@@ -3082,7 +3104,7 @@ class _NutritionPageState extends State<NutritionPage>
                                                 },
                                           child: Padding(
                                             padding: EdgeInsets.symmetric(
-                                              vertical: list.isEmpty ? 10 : 14,
+                                              vertical: list.isEmpty ? 8 : 11,
                                             ),
                                             child: Row(
                                               children: [
@@ -3293,7 +3315,7 @@ class _NutritionPageState extends State<NutritionPage>
                                               onDismissed: (_) =>
                                                   _swipeDelete(f),
                                               child: ListTile(
-                                                minTileHeight: 58,
+                                                minTileHeight: 52,
                                                 contentPadding:
                                                     const EdgeInsets.only(
                                                       left: 16,
@@ -3344,10 +3366,10 @@ class _NutritionPageState extends State<NutritionPage>
                     },
                   ),
                 if (goal != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   PlanSummary(repo: repo, date: date, open: () => _targets()),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 // Week view (read-only): 7-day average ending on the
                 // selected day; empty days are excluded, not zeroed.
                 NutritionWeekSummary(
@@ -3355,7 +3377,7 @@ class _NutritionPageState extends State<NutritionPage>
                   endDay: date,
                   onSelectDay: (d) => setState(() => date = d),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 // Local one-week meal frame against phase targets
                 // (moved here from the removed Connect page).
                 MealPlanSection(database: widget.database),

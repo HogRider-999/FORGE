@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'theme.dart';
+
 String tr(BuildContext context, String en, String zh) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
@@ -7,22 +9,28 @@ class ForgePanel extends StatelessWidget {
   const ForgePanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(14),
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    // Flat surface, hairline border: hierarchy comes from type and
-    // spacing, not gradients or shadows.
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    // Flat surface, faint hairline border, shared card radius:
+    // hierarchy comes from type and spacing, not gradients or shadows.
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: ForgeTheme.radius,
+        border: Border.all(
+          color: colors.outlineVariant.withValues(
+            alpha: theme.brightness == Brightness.dark ? .7 : .8,
+          ),
+          width: .8,
+        ),
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -51,7 +59,7 @@ class ForgeHeading extends StatelessWidget {
             children: [
               Text(title, style: theme.textTheme.headlineMedium),
               if (subtitle != null) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   subtitle!,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -76,7 +84,7 @@ class ForgeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 4),
+      padding: const EdgeInsets.only(bottom: 8, top: 2),
       child: Row(
         children: [
           Expanded(
@@ -164,7 +172,7 @@ class ForgeTrendCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               SizedBox(
@@ -208,7 +216,7 @@ class ForgeTrendCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             '${tr(context, 'Average', '平均')} ${number(avg)} $unit · ${data.length} ${tr(context, data.length == 1 ? 'record' : 'records', '筆紀錄')}',
             style: theme.textTheme.bodySmall,

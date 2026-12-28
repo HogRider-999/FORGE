@@ -1,5 +1,50 @@
 # Progress
 
+## 2026-12-28 — Design overhaul: small transparent nav, compact expandable cards, nutrition donut/bars (local)
+
+- Andrew's Today screenshot: navigation bar "又大又醜，還是實心的"
+  and asked for a master-designer pass — smaller transparent nav,
+  smaller cards everywhere, tap to expand/collapse, nutrition
+  shown as donut chart or current bars switchable in Settings.
+- Nav root cause: height formula counted the label twice (~70dp
+  at standard text), max width 440, heavy tint (dark white
+  .14→.05) plus a full lime-gradient selection capsule; over a
+  mostly black backdrop the blur had no colour to bleed, so it
+  read as a solid slab. Now 56dp tall (icon 22, label 10),
+  margins 20 / lift 12, max width 380, tint dark .07→.02
+  (light .38→.18), blur sigma 30 + 1.55 saturation, neutral
+  white selection capsule with lime only on icon/label, soft
+  shadow, hairline edge. Glass off / reduce blur = same small
+  floating solid pill. Content bottom padding total ~84 (was
+  ~188 of dead space: Scaffold already adds bar height).
+  Settings "Glass navigation bar" toggle kept, default on.
+- Design language tightened (Things/Linear/Apple restraint):
+  radius 18 shared, ForgePanel padding 14 + hairline border,
+  type hierarchy opened up, lime used sparingly (chip/segmented
+  fills lighter), divider hairline, buttons/inputs 50.
+- Today four cards compact (padding 14/12, main numbers 21–22,
+  one-screen goal) and each expands/collapses from its title
+  row (AnimatedSize + rotating chevron, instant under reduce
+  animation, state remembered in preferences, default all
+  collapsed with the key numbers on the card face). Expanded:
+  weight 7-day list + average, training exercise list /
+  per-exercise set progress, nutrition macro display + meal
+  subtotals, sleep per-night list + average. Card-face actions
+  (Update / Start / Log food / tap-through) unchanged.
+- Nutrition display option: Settings > Appearance "Nutrition
+  display / 營養顯示" segmented Bars/Donut (preference
+  nutrition_display, default bars; settings search finds
+  圓餅/donut). Shared MacroDisplay widget (donut = macro
+  calorie-share ring with centre kcal + gram/percent legend,
+  honest empty state; bars = eaten/target/percent rows) used
+  by Today expanded nutrition and the Nutrition page hero,
+  so both surfaces match. Nutrition page cards tightened one
+  level (hero, meal cards, week/meal-plan spacing).
+- Verification: format clean, analyze no issues, flutter test
+  348/348 (336 baseline +12 new). Device check:
+  nav transparency over scrolling content, card expand feel,
+  donut legibility at his text size.
+
 ## 2026-12-28 — Apple Music-style glass navigation bar + option (local)
 
 - Andrew shared an Apple Music screenshot: "我要這樣 navigate bar

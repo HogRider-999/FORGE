@@ -28,6 +28,7 @@ import 'features/training/presentation/exercise_page.dart';
 import 'features/training/presentation/program_page.dart';
 import 'features/backup/presentation/backup_page.dart';
 import 'infrastructure/forge_database.dart';
+import 'features/wellness/presentation/macro_display.dart';
 import 'features/wellness/presentation/nutrition_page.dart';
 import 'features/wellness/presentation/metrics_page.dart';
 
@@ -533,6 +534,130 @@ class _ForgeAppState extends State<ForgeApp> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 20),
+                        ForgeSection(
+                          title: tr(ctx, 'Nutrition display', '營養顯示'),
+                        ),
+                        _SettingsCard(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                14,
+                                16,
+                                16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.donut_large_outlined,
+                                        size: 20,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              tr(
+                                                ctx,
+                                                'Protein, carbs and fat as',
+                                                '蛋白質、碳水與脂肪顯示為',
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: Theme.of(ctx)
+                                                    .colorScheme
+                                                    .onSurface,
+                                              ),
+                                            ),
+                                            Text(
+                                              tr(
+                                                ctx,
+                                                'Shown on Today and Nutrition',
+                                                '顯示在今日與營養頁',
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Theme.of(ctx)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: SegmentedButton<NutritionDisplay>(
+                                      segments: [
+                                        ButtonSegment(
+                                          value: NutritionDisplay.bars,
+                                          icon: const Icon(
+                                            Icons.bar_chart,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            tr(ctx, 'Bars', '進度條'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        ButtonSegment(
+                                          value: NutritionDisplay.donut,
+                                          icon: const Icon(
+                                            Icons.donut_large_outlined,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            tr(ctx, 'Donut', '圓餅圖'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                      selected: {
+                                        nutritionDisplayOf(widget.database),
+                                      },
+                                      onSelectionChanged: (selection) {
+                                        final value = selection.first;
+                                        try {
+                                          setNutritionDisplay(
+                                            widget.database,
+                                            value,
+                                          );
+                                          // Rebuild the shell so Today /
+                                          // Nutrition pick it up at once.
+                                          setState(() {});
+                                          refresh(() {});
+                                        } catch (_) {
+                                          ScaffoldMessenger.of(
+                                            ctx,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(strings.saveError),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 24),
                         ForgeSection(title: tr(ctx, 'Performance', '效能')),
                         _SettingsCard(
@@ -822,6 +947,14 @@ class _ForgeAppState extends State<ForgeApp> {
                 () => openTool(tools[3]),
               ),
               (
+                Icons.donut_large_outlined,
+                tr(ctx, 'Nutrition display', '營養顯示'),
+                appearance,
+                'nutrition display donut bars chart macros protein '
+                    '營養 顯示 圓餅 圓餅圖 進度條 圖表 蛋白質 外觀',
+                () => openTool(tools[3]),
+              ),
+              (
                 Icons.speed_outlined,
                 tr(ctx, 'Refresh rate', '螢幕更新率'),
                 appearance,
@@ -1046,8 +1179,8 @@ class _ForgeAppState extends State<ForgeApp> {
                             title: ForgeStrings.of(settingsContext).appearance,
                             subtitle: tr(
                               settingsContext,
-                              'Theme, font, glass, refresh rate and music disc',
-                              '主題、字體、玻璃、更新率與音樂碟',
+                              'Theme, font, glass, nutrition display and more',
+                              '主題、字體、玻璃、營養顯示等',
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => openTool(tools[3]),

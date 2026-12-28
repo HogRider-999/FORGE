@@ -15,6 +15,7 @@ import '../../../core/skip_log.dart';
 import '../../../infrastructure/forge_database.dart';
 import 'workout_page.dart';
 import '../../wellness/presentation/nutrition_page.dart';
+import '../../wellness/presentation/macro_display.dart';
 import '../../wellness/presentation/metrics_page.dart';
 
 /// "1 set" / "3 sets" in English; Traditional Chinese needs no plural form.
@@ -655,6 +656,53 @@ class _TrainingDashboardState extends State<TrainingDashboard>
             '7-day average ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} weigh-ins',
             '近 7 天平均 ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} 天紀錄',
           );
+    // Detail-area data, all from the same records the faces summarise.
+    final weightHistory = [
+      for (var back = 6; back >= 0; back--)
+        (
+          DateTime(now.year, now.month, now.day - back),
+          repo.metrics(
+                WellnessRepository.dateKey(
+                  DateTime(now.year, now.month, now.day - back),
+                ),
+              )['weight']
+              as num?,
+        ),
+    ];
+    final foodsToday = repo.foods(day);
+    final mealTotals = <String, (double, double)>{
+      for (final meal in WellnessRepository.meals)
+        if (foodsToday.any((f) => f.meal == meal))
+          meal: (
+            foodsToday
+                .where((f) => f.meal == meal)
+                .fold(0.0, (a, f) => a + f.kcal),
+            foodsToday
+                .where((f) => f.meal == meal)
+                .fold(0.0, (a, f) => a + f.protein),
+          ),
+    };
+    String mealLabel(String meal) => t(meal, switch (meal) {
+      'Breakfast' => '早餐',
+      'Lunch' => '午餐',
+      'Dinner' => '晚餐',
+      'Snack' => '點心',
+      'Pre-workout' => '訓練前',
+      'Post-workout' => '訓練後',
+      _ => meal,
+    });
+    final finishedExercises = finishedToday == null
+        ? <WorkoutExercise>[]
+        : workouts.exercises(finishedToday.id);
+    final loggedNights = nights.whereType<double>().toList();
+    final sleepAverage = loggedNights.isEmpty
+        ? null
+        : loggedNights.fold(0.0, (a, b) => a + b) / loggedNights.length;
+    String hoursLabel(double h) {
+      final m = (h * 60).round();
+      return '${m ~/ 60} h ${m % 60} min';
+    }
+
     void nutrition([String? action]) {
       visit(
         NutritionPage(database: db, initialAction: action),
@@ -683,57 +731,172 @@ class _TrainingDashboardState extends State<TrainingDashboard>
       }
     }
 
+    // Expandable Today cards: the title row toggles the detail area,
+    // tapping the card body keeps its original action (open the page /
+    // log weight), and buttons inside keep theirs. Open state is
+    // remembered per card; every card starts collapsed so the whole
+    // day fits on one screen, with the main numbers on the face.
+    bool cardOpen(String id) => db.preference('today_card_${id}_open') == '1';
+    void toggleCard(String id) {
+      db.setPreference('today_card_${id}_open', cardOpen(id) ? '0' : '1');
+      setState(() {});
+    }
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // Flat surface, hairline border: hierarchy from type and spacing.
-    Widget card(
-      VoidCallback tap,
-      List<Widget> children, {
+    Widget card({
+      required String id,
+      required String title,
+      required VoidCallback tap,
       bool accent = false,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: c.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: accent ? c.primary.withValues(alpha: .45) : c.outlineVariant,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          onTap: tap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+      Widget? headerAction,
+      required List<Widget> children,
+      required List<Widget> detail,
+    }) {
+      final open = cardOpen(id);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: c.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: accent
+                  ? c.primary.withValues(alpha: .4)
+                  : c.outlineVariant,
             ),
           ),
-        ),
-      ),
-    );
-    Widget label(String title, {Widget? action}) => Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                button: true,
+                explicitChildNodes: true,
+                label: open
+                    ? t('Collapse $title details', '收起$title詳情')
+                    : t('Expand $title details', '展開$title詳情'),
+                child: InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  onTap: () => toggleCard(id),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 8, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ?headerAction,
+                        SizedBox(
+                          width: 36,
+                          height: 44,
+                          child: AnimatedRotation(
+                            turns: open ? .5 : 0,
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: Icon(
+                              Icons.expand_more,
+                              size: 20,
+                              color: c.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              InkWell(
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                onTap: tap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...children,
+                      AnimatedSize(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 260),
+                        curve: Curves.easeInOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: open
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 10),
+                                  Divider(
+                                    height: 1,
+                                    color: c.outlineVariant.withValues(
+                                      alpha: .6,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ...detail,
+                                ],
+                              )
+                            : const SizedBox(width: double.infinity, height: 0),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        action ??
-            Icon(Icons.chevron_right, size: 19, color: c.onSurfaceVariant),
-      ],
-    );
+      );
+    }
+
+    // One quiet detail row: name left, value right, tabular figures.
+    Widget detailRow(String name, String value, {bool muted = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted ? small : const TextStyle(fontSize: 13.5),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: muted ? c.onSurfaceVariant : null,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
     return SafeArea(
       bottom: false,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 112),
             children: [
               _Entrance(
                 index: 0,
@@ -759,7 +922,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           Text(
                             t('Today', '今天'),
                             style: const TextStyle(
-                              fontSize: 28,
+                              fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -1,
                               height: 1.05,
@@ -781,384 +944,486 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               _Entrance(
                 index: 1,
-                child: card(() => weight(repo, day, kg), [
-                  label(t('Body weight', '體重')),
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              kg == null
-                                  ? t('Log weight', '記錄體重')
-                                  : '${number(kg)} kg',
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -.8,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              weightSubtitle ??
-                                  (kg == null
-                                      ? t('Not logged yet', '尚未記錄')
-                                      : previousKg == null
-                                      ? t('Logged today', '今天已記錄')
-                                      : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last', '較上次')}'),
-                              style: small,
-                            ),
-                          ],
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: () => weight(repo, day, kg),
-                        icon: Icon(
-                          kg == null ? Icons.add : Icons.edit_outlined,
-                          size: 16,
-                        ),
-                        label: Text(
-                          kg == null ? t('Log', '記錄') : t('Update', '修改'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SkipLogRow(
-                    db: db,
-                    kind: SkipKind.weight,
-                    day: day,
-                    logged: kg != null,
-                    onChanged: () => setState(() {}),
-                  ),
-                ]),
-              ),
-              _Entrance(
-                index: 2,
-                child: card(choose, accent: true, [
-                  label(s.training),
-                  const SizedBox(height: 12),
-                  if (programName.isNotEmpty || goal.isNotEmpty)
-                    Text(
-                      [
-                        programName,
-                        goal,
-                        if (duration > 0 &&
-                            progress >= 1 &&
-                            progress <= duration)
-                          t(
-                            'Day $progress/$duration',
-                            '第 $progress/$duration 天',
-                          ),
-                      ].where((x) => x.isNotEmpty).join(' · '),
-                      style: small?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  if (programName.isNotEmpty ||
-                      goal.isNotEmpty ||
-                      begin != null)
-                    const SizedBox(height: 8),
-                  if (finishedToday != null)
+                child: card(
+                  id: 'weight',
+                  title: t('Body weight', '體重'),
+                  tap: () => weight(repo, day, kg),
+                  children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Icon(Icons.check_circle, color: c.primary, size: 20),
-                        const SizedBox(width: 6),
-                        Text(
-                          t('Completed today', '今日已完成'),
-                          style: TextStyle(
-                            color: c.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  Text(
-                    active != null
-                        ? active.templateName ?? t('Free workout', '自由訓練')
-                        : finishedToday != null
-                        ? finishedToday.templateName ??
-                              t('Free workout', '自由訓練')
-                        : scheduled != null
-                        ? (current?.schedule == ProgramSchedule.weekly
-                              ? '${_weekdayName(context, now.weekday)} · ${labels.day(scheduled)}'
-                              : labels.day(scheduled))
-                        : (slot?.isRest == true
-                              ? s.restDay
-                              : t('Choose a workout', '選擇訓練')),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.8,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    active != null
-                        ? '${sets.where((x) => x.completed).length} / ${sets.length} ${t("sets completed", "組完成")}'
-                        : finishedToday != null
-                        ? '${_plural(context, finishedSets, 'set', 'sets', '組')} · $finishedMinutes ${t('min', '分鐘')}'
-                        : plan.isEmpty
-                        ? t('From program or free workout', '課表或自由訓練')
-                        : '${_plural(context, plan.length, 'exercise', 'exercises', '個動作')} · ${_plural(context, plan.fold<int>(0, (a, x) => a + x.targetSets), 'set', 'sets', '組')}',
-                    style: small,
-                  ),
-                  if (nextHint != null &&
-                      (finishedToday != null || slot?.isRest == true)) ...[
-                    const SizedBox(height: 4),
-                    Text(nextHint, style: small),
-                  ],
-                  const SizedBox(height: 12),
-                  if (finishedToday != null)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                      ),
-                      onPressed: opening ? null : choose,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(t('Choose workout', '選擇訓練')),
-                    )
-                  else ...[
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 52),
-                      ),
-                      onPressed: opening ? null : startWorkout,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(
-                        active != null
-                            ? s.resumeWorkout
-                            : scheduled != null
-                            ? '${t('Start', '開始')} ${labels.day(scheduled)}'
-                            : t('Choose workout', '選擇訓練'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (scheduled != null)
-                      TextButton(
-                        onPressed: opening ? null : choose,
-                        child: Text(t('Choose workout', '選擇訓練')),
-                      ),
-                  ],
-                  SkipLogRow(
-                    db: db,
-                    kind: SkipKind.workout,
-                    day: day,
-                    logged:
-                        finishedToday != null ||
-                        active != null ||
-                        slot?.isRest == true,
-                    onChanged: () => setState(() {}),
-                  ),
-                ]),
-              ),
-              _Entrance(
-                index: 3,
-                child: card(() => nutrition(), [
-                  label(
-                    t('Nutrition', '營養'),
-                    action: TextButton.icon(
-                      onPressed: () => nutrition('manual'),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: Text(t('Log food', '記錄食品')),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            text: number(total.kcal),
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -.8,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              TextSpan(
-                                text: target == null
-                                    ? ' kcal'
-                                    : ' / ${number(target.kcal)} kcal',
+                              Text(
+                                kg == null
+                                    ? t('Log weight', '記錄體重')
+                                    : '${number(kg)} kg',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.8,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                weightSubtitle ??
+                                    (kg == null
+                                        ? t('Not logged yet', '尚未記錄')
+                                        : previousKg == null
+                                        ? t('Logged today', '今天已記錄')
+                                        : '${kg >= previousKg ? '+' : ''}${number(kg - previousKg)} kg ${t('vs last', '較上次')}'),
                                 style: small,
                               ),
                             ],
                           ),
                         ),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => weight(repo, day, kg),
+                          icon: Icon(
+                            kg == null ? Icons.add : Icons.edit_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            kg == null ? t('Log', '記錄') : t('Update', '修改'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.weight,
+                      day: day,
+                      logged: kg != null,
+                      onChanged: () => setState(() {}),
+                    ),
+                  ],
+                  detail: [
+                    if (weightSubtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(weightSubtitle, style: small),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          t(
+                            'Log a few more days to see your 7-day average.',
+                            '多記錄幾天就能看到近 7 天平均。',
+                          ),
+                          style: small,
+                        ),
                       ),
-                      if (target != null)
-                        Flexible(
-                          child: Text(
-                            target.kcal - total.kcal >= 0
-                                ? t(
-                                    '${number(target.kcal - total.kcal)} kcal left',
-                                    '還剩 ${number(target.kcal - total.kcal)} kcal',
-                                  )
-                                : t(
-                                    '${number(total.kcal - target.kcal)} kcal over',
-                                    '超出 ${number(total.kcal - target.kcal)} kcal',
-                                  ),
-                            textAlign: TextAlign.end,
+                    for (final (date, value) in weightHistory.reversed)
+                      detailRow(
+                        '${_weekdayName(context, date.weekday)} · ${local.formatShortDate(date)}',
+                        value == null ? '—' : '${number(value)} kg',
+                        muted: value == null,
+                      ),
+                  ],
+                ),
+              ),
+              _Entrance(
+                index: 2,
+                child: card(
+                  id: 'training',
+                  title: s.training,
+                  tap: choose,
+                  accent: true,
+                  children: [
+                    if (programName.isNotEmpty || goal.isNotEmpty)
+                      Text(
+                        [
+                          programName,
+                          goal,
+                          if (duration > 0 &&
+                              progress >= 1 &&
+                              progress <= duration)
+                            t(
+                              'Day $progress/$duration',
+                              '第 $progress/$duration 天',
+                            ),
+                        ].where((x) => x.isNotEmpty).join(' · '),
+                        style: small?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    if (programName.isNotEmpty ||
+                        goal.isNotEmpty ||
+                        begin != null)
+                      const SizedBox(height: 4),
+                    if (finishedToday != null)
+                      Row(
+                        children: [
+                          Icon(Icons.check_circle, color: c.primary, size: 20),
+                          const SizedBox(width: 6),
+                          Text(
+                            t('Completed today', '今日已完成'),
                             style: TextStyle(
-                              color: target.kcal - total.kcal >= 0
-                                  ? c.primary
-                                  : c.error,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
+                              color: c.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    Text(
+                      active != null
+                          ? active.templateName ?? t('Free workout', '自由訓練')
+                          : finishedToday != null
+                          ? finishedToday.templateName ??
+                                t('Free workout', '自由訓練')
+                          : scheduled != null
+                          ? (current?.schedule == ProgramSchedule.weekly
+                                ? '${_weekdayName(context, now.weekday)} · ${labels.day(scheduled)}'
+                                : labels.day(scheduled))
+                          : (slot?.isRest == true
+                                ? s.restDay
+                                : t('Choose a workout', '選擇訓練')),
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.8,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      active != null
+                          ? '${sets.where((x) => x.completed).length} / ${sets.length} ${t("sets completed", "組完成")}'
+                          : finishedToday != null
+                          ? '${_plural(context, finishedSets, 'set', 'sets', '組')} · $finishedMinutes ${t('min', '分鐘')}'
+                          : plan.isEmpty
+                          ? t('From program or free workout', '課表或自由訓練')
+                          : '${_plural(context, plan.length, 'exercise', 'exercises', '個動作')} · ${_plural(context, plan.fold<int>(0, (a, x) => a + x.targetSets), 'set', 'sets', '組')}',
+                      style: small,
+                    ),
+                    if (nextHint != null &&
+                        (finishedToday != null || slot?.isRest == true)) ...[
+                      const SizedBox(height: 4),
+                      Text(nextHint, style: small),
+                    ],
+                    const SizedBox(height: 10),
+                    if (finishedToday != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
+                        ),
+                        onPressed: opening ? null : choose,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(t('Choose workout', '選擇訓練')),
+                      )
+                    else ...[
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                        ),
+                        onPressed: opening ? null : startWorkout,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(
+                          active != null
+                              ? s.resumeWorkout
+                              : scheduled != null
+                              ? '${t('Start', '開始')} ${labels.day(scheduled)}'
+                              : t('Choose workout', '選擇訓練'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (scheduled != null)
+                        TextButton(
+                          onPressed: opening ? null : choose,
+                          child: Text(t('Choose workout', '選擇訓練')),
+                        ),
+                    ],
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.workout,
+                      day: day,
+                      logged:
+                          finishedToday != null ||
+                          active != null ||
+                          slot?.isRest == true,
+                      onChanged: () => setState(() {}),
+                    ),
+                  ],
+                  detail: [
+                    if (active != null && exercises.isNotEmpty)
+                      for (final x in exercises)
+                        detailRow(
+                          movementLabel(context, x.exerciseId, x.name),
+                          '${workouts.sets(x.id).where((y) => y.completed).length} / ${workouts.sets(x.id).length} ${t('sets', '組')}',
+                        )
+                    else if (finishedToday != null &&
+                        finishedExercises.isNotEmpty)
+                      for (final x in finishedExercises)
+                        detailRow(
+                          movementLabel(context, x.exerciseId, x.name),
+                          _plural(
+                            context,
+                            workouts
+                                .sets(x.id)
+                                .where((y) => y.completed)
+                                .length,
+                            'set',
+                            'sets',
+                            '組',
+                          ),
+                        )
+                    else if (plan.isNotEmpty)
+                      for (final x in plan)
+                        detailRow(
+                          movementLabel(context, x.exerciseId, x.name),
+                          [
+                            _plural(context, x.targetSets, 'set', 'sets', '組'),
+                            if (x.targetRepsMin != null)
+                              '${x.repsLabel} ${t('reps', '次')}',
+                          ].join(' · '),
+                        )
+                    else
+                      Text(
+                        slot?.isRest == true
+                            ? (nextHint ??
+                                  t(
+                                    'Rest day — nothing scheduled.',
+                                    '休息日，今天沒有安排訓練。',
+                                  ))
+                            : t('No workout scheduled today.', '今天沒有安排訓練。'),
+                        style: small,
+                      ),
+                    if (nextHint != null && finishedToday != null) ...[
+                      const SizedBox(height: 6),
+                      Text(nextHint, style: small),
+                    ],
+                  ],
+                ),
+              ),
+              _Entrance(
+                index: 3,
+                child: card(
+                  id: 'nutrition',
+                  title: t('Nutrition', '營養'),
+                  tap: () => nutrition(),
+                  headerAction: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () => nutrition('manual'),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(t('Log food', '記錄食品')),
+                  ),
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              text: number(total.kcal),
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.8,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: target == null
+                                      ? ' kcal'
+                                      : ' / ${number(target.kcal)} kcal',
+                                  style: small,
+                                ),
                               ],
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                  if (target != null && target.kcal > 0) ...[
-                    const SizedBox(height: 10),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        begin: 0,
-                        end: (total.kcal / target.kcal)
-                            .clamp(0.0, 1.0)
-                            .toDouble(),
-                      ),
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 700),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, v, _) => LinearProgressIndicator(
-                        value: v,
-                        minHeight: 6,
-                        color: total.kcal > target.kcal ? c.error : c.primary,
-                        backgroundColor: c.outlineVariant.withValues(
-                          alpha: .55,
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (final m in [
-                        (
-                          t('Protein', '蛋白質'),
-                          total.protein,
-                          target?.protein,
-                          theme.brightness == Brightness.dark
-                              ? 0xffb1ef45
-                              : 0xff4d7c0f,
-                        ),
-                        (
-                          t('Carbs', '碳水'),
-                          total.carbs,
-                          target?.carbs,
-                          theme.brightness == Brightness.dark
-                              ? 0xffefb966
-                              : 0xffb45309,
-                        ),
-                        (
-                          t('Fat', '脂肪'),
-                          total.fat,
-                          target?.fat,
-                          theme.brightness == Brightness.dark
-                              ? 0xff97baff
-                              : 0xff1d4ed8,
-                        ),
-                      ])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        m.$1,
-                                        style: small,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                        if (target != null)
+                          Flexible(
+                            child: Text(
+                              target.kcal - total.kcal >= 0
+                                  ? t(
+                                      '${number(target.kcal - total.kcal)} kcal left',
+                                      '還剩 ${number(target.kcal - total.kcal)} kcal',
+                                    )
+                                  : t(
+                                      '${number(total.kcal - target.kcal)} kcal over',
+                                      '超出 ${number(total.kcal - target.kcal)} kcal',
                                     ),
-                                    if ((m.$3 ?? 0) > 0)
-                                      Text(
-                                        '${(m.$2 / m.$3! * 100).round()}%',
-                                        style: small?.copyWith(
-                                          color: Color(m.$4),
-                                          fontWeight: FontWeight.w700,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                color: target.kcal - total.kcal >= 0
+                                    ? c.primary
+                                    : c.error,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (target != null && target.kcal > 0) ...[
+                      const SizedBox(height: 8),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(
+                          begin: 0,
+                          end: (total.kcal / target.kcal)
+                              .clamp(0.0, 1.0)
+                              .toDouble(),
+                        ),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 700),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 5,
+                          color: total.kcal > target.kcal ? c.error : c.primary,
+                          backgroundColor: c.outlineVariant.withValues(
+                            alpha: .55,
+                          ),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final (mi, m) in [
+                          (t('Protein', '蛋白質'), total.protein, target?.protein),
+                          (t('Carbs', '碳水'), total.carbs, target?.carbs),
+                          (t('Fat', '脂肪'), total.fat, target?.fat),
+                        ].indexed)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          m.$1,
+                                          style: small,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                  ],
-                                ),
-                                Text(
-                                  m.$3 == null
-                                      ? '${number(m.$2)} g'
-                                      : '${number(m.$2)} / ${number(m.$3!)} g',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
+                                      if ((m.$3 ?? 0) > 0)
+                                        Text(
+                                          '${(m.$2 / m.$3! * 100).round()}%',
+                                          style: small?.copyWith(
+                                            color: macroDisplayColor(
+                                              context,
+                                              mi,
+                                            ),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(height: 7),
-                                LinearProgressIndicator(
-                                  value: (m.$3 ?? 0) <= 0
-                                      ? 0
-                                      : (m.$2 / m.$3!)
-                                            .clamp(0.0, 1.0)
-                                            .toDouble(),
-                                  color: Color(m.$4),
-                                  backgroundColor: c.outlineVariant,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                              ],
+                                  Text(
+                                    m.$3 == null
+                                        ? '${number(m.$2)} g'
+                                        : '${number(m.$2)} / ${number(m.$3!)} g',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  LinearProgressIndicator(
+                                    minHeight: 5,
+                                    value: (m.$3 ?? 0) <= 0
+                                        ? 0
+                                        : (m.$2 / m.$3!)
+                                              .clamp(0.0, 1.0)
+                                              .toDouble(),
+                                    color: macroDisplayColor(context, mi),
+                                    backgroundColor: c.outlineVariant,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                    if (target == null) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
                         ),
+                        onPressed: () => nutrition('wizard'),
+                        icon: const Icon(Icons.flag_outlined, size: 17),
+                        label: Text(s.setTargetsPrompt),
+                      ),
                     ],
-                  ),
-                  if (target == null) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => nutrition('wizard'),
-                      icon: const Icon(Icons.flag_outlined, size: 17),
-                      label: Text(s.setTargetsPrompt),
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.nutrition,
+                      day: day,
+                      logged: foodsToday.isNotEmpty,
+                      onChanged: () => setState(() {}),
                     ),
                   ],
-                  SkipLogRow(
-                    db: db,
-                    kind: SkipKind.nutrition,
-                    day: day,
-                    logged: repo.foods(day).isNotEmpty,
-                    onChanged: () => setState(() {}),
-                  ),
-                ]),
+                  detail: [
+                    MacroDisplay(
+                      total: total,
+                      target: target,
+                      display: nutritionDisplayOf(db),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      t('Meals', '餐別'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    if (mealTotals.isEmpty)
+                      Text(
+                        t('No food logged yet today.', '今天尚未記錄食物。'),
+                        style: small,
+                      )
+                    else
+                      for (final e in mealTotals.entries)
+                        detailRow(
+                          mealLabel(e.key),
+                          '${number(e.value.$1)} kcal · ${t('Protein', '蛋白質')} ${number(e.value.$2)} g',
+                        ),
+                  ],
+                ),
               ),
               _Entrance(
                 index: 4,
                 child: card(
-                  () => visit(
+                  id: 'sleep',
+                  title: t('Sleep', '睡眠'),
+                  tap: () => visit(
                     MetricsPage(database: db, recovery: true),
                     t('Sleep', '睡眠'),
                   ),
-                  [
-                    label(t('Sleep', '睡眠')),
-                    const SizedBox(height: 8),
+                  children: [
                     Row(
                       children: [
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color:
@@ -1172,10 +1437,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             color: theme.brightness == Brightness.dark
                                 ? const Color(0xffb7a8ff)
                                 : const Color(0xff6d28d9),
-                            size: 24,
+                            size: 21,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1187,7 +1452,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? '—'
                                     : '${mins ~/ 60} h ${mins % 60} min',
                                 style: const TextStyle(
-                                  fontSize: 22,
+                                  fontSize: 21,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -.5,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -1233,8 +1498,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                                     )
                                                     ? 12
                                                     : 3)
-                                              : (h * 4.5)
-                                                    .clamp(3.0, 48.0)
+                                              : (h * 3.8)
+                                                    .clamp(3.0, 40.0)
                                                     .toDouble(),
                                           width: 9,
                                           decoration: BoxDecoration(
@@ -1287,7 +1552,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                     if (mins != null) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       LinearProgressIndicator(
                         value: (mins / 480).clamp(0.0, 1.0),
                         minHeight: 5,
@@ -1315,6 +1580,31 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       logged: mins != null || log?.startedAt != null,
                       onChanged: () => setState(() {}),
                     ),
+                  ],
+                  detail: [
+                    if (sleepAverage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          t(
+                            'Average ${hoursLabel(sleepAverage)} over ${loggedNights.length} logged nights',
+                            '已記錄 ${loggedNights.length} 晚平均 ${hoursLabel(sleepAverage)}',
+                          ),
+                          style: small,
+                        ),
+                      ),
+                    for (var i = 6; i >= 0; i--)
+                      detailRow(
+                        '${_weekdayName(context, days[i].weekday)} · ${local.formatShortDate(days[i])}',
+                        nights[i] != null
+                            ? hoursLabel(nights[i]!)
+                            : skippedNights.contains(
+                                WellnessRepository.dateKey(days[i]),
+                              )
+                            ? t('Skipped', '已跳過')
+                            : '—',
+                        muted: nights[i] == null,
+                      ),
                   ],
                 ),
               ),

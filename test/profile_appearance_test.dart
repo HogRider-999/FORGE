@@ -75,29 +75,30 @@ void main() {
     await tester.scrollUntilVisible(find.text('Glass navigation bar'), 200);
     await tester.pumpAndSettle();
     expect(find.text('Glass navigation bar'), findsOneWidget);
-    // Defaults: glass navigation bar and music disc on, the rest off.
-    expect(switchValues(), [true, false, false, true]);
+    // Defaults: glass navigation bar on, the rest off. (The music-disc
+    // switch is below the fold, past the nutrition-display section.)
+    expect(switchValues(), [true, false, false]);
     final switches = find.byType(Switch);
     await tester.tap(switches.at(0)); // Glass navigation bar off
     await tester.pumpAndSettle();
     expect(db.preference('liquid_glass'), 'false');
-    expect(switchValues(), [false, false, false, true]);
+    expect(switchValues(), [false, false, false]);
     // Reduce blur is disabled while the glass bar is off.
     expect(tester.widget<Switch>(switches.at(1)).onChanged, isNull);
     await tester.tap(switches.at(0)); // and back on
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false, true]);
+    expect(switchValues(), [true, false, false]);
     await tester.tap(switches.at(1)); // Reduce blur on only
     await tester.pumpAndSettle();
     expect(db.preference('reduce_blur'), 'true');
-    expect(switchValues(), [true, true, false, true]);
+    expect(switchValues(), [true, true, false]);
     await tester.tap(switches.at(1)); // Reduce blur off again
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false, true]);
+    expect(switchValues(), [true, false, false]);
     await tester.tap(switches.at(2)); // Reduce animation on
     await tester.pumpAndSettle();
     expect(db.preference('reduce_animation'), 'true');
-    expect(switchValues(), [true, false, true, true]);
+    expect(switchValues(), [true, false, true]);
     await tester.scrollUntilVisible(find.text('Performance'), 200);
     expect(find.text('Refresh rate'), findsOneWidget);
     expect(find.text('60 Hz'), findsOneWidget);
