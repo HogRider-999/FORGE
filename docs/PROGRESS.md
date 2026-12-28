@@ -1,5 +1,39 @@
 # Progress
 
+## 2026-12-29 — Real glass nav + adjustable frost level (local)
+
+- Andrew: "我想要 navigate bar 有透明感像玻璃一樣" then
+  "但會霧霧的，設定可以調" — bar still read solid; make it
+  truly transparent glass and let him tune the frost.
+- Glass rebuilt around the backdrop, not tint: body tint nearly
+  gone (dark white ~.03 mid / .01 bottom at default), blur sigma
+  30->18.2 default so content shapes stay recognisable sliding
+  underneath, saturation 1.55->~1.59, small constant lift in
+  the colour matrix (light scattering) so even a black backdrop
+  reads as a translucent pane. Specular rim defines the bar:
+  1dp bright hairline (dark white .38) + top-edge highlight
+  fading within the first fifth. Selected capsule translucent
+  neutral (.10->.05 dark), lime icon/label only; unselected
+  alpha .88 with stronger soft shadow for bright content.
+  Size unchanged (~50dp, max width 340). Defaults verified:
+  liquid_glass on, reduce_blur off; solid bar kept when off.
+- Frost slider: Settings > Appearance under the glass switch,
+  "Glass blur / 霧化程度", Clear/透明 to Frosted/霧面, 21 steps,
+  default 0.45 (middle, leaning clear), preference glass_blur.
+  Sigma maps 2 (nearly clear) to 38 (full frost); saturation,
+  lift and tint scale with it. Live preview capsule over a
+  colourful gradient in the settings row while dragging; the
+  real bar updates at the same time. Slider disabled while
+  glass is off or reduce-blur is on. Settings search finds it
+  via 霧化/霧面/透明/透明度/frost/clear.
+- Rendered preview over rainbow stripes verified: colour bleeds
+  through clearly, rim highlight visible (temp golden, removed).
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 349/349 passed (348 baseline +1 frost mapping/
+  preview). Not pushed/committed; no schema/workflow/binary
+  changes. Device check: transparency over his mostly-black
+  pages, slider feel, label legibility on bright cards.
+
 ## 2026-12-28 — One size smaller overall (local)
 
 - Andrew on the design-overhaul build: "我說的是在原本的基礎上再小"

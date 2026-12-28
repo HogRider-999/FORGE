@@ -131,6 +131,7 @@ class _ForgeAppState extends State<ForgeApp> {
   late ThemeMode mode;
   bool liquidGlass = true;
   bool reduceBlur = false;
+  double glassBlur = defaultGlassBlur;
   bool reduceAnimation = false;
   ForgeFont font = ForgeFont.inter;
   double textScale = 1;
@@ -196,6 +197,10 @@ class _ForgeAppState extends State<ForgeApp> {
         ThemeMode.dark;
     liquidGlass = prefBool('liquid_glass', true);
     reduceBlur = prefBool('reduce_blur', false);
+    glassBlur =
+        (double.tryParse(widget.database.preference('glass_blur') ?? '') ??
+                defaultGlassBlur)
+            .clamp(0.0, 1.0);
     reduceAnimation = prefBool('reduce_animation', false);
     font = ForgeFont.fromKey(widget.database.preference('font_choice'));
     textScale =
@@ -487,6 +492,66 @@ class _ForgeAppState extends State<ForgeApp> {
                                   );
                                   refresh(() {});
                                 },
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr(ctx, 'Glass blur', '霧化程度'),
+                                    style: Theme.of(ctx).textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tr(
+                                      ctx,
+                                      'How frosted the glass bar looks. Drag to preview.',
+                                      '導覽列玻璃的霧面程度，拖動即時預覽',
+                                    ),
+                                    style: Theme.of(ctx).textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  GlassBarPreview(
+                                    blur: glassBlur,
+                                    enabled: liquidGlass && !reduceBlur,
+                                  ),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        tr(ctx, 'Clear', '透明'),
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      Expanded(
+                                        child: Slider(
+                                          value: glassBlur,
+                                          divisions: 20,
+                                          label:
+                                              '${(glassBlur * 100).round()}%',
+                                          onChanged: !liquidGlass || reduceBlur
+                                              ? null
+                                              : (v) {
+                                                  widget.database.setPreference(
+                                                    'glass_blur',
+                                                    v.toString(),
+                                                  );
+                                                  setState(() => glassBlur = v);
+                                                  refresh(() {});
+                                                },
+                                        ),
+                                      ),
+                                      Text(
+                                        tr(ctx, 'Frosted', '霧面'),
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                             _SettingsRow(
@@ -943,7 +1008,7 @@ class _ForgeAppState extends State<ForgeApp> {
                 Icons.auto_awesome_outlined,
                 tr(ctx, 'Glass navigation bar', '玻璃導覽列'),
                 appearance,
-                'glass navigation bar liquid blur 玻璃 導覽 導覽列 效果 模糊 外觀',
+                'glass navigation bar liquid blur frost clear transparency 玻璃 導覽 導覽列 效果 模糊 霧化 霧面 透明 透明度 外觀',
                 () => openTool(tools[3]),
               ),
               (
@@ -1340,6 +1405,7 @@ class _ForgeAppState extends State<ForgeApp> {
           key: ValueKey(restoreEpoch),
           liquidGlass: liquidGlass,
           reduceBlur: reduceBlur,
+          glassBlur: glassBlur,
           onHomeVisible: () => updates.check(context, afterLogin: true),
           destinations: [
             ShellDestination(

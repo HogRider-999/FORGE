@@ -7,6 +7,7 @@ import 'package:forge/app/app_shell.dart';
 Widget shell({
   bool liquidGlass = true,
   bool reduceBlur = false,
+  double glassBlur = defaultGlassBlur,
   Brightness brightness = Brightness.dark,
   double textScale = 1,
   ValueChanged<double>? onBottomPadding,
@@ -20,6 +21,7 @@ Widget shell({
   home: AppShell(
     liquidGlass: liquidGlass,
     reduceBlur: reduceBlur,
+    glassBlur: glassBlur,
     destinations: [
       ShellDestination(
         label: 'Home',
@@ -52,7 +54,7 @@ void main() {
     expect(scaffold.extendBody, isTrue);
     final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
     final blur = filter.filter as ui.ImageFilter;
-    expect(blur.toString(), contains('30'));
+    expect(blur.toString(), contains('18.2'));
     // Floating: inset from both sides and lifted off the bottom edge.
     final nav = tester.getRect(find.byType(BackdropFilter));
     final screen = tester.getSize(find.byType(Scaffold));
@@ -71,7 +73,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(shell(reduceBlur: true));
     final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
-    expect(filter.filter.toString(), isNot(contains('30')));
+    expect(filter.filter.toString(), isNot(contains('18.2')));
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
   });
 
@@ -83,7 +85,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(shell(brightness: Brightness.light));
     final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
-    expect(filter.filter.toString(), contains('30'));
+    expect(filter.filter.toString(), contains('18.2'));
     await tester.tap(find.text('Training'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -107,8 +109,9 @@ void main() {
     expect(844 - nav.bottom, greaterThanOrEqualTo(10));
     // Content padding tracks the compact bar, no oversized dead space.
     expect(bottomPadding, closeTo(76.4, .1));
-    // First gradient in the bar is the glass tint: barely-there alpha
-    // so blurred content actually shows through.
+    // First gradient in the bar is the glass tint: only the top
+    // specular edge catches light; the body is nearly clear so
+    // blurred content actually shows through.
     final gradients = tester
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
         .map((d) => d.decoration)
@@ -117,8 +120,9 @@ void main() {
         .whereType<LinearGradient>()
         .toList();
     expect(gradients, isNotEmpty);
-    for (final color in gradients.first.colors) {
-      expect(color.a, lessThanOrEqualTo(.08));
+    expect(gradients.first.colors.first.a, lessThanOrEqualTo(.17));
+    for (final color in gradients.first.colors.skip(1)) {
+      expect(color.a, lessThanOrEqualTo(.04));
     }
     // No lime block: the selected capsule gradient is neutral white.
     final capsule = gradients.last;
@@ -133,6 +137,39 @@ void main() {
       tester.getSize(find.byType(InkWell).first).height,
       greaterThanOrEqualTo(44),
     );
+  });
+
+  testWidgets('frost level maps clear to frosted and preview renders', (
+    tester,
+  ) async {
+    expect(glassBlurSigma(0), 2);
+    expect(glassBlurSigma(1), 38);
+    expect(glassBlurSigma(defaultGlassBlur), closeTo(18.2, .001));
+    expect(glassSaturation(0), lessThan(glassSaturation(1)));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(shell(glassBlur: 0));
+    expect(
+      tester
+          .widget<BackdropFilter>(find.byType(BackdropFilter))
+          .filter
+          .toString(),
+      contains('2.0'),
+    );
+    await tester.pumpWidget(shell(glassBlur: 1));
+    expect(
+      tester
+          .widget<BackdropFilter>(find.byType(BackdropFilter))
+          .filter
+          .toString(),
+      contains('38'),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: GlassBarPreview(blur: .8))),
+    );
+    expect(find.byType(GlassBarPreview), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('large text grows the bar modestly without overflow', (
