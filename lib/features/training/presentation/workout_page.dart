@@ -11,10 +11,12 @@ import 'package:flutter/services.dart'
 import '../../../core/strings.dart';
 import '../../../infrastructure/forge_database.dart';
 import '../../backup/presentation/backup_page.dart';
+import '../application/now_playing.dart';
 import '../application/progression.dart';
 import '../application/workout_controller.dart';
 import 'exercise_page.dart';
 import 'exercise_picker.dart';
+import 'vinyl_disc.dart';
 import 'warmup_sheet.dart';
 import 'equipment_icon.dart';
 
@@ -88,14 +90,49 @@ enum WorkoutView { table, focus, mixed }
 enum _ItemAction { up, down, remove }
 
 class WorkoutPage extends StatefulWidget {
-  const WorkoutPage({super.key, required this.database});
+  const WorkoutPage({super.key, required this.database, this.nowPlaying});
   final ForgeDatabase database;
+
+  /// Injectable for tests; defaults to the Android media bridge.
+  final NowPlayingService? nowPlaying;
   @override
   State<WorkoutPage> createState() => _WorkoutPageState();
 }
 
-class _WorkoutPageState extends State<WorkoutPage> {
+class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   late final WorkoutController controller;
+  late final NowPlayingService music = widget.nowPlaying ?? NowPlayingService();
+  NowPlayingState nowPlaying = const NowPlayingState();
+  StreamSubscription<NowPlayingState>? musicSub;
+
+  bool get musicDiscOn =>
+      music.supported && widget.database.preference('music_disc') != 'false';
+
+  void _watchMusic() {
+    if (!musicDiscOn || musicSub != null) return;
+    musicSub = music.watch().listen((state) {
+      if (mounted && state != nowPlaying) {
+        setState(() => nowPlaying = state);
+      }
+    });
+    music.current().then((state) {
+      if (mounted && state != nowPlaying) {
+        setState(() => nowPlaying = state);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from the notification-access settings page: pick up
+    // the grant (and whatever is playing) right away.
+    if (state == AppLifecycleState.resumed) {
+      musicSub?.cancel();
+      musicSub = null;
+      _watchMusic();
+    }
+  }
+
   final note = TextEditingController();
   String? noteSession;
   final previousSets =
@@ -156,6 +193,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
         WorkoutView.mixed;
     _syncNote();
     controller.addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
+    _watchMusic();
     watchRest();
     refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || noteSession == null) return;
@@ -189,6 +228,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   void _changed() {
     _syncNote();
+    _watchMusic();
     watchRest();
     if (noteSession == null || controller.restRemaining(noteSession!) == null) {
       restExpanded = false;
@@ -200,6 +240,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void dispose() {
     refreshTimer?.cancel();
     expiry?.cancel();
+    musicSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     controller.removeListener(_changed);
     controller.dispose();
     note.dispose();
@@ -1781,6 +1823,57 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
+  /// One quiet line under the expanded rest controls: what is
+  /// playing, or the one-time prompt to allow notification access.
+  Widget _musicLine(ColorScheme colors) {
+    if (!nowPlaying.accessGranted) {
+      return Row(
+        children: [
+          Icon(Icons.album_outlined, size: 16, color: colors.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tr(context, 'Show what is playing on the disc', '在碟面上顯示正在播的歌'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('music_access'),
+            onPressed: music.openAccessSettings,
+            child: Text(tr(context, 'Allow', '開啟權限')),
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Icon(
+          nowPlaying.playing ? Icons.music_note : Icons.music_off_outlined,
+          size: 16,
+          color: colors.onSurfaceVariant,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            nowPlaying.hasTrack
+                ? nowPlaying.label
+                : tr(context, 'Nothing playing', '目前沒有播放音樂'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+          ),
+        ),
+        if (MediaQuery.sizeOf(context).width >= 400)
+          Text(
+            tr(context, 'Tap disc: play/pause · hold: next', '點碟播放/暫停 · 長按下一首'),
+            style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+          ),
+      ],
+    );
+  }
+
   Widget _restBar(String id, String clock, int ms, int target) {
     final paused = controller.restPaused(id);
     final colors = Theme.of(context).colorScheme;
@@ -1817,6 +1910,36 @@ class _WorkoutPageState extends State<WorkoutPage> {
               children: [
                 Row(
                   children: [
+                    if (musicDiscOn)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: VinylDisc(
+                          state: nowPlaying,
+                          // Turns while resting and music plays; before
+                          // notification access is granted it turns as
+                          // decoration and tapping offers the setting.
+                          spinning:
+                              !paused &&
+                              (nowPlaying.playing || !nowPlaying.accessGranted),
+                          onTap: () => nowPlaying.accessGranted
+                              ? music.toggle()
+                              : music.openAccessSettings(),
+                          onLongPress: () => nowPlaying.accessGranted
+                              ? music.next()
+                              : music.openAccessSettings(),
+                          semanticLabel: nowPlaying.accessGranted
+                              ? tr(
+                                  context,
+                                  'Music disc. Tap to play or pause, hold for next track.',
+                                  '音樂碟。點按播放或暫停，長按下一首。',
+                                )
+                              : tr(
+                                  context,
+                                  'Music disc. Tap to allow notification access and show what is playing.',
+                                  '音樂碟。點按開啟通知存取，顯示正在播的歌。',
+                                ),
+                        ),
+                      ),
                     Expanded(
                       child: InkWell(
                         key: const ValueKey('rest_expand'),
@@ -1828,15 +1951,22 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           button: true,
                           label: tr(context, 'Rest timer options', '休息計時選項'),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                            padding: EdgeInsets.fromLTRB(
+                              musicDiscOn ? 2 : 14,
+                              6,
+                              4,
+                              6,
+                            ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.timer_outlined,
-                                  color: colors.primary,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 6),
+                                if (!musicDiscOn) ...[
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    color: colors.primary,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
                                 Flexible(
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
@@ -1873,6 +2003,25 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                     ),
                                   ),
                                 ),
+                                // Song name only when the pill is wide
+                                // enough not to squeeze the countdown.
+                                if (musicDiscOn &&
+                                    nowPlaying.hasTrack &&
+                                    MediaQuery.sizeOf(context).width >=
+                                        400) ...[
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      nowPlaying.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 AnimatedRotation(
                                   turns: restExpanded ? .5 : 0,
                                   duration: const Duration(milliseconds: 200),
@@ -1947,76 +2096,92 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   child: restExpanded
                       ? Padding(
                           padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              for (final preset in const [60, 90, 120, 180])
-                                ActionChip(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 11,
-                                  ),
-                                  label: Text(
-                                    preset < 120
-                                        ? '${preset}s'
-                                        : '${preset ~/ 60} min',
-                                  ),
-                                  onPressed: () => act(
-                                    () => controller.adjustRest(
-                                      id,
-                                      preset - (ms + 999) ~/ 1000,
+                              if (musicDiscOn) ...[
+                                _musicLine(colors),
+                                const SizedBox(height: 8),
+                              ],
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  for (final preset in const [60, 90, 120, 180])
+                                    ActionChip(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 11,
+                                      ),
+                                      label: Text(
+                                        preset < 120
+                                            ? '${preset}s'
+                                            : '${preset ~/ 60} min',
+                                      ),
+                                      onPressed: () => act(
+                                        () => controller.adjustRest(
+                                          id,
+                                          preset - (ms + 999) ~/ 1000,
+                                        ),
+                                      ),
+                                    ),
+                                  ActionChip(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 11,
+                                    ),
+                                    label: const Text('−10s'),
+                                    onPressed: () => act(
+                                      () => controller.adjustRest(id, -10),
                                     ),
                                   ),
-                                ),
-                              ActionChip(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 11,
-                                ),
-                                label: const Text('−10s'),
-                                onPressed: () =>
-                                    act(() => controller.adjustRest(id, -10)),
-                              ),
-                              ActionChip(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 11,
-                                ),
-                                avatar: const Icon(Icons.replay, size: 16),
-                                label: Text(tr(context, 'Reset', '重設')),
-                                onPressed: () =>
-                                    act(() => controller.resetRest(id)),
-                              ),
-                              // The end-of-rest buzz toggle lives with the
-                              // timer controls, not only buried in Settings.
-                              FilterChip(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 11,
-                                ),
-                                avatar: const Icon(Icons.vibration, size: 16),
-                                label: Text(tr(context, 'Vibrate', '震動提醒')),
-                                selected:
-                                    widget.database.preference(
-                                      'haptic_enabled',
-                                    ) !=
-                                    'false',
-                                onSelected: (on) => setState(
-                                  () => widget.database.setPreference(
-                                    'haptic_enabled',
-                                    on ? 'true' : 'false',
+                                  ActionChip(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 11,
+                                    ),
+                                    avatar: const Icon(Icons.replay, size: 16),
+                                    label: Text(tr(context, 'Reset', '重設')),
+                                    onPressed: () =>
+                                        act(() => controller.resetRest(id)),
                                   ),
-                                ),
-                              ),
-                              Text(
-                                tr(
-                                  context,
-                                  'Hold +10s for +1 min',
-                                  '長按 +10s 加 1 分鐘',
-                                ),
-                                style: Theme.of(context).textTheme.bodySmall,
+                                  // The end-of-rest buzz toggle lives with the
+                                  // timer controls, not only buried in Settings.
+                                  FilterChip(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 11,
+                                    ),
+                                    avatar: const Icon(
+                                      Icons.vibration,
+                                      size: 16,
+                                    ),
+                                    label: Text(tr(context, 'Vibrate', '震動提醒')),
+                                    selected:
+                                        widget.database.preference(
+                                          'haptic_enabled',
+                                        ) !=
+                                        'false',
+                                    onSelected: (on) => setState(
+                                      () => widget.database.setPreference(
+                                        'haptic_enabled',
+                                        on ? 'true' : 'false',
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    tr(
+                                      context,
+                                      'Hold +10s for +1 min',
+                                      '長按 +10s 加 1 分鐘',
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
                               ),
                             ],
                           ),

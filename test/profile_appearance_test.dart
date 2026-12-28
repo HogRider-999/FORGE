@@ -75,33 +75,39 @@ void main() {
     await tester.scrollUntilVisible(find.text('Liquid Glass'), 200);
     await tester.pumpAndSettle();
     expect(find.text('Liquid Glass'), findsOneWidget);
-    // Defaults: Liquid Glass on, the rest off.
-    expect(switchValues(), [true, false, false]);
+    // Defaults: Liquid Glass and music disc on, the rest off.
+    expect(switchValues(), [true, false, false, true]);
     final switches = find.byType(Switch);
     await tester.tap(switches.at(0)); // Liquid Glass off
     await tester.pumpAndSettle();
     expect(db.preference('liquid_glass'), 'false');
-    expect(switchValues(), [false, false, false]);
+    expect(switchValues(), [false, false, false, true]);
     await tester.tap(switches.at(0)); // and back on
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false]);
+    expect(switchValues(), [true, false, false, true]);
     await tester.tap(switches.at(1)); // Reduce blur on only
     await tester.pumpAndSettle();
     expect(db.preference('reduce_blur'), 'true');
-    expect(switchValues(), [true, true, false]);
+    expect(switchValues(), [true, true, false, true]);
     await tester.tap(switches.at(1)); // Reduce blur off again
     await tester.pumpAndSettle();
-    expect(switchValues(), [true, false, false]);
+    expect(switchValues(), [true, false, false, true]);
     await tester.tap(switches.at(2)); // Reduce animation on
     await tester.pumpAndSettle();
     expect(db.preference('reduce_animation'), 'true');
-    expect(switchValues(), [true, false, true]);
+    expect(switchValues(), [true, false, true, true]);
     await tester.scrollUntilVisible(find.text('Performance'), 200);
     expect(find.text('Refresh rate'), findsOneWidget);
     expect(find.text('60 Hz'), findsOneWidget);
     expect(find.text('90 Hz'), findsOneWidget);
     expect(find.text('120 Hz'), findsOneWidget);
     expect(find.textContaining('drain more battery'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Music disc'), 200);
+    await tester.pumpAndSettle();
+    expect(find.text('Notification access'), findsOneWidget);
+    await tester.tap(find.byType(Switch).last); // Music disc off
+    await tester.pumpAndSettle();
+    expect(db.preference('music_disc'), 'false');
   });
 
   testWidgets('font picker previews and persists choice', (tester) async {

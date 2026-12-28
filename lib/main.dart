@@ -8,6 +8,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 
+import 'features/training/application/now_playing.dart';
 import 'features/training/presentation/training_dashboard.dart';
 import 'features/training/presentation/training_workspace.dart';
 import 'core/theme.dart';
@@ -666,6 +667,45 @@ class _ForgeAppState extends State<ForgeApp> {
                                   ),
                                 ],
                               ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        ForgeSection(title: tr(ctx, 'Music', '音樂')),
+                        _SettingsCard(
+                          children: [
+                            _SettingsRow(
+                              icon: Icons.album_outlined,
+                              title: tr(ctx, 'Music disc', '休息音樂碟'),
+                              subtitle: tr(
+                                ctx,
+                                'A spinning record by the rest timer (Android). Reads only the current track to display it — nothing is stored or uploaded.',
+                                '休息計時器旁的轉動黑膠碟（Android）。只讀取目前歌曲來顯示，不儲存、不上傳。',
+                              ),
+                              trailing: Switch(
+                                value: prefBool('music_disc', true),
+                                onChanged: (v) {
+                                  widget.database.setPreference(
+                                    'music_disc',
+                                    v.toString(),
+                                  );
+                                  refresh(() {});
+                                },
+                              ),
+                            ),
+                            _SettingsRow(
+                              icon: Icons.notifications_outlined,
+                              title: tr(ctx, 'Notification access', '通知存取權限'),
+                              subtitle: tr(
+                                ctx,
+                                'Allow FORGE in system settings so the disc can show the song and control playback',
+                                '在系統設定允許 FORGE，碟面才能顯示歌曲並控制播放',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: NowPlayingService().supported
+                                  ? () =>
+                                        NowPlayingService().openAccessSettings()
+                                  : null,
                             ),
                           ],
                         ),

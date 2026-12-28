@@ -1,14 +1,20 @@
 package com.example.forge
 
 import android.app.DownloadManager
+import android.content.ComponentName
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import java.io.File
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -79,6 +85,88 @@ class MainActivity : FlutterActivity() {
                     result.error("unavailable", "Display mode unavailable", null)
                 }
             }
+        // Rest-timer music disc: current track from the media session
+        // (needs the user to grant notification access; see
+        // MediaNotificationListener). Display-only, nothing stored.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "forge/media")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "state" -> result.success(mediaState())
+                        "toggle" -> {
+                            if (MediaNotificationListener.instance?.toggle() != true) {
+                                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                            }
+                            result.success(null)
+                        }
+                        "next" -> {
+                            if (MediaNotificationListener.instance?.next() != true) {
+                                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                            }
+                            result.success(null)
+                        }
+                        "openAccessSettings" -> {
+                            openNotificationAccessSettings()
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("unavailable", "Media session unavailable", null)
+                }
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "forge/media/events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    MediaNotificationListener.eventSink = events
+                    events?.success(mediaState())
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    MediaNotificationListener.eventSink = null
+                }
+            })
+    }
+
+    private fun mediaState(): Map<String, Any?> {
+        val granted = NotificationManagerCompat
+            .getEnabledListenerPackages(this)
+            .contains(packageName)
+        if (!granted) {
+            return mapOf("accessGranted" to false, "playing" to false)
+        }
+        return MediaNotificationListener.lastState + ("accessGranted" to true)
+    }
+
+    private fun dispatchMediaKey(keyCode: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private fun openNotificationAccessSettings() {
+        // Android 11+ can deep-link straight to FORGE's own toggle.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val component =
+                    ComponentName(this, MediaNotificationListener::class.java)
+                startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(
+                            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            component.flattenToString()
+                        )
+                )
+                return
+            } catch (_: Exception) {
+                // Fall through to the general list.
+            }
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun maxRefreshRate(): Float {

@@ -1,5 +1,41 @@
 # Progress
 
+## 2026-12-28 — Rest timer music disc: spinning vinyl + real track (local)
+
+- Andrew's video: a vinyl record spinning beside the album art
+  while music plays; he wants that cool feature in FORGE and
+  confirmed the design: small disc by the rest-timer pill, turns
+  while resting, with notification access to read the real song.
+- Android: `MediaNotificationListener` (NotificationListenerService,
+  manifest-declared with BIND_NOTIFICATION_LISTENER_SERVICE) reads
+  the active media session — title, artist, album art (downscaled
+  PNG), playing state — and pushes changes over
+  `forge/media/events`; `forge/media` MethodChannel serves state,
+  toggle/next (MediaController transport controls, media-key
+  fallback), and opens the system notification-access settings
+  (deep link to FORGE's own toggle on Android 11+). Display-only:
+  nothing stored or uploaded, no listening history.
+- Flutter: vinyl disc (grooves, art label, spindle hole) at the
+  left of the rest pill, turning slowly while resting and music
+  plays; stops when either pauses; reduce-animation keeps it
+  still. Tap = play/pause, long-press = next track. Song name in
+  the pill when width allows, always in the expanded controls.
+  Before access is granted the disc turns decoratively and tapping
+  it (or the expanded prompt) opens the system setting; returning
+  to the app re-reads the grant. Settings > Appearance > Music:
+  disc on/off (`music_disc` preference) + notification-access row.
+  Web/iOS: disc hidden, no errors.
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 295/295 passed (286 baseline +9 music_disc tests:
+  parse, channel calls, unsupported no-op, stream push, spin/still,
+  reduce-animation, granted tap/hold, access prompt, preference
+  off; rest pill 320px/1.6x still fits). No DB schema/workflow/
+  binary change. Not pushed/committed. Device check pending
+  (only Andrew's phone can verify): grant flow, real track/art
+  from his music app, tap/hold control, disc feel mid-workout.
+  Kotlin not compile-verified locally (no Android SDK here); CI
+  build is the first native compile.
+
 ## 2026-12-28 — Rest timer: notification-style pill (local)
 
 - Andrew's screenshot: the RESTING card (36px clock, preset chips,
