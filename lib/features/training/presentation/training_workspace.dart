@@ -817,7 +817,7 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 96),
               sliver: _StudioLibrary(
                 items: catalog!,
                 days: templates,

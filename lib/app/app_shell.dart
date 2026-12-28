@@ -112,13 +112,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final dark = theme.brightness == Brightness.dark;
     final glass = widget.liquidGlass && !widget.reduceBlur;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    // Compact floating capsule (Apple Music scale): ~56dp at the
+    // Compact floating capsule (Apple Music scale): ~50dp at the
     // standard text size, growing only as the label itself scales so
     // large-text users keep a readable, tappable bar without it
     // ballooning. Each slot stays well above the 44dp touch minimum.
-    final labelHeight = MediaQuery.textScalerOf(context).scale(10) * 1.15;
-    final height = (44.5 + labelHeight).clamp(56.0, 84.0).toDouble();
-    final margin = availableWidth < 360 ? 14.0 : 20.0;
+    final labelHeight = MediaQuery.textScalerOf(context).scale(9.5) * 1.15;
+    // Visual height shrinks one notch; slots still clear 44dp touch.
+    final height = (39.5 + labelHeight).clamp(50.0, 76.0).toDouble();
+    final margin = availableWidth < 360 ? 16.0 : 24.0;
     final radius = BorderRadius.circular(999);
     // Apple Music-style liquid glass: strong blur plus a saturation
     // boost so scrolling content bleeds its colour through the bar,
@@ -169,11 +170,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         : null;
 
     return SafeArea(
-      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 12),
+      minimum: EdgeInsets.fromLTRB(margin, 0, margin, 10),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
+          constraints: const BoxConstraints(maxWidth: 340),
           child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -214,7 +215,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     child: SizedBox(
                       height: height,
                       child: Padding(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(3),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final slotWidth =
@@ -313,7 +314,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                   children: [
                                                     Icon(
                                                       item.icon,
-                                                      size: 22,
+                                                      size: 20,
                                                       color: index == selected
                                                           ? colors.primary
                                                           : colors.onSurface
@@ -341,7 +342,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                             ]
                                                           : null,
                                                     ),
-                                                    const SizedBox(height: 2),
+                                                    const SizedBox(height: 1),
                                                     Padding(
                                                       padding:
                                                           const EdgeInsets.symmetric(
@@ -355,7 +356,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                         style: TextStyle(
-                                                          fontSize: 10,
+                                                          fontSize: 9.5,
                                                           height: 1.15,
                                                           letterSpacing: .1,
                                                           fontWeight:
@@ -458,9 +459,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         data: mq.copyWith(
                           padding: mq.padding.copyWith(
                             // Scaffold already adds the floating bar's
-                            // height + lift (~68) to the body padding;
+                            // height + lift (~60) to the body padding;
                             // add only breathing room so content clears
-                            // the capsule with ~84 total, not double.
+                            // the capsule with ~76 total, not double.
                             bottom: floating
                                 ? mq.padding.bottom + 16
                                 : mq.padding.bottom,

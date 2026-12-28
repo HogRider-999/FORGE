@@ -6,7 +6,7 @@ class ForgeTheme {
   static const lime = Color(0xffa3e635);
 
   /// Single card/panel radius used app-wide (ForgePanel included).
-  static const radius = BorderRadius.all(Radius.circular(18));
+  static const radius = BorderRadius.all(Radius.circular(16));
 
   static ThemeData make(
     Brightness brightness, {
@@ -39,7 +39,7 @@ class ForgeTheme {
         );
     final shape = RoundedRectangleBorder(borderRadius: radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(12),
     );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -64,49 +64,49 @@ class ForgeTheme {
       textTheme: type.copyWith(
         displaySmall: type.displaySmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 32,
+          fontSize: 28,
           fontWeight: FontWeight.w700,
           letterSpacing: -1,
           height: 1.05,
         ),
         headlineSmall: type.headlineSmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 23,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.6,
         ),
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 25,
+          fontSize: 22,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
         ),
         titleLarge: type.titleLarge?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 19,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
         titleMedium: type.titleMedium?.copyWith(
-          fontSize: 17,
+          fontSize: 15.5,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.3,
         ),
         titleSmall: type.titleSmall?.copyWith(
-          fontSize: 15,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
         ),
-        bodyLarge: type.bodyLarge?.copyWith(fontSize: 16, height: 1.35),
+        bodyLarge: type.bodyLarge?.copyWith(fontSize: 15, height: 1.3),
         bodyMedium: type.bodyMedium?.copyWith(
           fontSize: 14,
-          height: 1.35,
+          height: 1.3,
           letterSpacing: -0.1,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
         bodySmall: type.bodySmall?.copyWith(
-          fontSize: 12.5,
-          height: 1.35,
+          fontSize: 12,
+          height: 1.3,
           color: muted,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
@@ -115,7 +115,7 @@ class ForgeTheme {
           letterSpacing: -0.1,
         ),
         labelMedium: type.labelMedium?.copyWith(
-          fontSize: 12.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
         labelSmall: type.labelSmall?.copyWith(
@@ -132,7 +132,7 @@ class ForgeTheme {
         centerTitle: false,
         titleTextStyle: type.titleLarge?.copyWith(
           color: ink,
-          fontSize: 19,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
@@ -140,12 +140,12 @@ class ForgeTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: panel,
-        height: 58,
+        height: 52,
         indicatorColor: line,
         indicatorShape: shape,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 22,
+            size: 20,
             color: states.contains(WidgetState.selected) ? accent : muted,
           ),
         ),
@@ -153,7 +153,7 @@ class ForgeTheme {
           (states) => TextStyle(
             fontFamily: family,
             fontFamilyFallback: fallback,
-            fontSize: 10.5,
+            fontSize: 10,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
                 : FontWeight.w500,
@@ -170,7 +170,7 @@ class ForgeTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 50),
+          minimumSize: const Size(44, 46),
           shape: buttonShape,
           overlayColor: Colors.transparent,
           backgroundColor: lime,
@@ -180,14 +180,14 @@ class ForgeTheme {
           textStyle: TextStyle(
             fontFamily: family,
             fontFamilyFallback: fallback,
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(44, 44),
           overlayColor: Colors.transparent,
           foregroundColor: ink,
           shape: buttonShape,
@@ -204,7 +204,7 @@ class ForgeTheme {
           textStyle: TextStyle(
             fontFamily: family,
             fontFamilyFallback: fallback,
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -220,10 +220,10 @@ class ForgeTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
-        constraints: const BoxConstraints(minHeight: 50),
+        constraints: const BoxConstraints(minHeight: 46),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
+          horizontal: 12,
+          vertical: 11,
         ),
         border: border,
         enabledBorder: border,
@@ -263,14 +263,14 @@ class ForgeTheme {
           color: accent,
           fontWeight: FontWeight.w600,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         showCheckmark: false,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: accent,
         linearTrackColor: line,
         circularTrackColor: line,
-        linearMinHeight: 5,
+        linearMinHeight: 4,
         borderRadius: BorderRadius.circular(999),
       ),
       switchTheme: SwitchThemeData(
@@ -304,7 +304,7 @@ class ForgeTheme {
         collapsedShape: Border(),
       ),
       listTileTheme: ListTileThemeData(
-        minTileHeight: 50,
+        minTileHeight: 46,
         tileColor: Colors.transparent,
         selectedTileColor: Colors.transparent,
         iconColor: muted,
@@ -314,7 +314,7 @@ class ForgeTheme {
           fontWeight: FontWeight.w500,
         ),
         subtitleTextStyle: type.bodySmall?.copyWith(color: muted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -323,7 +323,7 @@ class ForgeTheme {
         showDragHandle: true,
         dragHandleColor: muted,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -396,7 +396,7 @@ class ForgeTheme {
         elevation: 6,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         // Float above the bottom navigation / primary action button.
-        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
+        insetPadding: const EdgeInsets.fromLTRB(14, 8, 14, 76),
       ),
     );
   }

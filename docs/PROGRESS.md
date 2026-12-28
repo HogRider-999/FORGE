@@ -1,5 +1,31 @@
 # Progress
 
+## 2026-12-28 — One size smaller overall (local)
+
+- Andrew on the design-overhaul build: "我說的是在原本的基礎上再小"
+  — shrink everything one more notch on top of the previous pass,
+  same information, touch targets still >=44dp.
+- Nav: 56->~50dp tall, max width 380->340, margins 20->24
+  (16 under 360px), lift 12->10, icon 22->20, label 10->9.5;
+  slots still clear 44dp. Content bottom padding ~84->~76,
+  page list bottom padding 112->96.
+- Today: page padding 16/14->14/10, header 22->19, greeting
+  13.5->12.5, avatar r20->17; cards radius 18->16, body padding
+  14/12->12/10, card gap 8->6, card title 14->13, main numbers
+  weight 22->19 / training 21->18 / kcal 26->22 / sleep 21->18,
+  macro values 13, progress bars 5->4, moon badge 38->32,
+  sleep bars capped 40->32, buttons 46-48->44.
+- Global theme one notch: display 32->28, headlines 23/25->20/22,
+  titles 19/17/15->17/15.5/14, bodyLarge 16->15, bodySmall
+  12.5->12 (bodyMedium stays 14: at 13.5 the PhaseGraph legend
+  row overflows 320px/1.6x, measured), radius 18->16, filled
+  button 50->46, outlined 48->44, input min 50->46, list tile
+  50->46, chip padding 10/6->8/4, ForgePanel padding 14->12.
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 348/348 passed. Not pushed/committed; no
+  schema/workflow/binary changes. Device check: Today fits one
+  screen with breathing room at his text size, nav feel.
+
 ## 2026-12-28 — Design overhaul: small transparent nav, compact expandable cards, nutrition donut/bars (local)
 
 - Andrew's Today screenshot: navigation bar "又大又醜，還是實心的"

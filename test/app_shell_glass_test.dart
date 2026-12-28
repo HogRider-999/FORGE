@@ -58,7 +58,7 @@ void main() {
     final screen = tester.getSize(find.byType(Scaffold));
     expect(nav.left, greaterThanOrEqualTo(10));
     expect(screen.width - nav.right, greaterThanOrEqualTo(10));
-    expect(screen.height - nav.bottom, greaterThanOrEqualTo(12));
+    expect(screen.height - nav.bottom, greaterThanOrEqualTo(10));
     // Selected tab sits on its own capsule inside the bar.
     expect(find.byKey(const ValueKey('forge-nav-indicator')), findsOneWidget);
   });
@@ -99,14 +99,14 @@ void main() {
     await tester.pumpWidget(shell(onBottomPadding: (v) => bottomPadding = v));
     final nav = tester.getRect(find.byType(BackdropFilter));
     // One size smaller than the old ~70dp bar, capped width, floating.
-    expect(nav.height, lessThanOrEqualTo(62));
-    expect(nav.height, greaterThanOrEqualTo(52));
-    expect(nav.width, lessThanOrEqualTo(380));
+    expect(nav.height, lessThanOrEqualTo(56));
+    expect(nav.height, greaterThanOrEqualTo(50));
+    expect(nav.width, lessThanOrEqualTo(340));
     expect(nav.left, greaterThanOrEqualTo(18));
     expect(390 - nav.right, greaterThanOrEqualTo(18));
-    expect(844 - nav.bottom, greaterThanOrEqualTo(12));
+    expect(844 - nav.bottom, greaterThanOrEqualTo(10));
     // Content padding tracks the compact bar, no oversized dead space.
-    expect(bottomPadding, 84);
+    expect(bottomPadding, closeTo(76.4, .1));
     // First gradient in the bar is the glass tint: barely-there alpha
     // so blurred content actually shows through.
     final gradients = tester
@@ -127,8 +127,8 @@ void main() {
       expect(color.g, color.b);
     }
     // Small icon/label, but each slot still clears 44dp touch height.
-    expect(tester.widget<Icon>(find.byIcon(Icons.home_outlined)).size, 22);
-    expect(tester.widget<Text>(find.text('Home')).style?.fontSize, 10);
+    expect(tester.widget<Icon>(find.byIcon(Icons.home_outlined)).size, 20);
+    expect(tester.widget<Text>(find.text('Home')).style?.fontSize, 9.5);
     expect(
       tester.getSize(find.byType(InkWell).first).height,
       greaterThanOrEqualTo(44),
@@ -143,8 +143,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(shell(textScale: 1.6));
     final nav = tester.getRect(find.byType(BackdropFilter));
-    expect(nav.height, greaterThan(56));
-    expect(nav.height, lessThanOrEqualTo(72));
+    expect(nav.height, greaterThan(50));
+    expect(nav.height, lessThanOrEqualTo(62));
     expect(tester.takeException(), isNull);
   });
 
@@ -160,7 +160,7 @@ void main() {
     ]) {
       await tester.pumpWidget(variant);
       final nav = tester.getRect(find.byType(BackdropFilter));
-      expect(nav.height, lessThanOrEqualTo(62));
+      expect(nav.height, lessThanOrEqualTo(56));
       expect(nav.left, greaterThanOrEqualTo(18));
       final solid = ThemeData(brightness: Brightness.dark)
           .colorScheme

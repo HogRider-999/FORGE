@@ -14,14 +14,14 @@ void main() {
         theme.textButtonTheme.style?.minimumSize?.resolve({}),
         const Size(44, 44),
       );
-      expect(theme.listTileTheme.minTileHeight, greaterThanOrEqualTo(48));
+      expect(theme.listTileTheme.minTileHeight, greaterThanOrEqualTo(44));
       expect(
         theme.textTheme.bodySmall?.fontFeatures,
         contains(const FontFeature.tabularFigures()),
       );
       expect(
         theme.inputDecorationTheme.constraints?.minHeight,
-        greaterThanOrEqualTo(48),
+        greaterThanOrEqualTo(44),
       );
     });
   }

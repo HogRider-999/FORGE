@@ -755,11 +755,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     }) {
       final open = cardOpen(id);
       return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: 6),
         child: Material(
           color: c.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               color: accent
                   ? c.primary.withValues(alpha: .4)
@@ -781,7 +781,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   highlightColor: Colors.transparent,
                   onTap: () => toggleCard(id),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 2, 8, 0),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
                     child: Row(
                       children: [
                         Expanded(
@@ -790,14 +790,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         ?headerAction,
                         SizedBox(
-                          width: 36,
+                          width: 32,
                           height: 44,
                           child: AnimatedRotation(
                             turns: open ? .5 : 0,
@@ -807,7 +807,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             curve: Curves.easeOutCubic,
                             child: Icon(
                               Icons.expand_more,
-                              size: 20,
+                              size: 18,
                               color: c.onSurfaceVariant,
                             ),
                           ),
@@ -822,7 +822,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 highlightColor: Colors.transparent,
                 onTap: tap,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -837,14 +837,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             ? Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
                                   Divider(
                                     height: 1,
                                     color: c.outlineVariant.withValues(
                                       alpha: .6,
                                     ),
                                   ),
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
                                   ...detail,
                                 ],
                               )
@@ -863,7 +863,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
     // One quiet detail row: name left, value right, tabular figures.
     Widget detailRow(String name, String value, {bool muted = false}) =>
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
               Expanded(
@@ -871,7 +871,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: muted ? small : const TextStyle(fontSize: 13.5),
+                  style: muted ? small : const TextStyle(fontSize: 12.5),
                 ),
               ),
               const SizedBox(width: 10),
@@ -880,7 +880,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   value,
                   textAlign: TextAlign.end,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: muted ? c.onSurfaceVariant : null,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -896,7 +896,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 112),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
             children: [
               _Entrance(
                 index: 0,
@@ -915,14 +915,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: c.onSurfaceVariant,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             t('Today', '今天'),
                             style: const TextStyle(
-                              fontSize: 22,
+                              fontSize: 19,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -1,
                               height: 1.05,
@@ -931,11 +931,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ],
                       ),
                     ),
-                    ProfileAvatar(database: widget.database, radius: 20),
+                    ProfileAvatar(database: widget.database, radius: 17),
                     const SizedBox(width: 4),
                     IconButton(
                       tooltip: t('Settings', '設定'),
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: const Icon(Icons.settings_outlined, size: 20),
                       onPressed: () async {
                         await widget.openSettings();
                         if (mounted) setState(() {});
@@ -944,7 +944,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               _Entrance(
                 index: 1,
                 child: card(
@@ -964,7 +964,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? t('Log weight', '記錄體重')
                                     : '${number(kg)} kg',
                                 style: const TextStyle(
-                                  fontSize: 22,
+                                  fontSize: 19,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -.8,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -985,13 +985,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
                           onPressed: () => weight(repo, day, kg),
                           icon: Icon(
                             kg == null ? Icons.add : Icons.edit_outlined,
-                            size: 16,
+                            size: 15,
                           ),
                           label: Text(
                             kg == null ? t('Log', '記錄') : t('Update', '修改'),
@@ -1063,7 +1063,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     if (finishedToday != null)
                       Row(
                         children: [
-                          Icon(Icons.check_circle, color: c.primary, size: 20),
+                          Icon(Icons.check_circle, color: c.primary, size: 17),
                           const SizedBox(width: 6),
                           Text(
                             t('Completed today', '今日已完成'),
@@ -1088,7 +1088,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 ? s.restDay
                                 : t('Choose a workout', '選擇訓練')),
                       style: const TextStyle(
-                        fontSize: 21,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -.8,
                         fontFeatures: [FontFeature.tabularFigures()],
@@ -1109,11 +1109,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       const SizedBox(height: 4),
                       Text(nextHint, style: small),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     if (finishedToday != null)
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 46),
+                          minimumSize: const Size(0, 44),
                         ),
                         onPressed: opening ? null : choose,
                         icon: const Icon(Icons.play_arrow_rounded),
@@ -1122,7 +1122,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     else ...[
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
+                          minimumSize: const Size(0, 44),
                         ),
                         onPressed: opening ? null : startWorkout,
                         icon: const Icon(Icons.play_arrow_rounded),
@@ -1228,7 +1228,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             TextSpan(
                               text: number(total.kcal),
                               style: const TextStyle(
-                                fontSize: 26,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -.8,
                                 fontFeatures: [FontFeature.tabularFigures()],
@@ -1261,7 +1261,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 color: target.kcal - total.kcal >= 0
                                     ? c.primary
                                     : c.error,
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -1272,7 +1272,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                     if (target != null && target.kcal > 0) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       TweenAnimationBuilder<double>(
                         tween: Tween(
                           begin: 0,
@@ -1286,7 +1286,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         curve: Curves.easeOutCubic,
                         builder: (_, v, _) => LinearProgressIndicator(
                           value: v,
-                          minHeight: 5,
+                          minHeight: 4,
                           color: total.kcal > target.kcal ? c.error : c.primary,
                           backgroundColor: c.outlineVariant.withValues(
                             alpha: .55,
@@ -1295,7 +1295,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         for (final (mi, m) in [
@@ -1305,7 +1305,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ].indexed)
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.only(right: 6),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -1337,15 +1337,16 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                         ? '${number(m.$2)} g'
                                         : '${number(m.$2)} / ${number(m.$3!)} g',
                                     style: const TextStyle(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                       fontFeatures: [
                                         FontFeature.tabularFigures(),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(height: 5),
+                                  const SizedBox(height: 4),
                                   LinearProgressIndicator(
-                                    minHeight: 5,
+                                    minHeight: 4,
                                     value: (m.$3 ?? 0) <= 0
                                         ? 0
                                         : (m.$2 / m.$3!)
@@ -1362,13 +1363,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                     if (target == null) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 46),
+                          minimumSize: const Size(0, 44),
                         ),
                         onPressed: () => nutrition('wizard'),
-                        icon: const Icon(Icons.flag_outlined, size: 17),
+                        icon: const Icon(Icons.flag_outlined, size: 16),
                         label: Text(s.setTargetsPrompt),
                       ),
                     ],
@@ -1386,11 +1387,11 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       target: target,
                       display: nutritionDisplayOf(db),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
                       t('Meals', '餐別'),
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1422,8 +1423,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     Row(
                       children: [
                         Container(
-                          width: 38,
-                          height: 38,
+                          width: 32,
+                          height: 32,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color:
@@ -1437,10 +1438,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             color: theme.brightness == Brightness.dark
                                 ? const Color(0xffb7a8ff)
                                 : const Color(0xff6d28d9),
-                            size: 21,
+                            size: 18,
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1452,7 +1453,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? '—'
                                     : '${mins ~/ 60} h ${mins % 60} min',
                                 style: const TextStyle(
-                                  fontSize: 21,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -.5,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -1476,8 +1477,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         const SizedBox(width: 6),
                         SizedBox(
                           width: MediaQuery.textScalerOf(context).scale(1) > 1.3
-                              ? 84
-                              : 110,
+                              ? 76
+                              : 96,
                           child: ExcludeSemantics(
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1498,10 +1499,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                                     )
                                                     ? 12
                                                     : 3)
-                                              : (h * 3.8)
-                                                    .clamp(3.0, 40.0)
+                                              : (h * 3.2)
+                                                    .clamp(3.0, 32.0)
                                                     .toDouble(),
-                                          width: 9,
+                                          width: 8,
                                           decoration: BoxDecoration(
                                             color: h == null
                                                 ? (skippedNights.contains(
@@ -1519,7 +1520,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(height: 5),
+                                        const SizedBox(height: 4),
                                         FittedBox(
                                           child: Text(
                                             local.narrowWeekdays[days[i]
@@ -1552,10 +1553,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                       ],
                     ),
                     if (mins != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       LinearProgressIndicator(
                         value: (mins / 480).clamp(0.0, 1.0),
-                        minHeight: 5,
+                        minHeight: 4,
                         color: theme.brightness == Brightness.dark
                             ? const Color(0xff8b7cf6)
                             : const Color(0xff6d28d9),
@@ -1564,7 +1565,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                         borderRadius: BorderRadius.circular(99),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Text(
                         t(
                           '${(mins / 480 * 100).round()}% of 8h goal',

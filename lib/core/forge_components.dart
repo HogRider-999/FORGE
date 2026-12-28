@@ -9,7 +9,7 @@ class ForgePanel extends StatelessWidget {
   const ForgePanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(12),
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
