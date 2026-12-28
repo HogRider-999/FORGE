@@ -131,6 +131,10 @@ void main() {
     await tester.pumpWidget(_harness(WorkoutPage(database: db)));
     await tester.pump();
     expect(find.textContaining('First workout?'), findsOneWidget);
+    // Timer is a slim pill now; vibrate lives in the expanded controls.
+    expect(find.widgetWithText(FilterChip, 'Vibrate'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rest_expand')));
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(FilterChip, 'Vibrate'), findsOneWidget);
     expect(db.preference('haptic_enabled'), isNot('false'));
 

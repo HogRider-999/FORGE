@@ -108,6 +108,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
   late WorkoutView view;
   int focusIndex = 0;
   int focusSetIndex = 0;
+
+  /// Rest timer shows as a slim pill; full controls expand on tap.
+  /// Collapses again once the timer ends or is dismissed.
+  bool restExpanded = false;
   Timer? refreshTimer;
   Timer? expiry;
   DateTime? tracked;
@@ -186,6 +190,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _changed() {
     _syncNote();
     watchRest();
+    if (noteSession == null || controller.restRemaining(noteSession!) == null) {
+      restExpanded = false;
+    }
     if (mounted) setState(() {});
   }
 
@@ -1777,6 +1784,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   Widget _restBar(String id, String clock, int ms, int target) {
     final paused = controller.restPaused(id);
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     void act(VoidCallback change) {
       if (noteSession == id &&
           (controller.restRemaining(id)?.inMilliseconds ?? 0) > 0) {
@@ -1784,35 +1792,24 @@ class _WorkoutPageState extends State<WorkoutPage> {
       }
     }
 
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // The rest timer is the one thing read at arm's length between sets,
-    // so it gets a raised glass card and a clock big enough to glance at.
+    // Notification-style pill: one slim row (time, progress, pause,
+    // +10s, dismiss) so the exercise list stays visible between sets.
+    // Full controls (presets, -10s, reset, vibrate) expand on tap.
+    final radius = BorderRadius.circular(restExpanded ? 20 : 999);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
       child: Container(
+        key: const ValueKey('rest_pill'),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              colors.primary.withValues(alpha: dark ? .16 : .12),
-              colors.primary.withValues(alpha: dark ? .05 : .04),
-            ],
+          color: Color.alphaBlend(
+            colors.primary.withValues(alpha: dark ? .14 : .10),
+            colors.surface,
           ),
-          border: Border.all(color: colors.primary.withValues(alpha: .38)),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: dark
-              ? [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: .10),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
+          border: Border.all(color: colors.primary.withValues(alpha: .35)),
+          borderRadius: radius,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: radius,
           child: Material(
             color: Colors.transparent,
             child: Column(
@@ -1822,82 +1819,99 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   children: [
                     Expanded(
                       child: InkWell(
-                        key: const ValueKey('rest_extend'),
+                        key: const ValueKey('rest_expand'),
                         splashColor: Colors.transparent,
                         highlightColor: Colors.transparent,
-                        onTap: () => act(() => controller.adjustRest(id, 10)),
-                        onLongPress: () =>
-                            act(() => controller.adjustRest(id, 60)),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                paused
-                                    ? tr(context, 'PAUSED', '已暫停')
-                                    : tr(context, 'RESTING', '休息中'),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.6,
+                        onTap: () =>
+                            setState(() => restExpanded = !restExpanded),
+                        child: Semantics(
+                          button: true,
+                          label: tr(context, 'Rest timer options', '休息計時選項'),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.timer_outlined,
                                   color: colors.primary,
+                                  size: 18,
                                 ),
-                              ),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.timer_outlined,
-                                      color: colors.primary,
-                                      size: 24,
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Text(
-                                      clock,
-                                      style: TextStyle(
-                                        fontSize: 36,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -1,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                        color: colors.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: colors.primary.withValues(
-                                          alpha: .14,
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          clock,
+                                          style: TextStyle(
+                                            fontSize: 22,
+                                            height: 1.1,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -.5,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                            color: colors.primary,
+                                          ),
                                         ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          paused
+                                              ? tr(context, 'PAUSED', '已暫停')
+                                              : tr(context, 'RESTING', '休息中'),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 1.4,
+                                            color: colors.primary,
+                                          ),
                                         ),
-                                      ),
-                                      child: Text(
-                                        '+10s',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.primary,
-                                        ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                tr(context, 'Hold +1 min', '長按 +1 分鐘'),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
+                                AnimatedRotation(
+                                  turns: restExpanded ? .5 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: Icon(
+                                    Icons.expand_more,
+                                    size: 18,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      key: const ValueKey('rest_extend'),
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => act(() => controller.adjustRest(id, 10)),
+                      onLongPress: () =>
+                          act(() => controller.adjustRest(id, 60)),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 52,
+                          minHeight: 44,
+                        ),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: colors.primary.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '+10s',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: colors.primary,
                           ),
                         ),
                       ),
@@ -1906,6 +1920,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       tooltip: paused
                           ? tr(context, 'Resume', '繼續')
                           : tr(context, 'Pause', '暫停'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => act(
                         () => paused
                             ? controller.resumeRest(id)
@@ -1913,82 +1928,106 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ),
                       icon: Icon(
                         paused ? Icons.play_arrow_rounded : Icons.pause,
+                        size: 22,
                       ),
-                    ),
-                    IconButton(
-                      tooltip: tr(context, 'Reset', '重設'),
-                      onPressed: () => act(() => controller.resetRest(id)),
-                      icon: const Icon(Icons.replay),
                     ),
                     IconButton(
                       tooltip: ForgeStrings.of(context).cancelRest,
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => act(controller.dismissRest),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close, size: 20),
                     ),
+                    const SizedBox(width: 2),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final preset in const [60, 90, 120, 180])
-                        ActionChip(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 11,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: restExpanded
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              for (final preset in const [60, 90, 120, 180])
+                                ActionChip(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 11,
+                                  ),
+                                  label: Text(
+                                    preset < 120
+                                        ? '${preset}s'
+                                        : '${preset ~/ 60} min',
+                                  ),
+                                  onPressed: () => act(
+                                    () => controller.adjustRest(
+                                      id,
+                                      preset - (ms + 999) ~/ 1000,
+                                    ),
+                                  ),
+                                ),
+                              ActionChip(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 11,
+                                ),
+                                label: const Text('−10s'),
+                                onPressed: () =>
+                                    act(() => controller.adjustRest(id, -10)),
+                              ),
+                              ActionChip(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 11,
+                                ),
+                                avatar: const Icon(Icons.replay, size: 16),
+                                label: Text(tr(context, 'Reset', '重設')),
+                                onPressed: () =>
+                                    act(() => controller.resetRest(id)),
+                              ),
+                              // The end-of-rest buzz toggle lives with the
+                              // timer controls, not only buried in Settings.
+                              FilterChip(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 11,
+                                ),
+                                avatar: const Icon(Icons.vibration, size: 16),
+                                label: Text(tr(context, 'Vibrate', '震動提醒')),
+                                selected:
+                                    widget.database.preference(
+                                      'haptic_enabled',
+                                    ) !=
+                                    'false',
+                                onSelected: (on) => setState(
+                                  () => widget.database.setPreference(
+                                    'haptic_enabled',
+                                    on ? 'true' : 'false',
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                tr(
+                                  context,
+                                  'Hold +10s for +1 min',
+                                  '長按 +10s 加 1 分鐘',
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
-                          label: Text(
-                            preset < 120 ? '${preset}s' : '${preset ~/ 60} min',
-                          ),
-                          onPressed: () => act(
-                            () => controller.adjustRest(
-                              id,
-                              preset - (ms + 999) ~/ 1000,
-                            ),
-                          ),
-                        ),
-                      ActionChip(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 11,
-                        ),
-                        label: const Text('−10s'),
-                        onPressed: () =>
-                            act(() => controller.adjustRest(id, -10)),
-                      ),
-                      // The end-of-rest buzz toggle lives here, where beginners
-                      // actually look for it, not only buried in Settings.
-                      FilterChip(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 11,
-                        ),
-                        avatar: const Icon(Icons.vibration, size: 16),
-                        label: Text(tr(context, 'Vibrate', '震動提醒')),
-                        selected:
-                            widget.database.preference('haptic_enabled') !=
-                            'false',
-                        onSelected: (on) => setState(
-                          () => widget.database.setPreference(
-                            'haptic_enabled',
-                            on ? 'true' : 'false',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 if (target > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
-                    child: LinearProgressIndicator(
-                      value: (ms / target).clamp(0.0, 1.0).toDouble(),
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+                  LinearProgressIndicator(
+                    value: (ms / target).clamp(0.0, 1.0).toDouble(),
+                    minHeight: 3,
+                    backgroundColor: colors.primary.withValues(alpha: .15),
                   ),
               ],
             ),

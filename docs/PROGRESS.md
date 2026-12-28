@@ -1,5 +1,26 @@
 # Progress
 
+## 2026-12-28 — Rest timer: notification-style pill (local)
+
+- Andrew's screenshot: the RESTING card (36px clock, preset chips,
+  −10s, Vibrate all expanded) took half the screen mid-workout.
+  「這東西有點大，計時器的，小一點，變得像通知那樣」.
+- Rest timer is now a slim pill, one row: timer icon, 22px tabular
+  clock + RESTING/PAUSED label, chevron, +10s (tap; long-press +1
+  min, unchanged), pause/resume, dismiss; 3px progress bar along
+  the pill's bottom edge. Tapping the pill body expands the full
+  controls (60s/90s/2 min/3 min presets, −10s, Reset, Vibrate
+  toggle, hold hint) with an AnimatedSize; tapping again collapses.
+  Collapses automatically when the timer ends or is dismissed.
+  End-of-rest haptic unchanged. Bilingual, dark/light, fits
+  320px at 1.6x text.
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 286/286 passed (284 baseline +2 new
+  rest_timer_pill tests: collapsed height/expand/preset/dismiss,
+  320px/1.6x light; beginner_polish vibrate test updated to expand
+  first). No schema/workflow/binary change. Not pushed/committed;
+  device check: pill feel mid-workout, expand tap target.
+
 ## 2026-12-28 — Phase plan: new plan overwrites overlapping old plan (local)
 
 - Andrew's screenshot: nutrition plan editor step 2/4, start
