@@ -109,9 +109,10 @@ void main() {
     expect(844 - nav.bottom, greaterThanOrEqualTo(10));
     // Content padding tracks the compact bar, no oversized dead space.
     expect(bottomPadding, closeTo(76.4, .1));
-    // First gradient in the bar is the glass tint: only the top
-    // specular edge catches light; the body is nearly clear so
-    // blurred content actually shows through.
+    // First gradient in the bar is the glass tint: the top specular
+    // edge catches the most light and the body stays translucent, but
+    // the sheen is strong enough to read as glass even over a black
+    // page (a near-zero tint read as a solid bar).
     final gradients = tester
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
         .map((d) => d.decoration)
@@ -120,9 +121,9 @@ void main() {
         .whereType<LinearGradient>()
         .toList();
     expect(gradients, isNotEmpty);
-    expect(gradients.first.colors.first.a, lessThanOrEqualTo(.17));
+    expect(gradients.first.colors.first.a, inInclusiveRange(.2, .32));
     for (final color in gradients.first.colors.skip(1)) {
-      expect(color.a, lessThanOrEqualTo(.04));
+      expect(color.a, lessThanOrEqualTo(.11));
     }
     // No lime block: the selected capsule gradient is neutral white.
     final capsule = gradients.last;

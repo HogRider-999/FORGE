@@ -1,5 +1,44 @@
 # Progress
 
+## 2026-12-29 — Font size restored, cards cut down, glass made visible (local)
+
+- Andrew on the smaller-everything build: bar effect invisible,
+  nothing looked changed, font back to the previous size — the
+  CARD shrinks, not the text. Per card: training cut in half at
+  the Start workout button; nutrition donut means no bars and no
+  duplicated info, expanded shows other details, collapsed shows
+  what is seen now; sleep unchanged except text size.
+- Type scale restored to the pre-shrink version (display 32,
+  headline 23/25, title 19/17/15, bodyLarge 16, bodySmall 12.5;
+  Today greeting 13.5, Today 22, card titles 14, weight 22,
+  training 21, kcal 26, sleep 21, moon badge/bars back). Card
+  geometry stays compact (padding, gaps, 44dp buttons, ~50dp
+  nav). Sleep design untouched apart from text size.
+- Cards: collapsed faces are the summary only. Weight face is
+  value + Log/Update; Skip and the 7-day list are in the detail,
+  which no longer repeats the face subtitle. Training face ends
+  at the Start button; Choose workout, next-session hint and
+  Skip moved into the detail with the exercise list. Nutrition
+  face shows exactly one macro display — donut ring (84dp,
+  centre = % of kcal target, not a repeat of the kcal total)
+  OR the mini bars, never both; detail is meal subtotals plus
+  set-target/Skip, no second macro copy. Sleep unchanged.
+- Glass bar why invisible: over his mostly-black Today page a
+  near-zero tint blurred black into black, and stale preferences
+  from the buggy appearance toggles could leave liquid_glass
+  off / reduce_blur on. Sheen strengthened (tint top .14+.30b,
+  lift 12+36b, rim alpha .55 dark, capsule .18/.11) so it reads
+  as glass even on black, frost slider unchanged. One-time
+  migration (glass_nav_v2 marker): first launch turns glass on
+  and reduce-blur off once; afterwards his own toggle choices
+  are respected and never overridden.
+- Verification: dart format clean, flutter analyze no issues,
+  flutter test 350/350 passed (349 baseline +1 migration;
+  expandable-card and glass assertions updated). Not
+  pushed/committed; no schema/workflow/binary changes. Device
+  check: glass sheen over black, card heights at his text size,
+  donut face vs bars face.
+
 ## 2026-12-29 — Real glass nav + adjustable frost level (local)
 
 - Andrew: "我想要 navigate bar 有透明感像玻璃一樣" then

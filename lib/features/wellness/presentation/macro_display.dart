@@ -52,11 +52,23 @@ class MacroDisplay extends StatelessWidget {
     required this.total,
     required this.target,
     required this.display,
+    this.donutSize = 104,
+    this.centerText,
+    this.centerSub,
   });
 
   final NutritionTargets total;
   final NutritionTargets? target;
   final NutritionDisplay display;
+
+  /// Ring diameter; Today uses a smaller ring so the card stays compact.
+  final double donutSize;
+
+  /// Optional centre reading replacing the default total kcal, for
+  /// surfaces that already show the kcal total next to the ring (so
+  /// the same number is not printed twice).
+  final String? centerText;
+  final String? centerSub;
 
   List<(String, double, double?)> _macros(BuildContext context) => [
     (tr(context, 'Protein', '蛋白質'), total.protein, target?.protein),
@@ -144,13 +156,13 @@ class MacroDisplay extends StatelessWidget {
     final kcal = [total.protein * 4, total.carbs * 4, total.fat * 9];
     final macroKcal = kcal.fold(0.0, (a, b) => a + b);
     final ring = SizedBox(
-      width: 104,
-      height: 104,
+      width: donutSize,
+      height: donutSize,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CustomPaint(
-            size: const Size(104, 104),
+            size: Size(donutSize, donutSize),
             painter: _DonutPainter(
               shares: macroKcal <= 0
                   ? const [0, 0, 0]
@@ -167,7 +179,7 @@ class MacroDisplay extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _n(total.kcal),
+                  centerText ?? _n(total.kcal),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -177,7 +189,12 @@ class MacroDisplay extends StatelessWidget {
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-                const Text('kcal', style: TextStyle(fontSize: 11)),
+                Text(
+                  centerSub ?? 'kcal',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
               ],
             ),
           ),
@@ -229,7 +246,7 @@ class MacroDisplay extends StatelessWidget {
       builder: (context, constraints) {
         // Narrow card or large text: stack so the legend keeps full
         // width instead of squeezing against the ring.
-        if (constraints.maxWidth < 280 ||
+        if (constraints.maxWidth < donutSize + 176 ||
             MediaQuery.textScalerOf(context).scale(1) > 1.3) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

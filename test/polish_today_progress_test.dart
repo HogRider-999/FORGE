@@ -189,6 +189,8 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('e1RM'));
+    await tester.pump();
     await tester.tap(find.text('e1RM'));
     await tester.pump();
     expect(find.textContaining('e1RM:'), findsOneWidget);

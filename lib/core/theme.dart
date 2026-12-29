@@ -64,40 +64,40 @@ class ForgeTheme {
       textTheme: type.copyWith(
         displaySmall: type.displaySmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 28,
+          fontSize: 32,
           fontWeight: FontWeight.w700,
           letterSpacing: -1,
           height: 1.05,
         ),
         headlineSmall: type.headlineSmall?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 20,
+          fontSize: 23,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.6,
         ),
         headlineMedium: type.headlineMedium?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 22,
+          fontSize: 25,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
         ),
         titleLarge: type.titleLarge?.copyWith(
           fontFeatures: const [FontFeature.tabularFigures()],
-          fontSize: 17,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),
         titleMedium: type.titleMedium?.copyWith(
-          fontSize: 15.5,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.3,
         ),
         titleSmall: type.titleSmall?.copyWith(
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
         ),
-        bodyLarge: type.bodyLarge?.copyWith(fontSize: 15, height: 1.3),
+        bodyLarge: type.bodyLarge?.copyWith(fontSize: 16, height: 1.3),
         bodyMedium: type.bodyMedium?.copyWith(
           fontSize: 14,
           height: 1.3,
@@ -105,7 +105,7 @@ class ForgeTheme {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
         bodySmall: type.bodySmall?.copyWith(
-          fontSize: 12,
+          fontSize: 12.5,
           height: 1.3,
           color: muted,
           fontFeatures: const [FontFeature.tabularFigures()],
@@ -132,7 +132,7 @@ class ForgeTheme {
         centerTitle: false,
         titleTextStyle: type.titleLarge?.copyWith(
           color: ink,
-          fontSize: 17,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.4,
         ),

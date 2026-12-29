@@ -195,6 +195,16 @@ class _ForgeAppState extends State<ForgeApp> {
             .where((m) => m.name == widget.database.preference('theme'))
             .firstOrNull ??
         ThemeMode.dark;
+    // One-time reset for the redesigned glass bar: older builds could
+    // leave liquid_glass off / reduce_blur on from the buggy appearance
+    // toggles, which made the new effect invisible. Turn the glass on
+    // once so it can be seen; after this marker exists, the user's own
+    // toggle choices are respected and never overridden again.
+    if (widget.database.preference('glass_nav_v2') == null) {
+      widget.database.setPreference('glass_nav_v2', '1');
+      widget.database.setPreference('liquid_glass', 'true');
+      widget.database.setPreference('reduce_blur', 'false');
+    }
     liquidGlass = prefBool('liquid_glass', true);
     reduceBlur = prefBool('reduce_blur', false);
     glassBlur =

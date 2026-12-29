@@ -73,14 +73,14 @@ class GlassBarPreview extends StatelessWidget {
                         color: enabled
                             ? Colors.white.withValues(
                                 alpha: dark
-                                    ? .01 + .05 * blur.clamp(0.0, 1.0)
-                                    : .05 + .25 * blur.clamp(0.0, 1.0),
+                                    ? .06 + .16 * blur.clamp(0.0, 1.0)
+                                    : .10 + .30 * blur.clamp(0.0, 1.0),
                               )
                             : theme.colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: Colors.white.withValues(
-                            alpha: dark ? .38 : .70,
+                            alpha: dark ? .55 : .80,
                           ),
                         ),
                       ),
@@ -250,7 +250,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final blur = widget.glassBlur.clamp(0.0, 1.0);
     final saturation = glassSaturation(blur);
     const lumR = 0.2126, lumG = 0.7152, lumB = 0.0722;
-    final lift = dark ? 4 + 26 * blur : 1 + 7 * blur;
+    final lift = dark ? 12 + 36 * blur : 2 + 10 * blur;
     final filter = glass
         ? ui.ImageFilter.compose(
             outer: ui.ColorFilter.matrix(<double>[
@@ -288,14 +288,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             stops: const [0, .18, 1],
             colors: dark
                 ? [
-                    Colors.white.withValues(alpha: .04 + .26 * blur),
-                    Colors.white.withValues(alpha: .005 + .06 * blur),
-                    Colors.white.withValues(alpha: .002 + .02 * blur),
+                    Colors.white.withValues(alpha: .14 + .30 * blur),
+                    Colors.white.withValues(alpha: .05 + .12 * blur),
+                    Colors.white.withValues(alpha: .02 + .05 * blur),
                   ]
                 : [
-                    Colors.white.withValues(alpha: .12 + .48 * blur),
-                    Colors.white.withValues(alpha: .03 + .16 * blur),
-                    Colors.white.withValues(alpha: .01 + .09 * blur),
+                    Colors.white.withValues(alpha: .20 + .48 * blur),
+                    Colors.white.withValues(alpha: .08 + .20 * blur),
+                    Colors.white.withValues(alpha: .03 + .12 * blur),
                   ],
           )
         : null;
@@ -338,7 +338,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       // along the rim, like the reference.
                       border: Border.all(
                         color: glass
-                            ? Colors.white.withValues(alpha: dark ? .38 : .70)
+                            ? Colors.white.withValues(alpha: dark ? .55 : .80)
                             : colors.onSurface.withValues(alpha: .08),
                         width: 1,
                       ),
@@ -378,10 +378,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                               ? dark
                                                     ? [
                                                         Colors.white.withValues(
-                                                          alpha: .10,
+                                                          alpha: .18,
                                                         ),
                                                         Colors.white.withValues(
-                                                          alpha: .07,
+                                                          alpha: .11,
                                                         ),
                                                       ]
                                                     : [

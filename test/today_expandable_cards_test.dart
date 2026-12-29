@@ -127,6 +127,12 @@ void main() {
     // Main numbers are on the faces, details are not built yet.
     expect(find.textContaining('kcal left'), findsOneWidget);
     expect(find.text('Meals'), findsNothing);
+    // Bars mode: the face mini-bars are the only macro display; the
+    // detail area must not repeat them. Training face ends at Start:
+    // Choose workout / Skip wait in the detail area.
+    expect(find.byType(MacroDisplay), findsNothing);
+    expect(find.text('Choose workout'), findsNothing);
+    expect(find.text('Skip'), findsNothing);
     expect(find.text('Bench Press'), findsNothing);
     expect(db.preference('today_card_nutrition_open'), isNull);
 
@@ -142,15 +148,9 @@ void main() {
     expect(find.text('Meals'), findsOneWidget);
     expect(find.text('520 kcal · Protein 42 g'), findsOneWidget);
     expect(find.text('700 kcal · Protein 50 g'), findsOneWidget);
-    // Default display is bars: three progress bars inside MacroDisplay.
-    expect(find.byType(MacroDisplay), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(MacroDisplay),
-        matching: find.byType(LinearProgressIndicator),
-      ),
-      findsNWidgets(3),
-    );
+    // Expanded shows other details (meals), not a second copy of the
+    // macro bars already on the face.
+    expect(find.byType(MacroDisplay), findsNothing);
     expect(db.preference('today_card_nutrition_open'), '1');
 
     await tester.tap(find.text('Nutrition'));
@@ -166,10 +166,11 @@ void main() {
     final db = _seededDb();
     addTearDown(db.close);
     setNutritionDisplay(db, NutritionDisplay.donut);
-    db.setPreference('today_card_nutrition_open', '1');
     await tester.pumpWidget(_harness(_dashboard(db)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // Donut selected: the ring is on the collapsed face and the bar
+    // version is gone (no duplicated macro display).
     expect(
       find.descendant(
         of: find.byType(MacroDisplay),
@@ -177,8 +178,17 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Protein 92 g of 1215 macro kcal is a 30% share.
+    expect(find.text('92 / 160 g'), findsNothing);
+    // Protein 92 g of 1215 macro kcal is a 30% share; ring centre is
+    // progress toward the kcal target (1220/2400), not a repeat of
+    // the kcal total printed above it.
     expect(find.text('92 g · 30%'), findsOneWidget);
+    expect(find.text('51%'), findsOneWidget);
+    expect(find.text('Meals'), findsNothing);
+    // Expanding adds meal subtotals only; still one macro display.
+    await tester.tap(find.text('Nutrition'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MacroDisplay), findsOneWidget);
     expect(find.text('Breakfast'), findsOneWidget);
     expect(find.text('Lunch'), findsOneWidget);
   });
@@ -203,6 +213,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('3 sets · 8–12 reps'), findsOneWidget);
+    // Below-the-Start-button actions live in the detail area.
+    expect(find.text('Choose workout'), findsOneWidget);
 
     await tester.tap(find.text('Sleep'));
     await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/core/profile_avatar.dart';
@@ -203,5 +204,39 @@ void main() {
     await tester.tap(find.text('Remove picture'));
     await tester.pumpAndSettle();
     expect(db.preference(profilePicTransformKey), '');
+  });
+
+  testWidgets('glass bar one-time migration, then user choice sticks', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // File-backed so the second launch can reopen after ForgeApp's
+    // dispose closes the first handle, like a real app restart.
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/forge.db';
+    var db = ForgeDatabase.open(path);
+    LocalAccount(db).complete({
+      ...LocalAccount.defaults,
+      'plan': LocalAccount.free,
+    }, zh: false);
+    // Stale preferences from older builds hide the glass effect.
+    db.setPreference('liquid_glass', 'false');
+    db.setPreference('reduce_blur', 'true');
+    await tester.pumpWidget(ForgeApp(database: db));
+    await tester.pumpAndSettle();
+    expect(db.preference('glass_nav_v2'), '1');
+    expect(db.preference('liquid_glass'), 'true');
+    expect(db.preference('reduce_blur'), 'false');
+    // Turning it off afterwards is respected on the next launch.
+    db.setPreference('liquid_glass', 'false');
+    await tester.pumpWidget(const SizedBox.shrink());
+    db = ForgeDatabase.open(path);
+    await tester.pumpWidget(ForgeApp(database: db));
+    await tester.pumpAndSettle();
+    expect(db.preference('liquid_glass'), 'false');
   });
 }

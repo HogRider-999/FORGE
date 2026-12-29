@@ -790,7 +790,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -822,7 +822,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                 highlightColor: Colors.transparent,
                 onTap: tap,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -871,7 +871,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: muted ? small : const TextStyle(fontSize: 12.5),
+                  style: muted ? small : const TextStyle(fontSize: 13),
                 ),
               ),
               const SizedBox(width: 10),
@@ -880,7 +880,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                   value,
                   textAlign: TextAlign.end,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: muted ? c.onSurfaceVariant : null,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -915,14 +915,14 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: c.onSurfaceVariant,
-                              fontSize: 12.5,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             t('Today', '今天'),
                             style: const TextStyle(
-                              fontSize: 19,
+                              fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -1,
                               height: 1.05,
@@ -931,7 +931,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ],
                       ),
                     ),
-                    ProfileAvatar(database: widget.database, radius: 17),
+                    ProfileAvatar(database: widget.database, radius: 20),
                     const SizedBox(width: 4),
                     IconButton(
                       tooltip: t('Settings', '設定'),
@@ -964,7 +964,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? t('Log weight', '記錄體重')
                                     : '${number(kg)} kg',
                                 style: const TextStyle(
-                                  fontSize: 19,
+                                  fontSize: 22,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -.8,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -999,21 +999,9 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         ),
                       ],
                     ),
-                    SkipLogRow(
-                      db: db,
-                      kind: SkipKind.weight,
-                      day: day,
-                      logged: kg != null,
-                      onChanged: () => setState(() {}),
-                    ),
                   ],
                   detail: [
-                    if (weightSubtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(weightSubtitle, style: small),
-                      )
-                    else
+                    if (weightSubtitle == null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
@@ -1030,6 +1018,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         value == null ? '—' : '${number(value)} kg',
                         muted: value == null,
                       ),
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.weight,
+                      day: day,
+                      logged: kg != null,
+                      onChanged: () => setState(() {}),
+                    ),
                   ],
                 ),
               ),
@@ -1088,7 +1083,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 ? s.restDay
                                 : t('Choose a workout', '選擇訓練')),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 21,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -.8,
                         fontFeatures: [FontFeature.tabularFigures()],
@@ -1104,11 +1099,6 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           : '${_plural(context, plan.length, 'exercise', 'exercises', '個動作')} · ${_plural(context, plan.fold<int>(0, (a, x) => a + x.targetSets), 'set', 'sets', '組')}',
                       style: small,
                     ),
-                    if (nextHint != null &&
-                        (finishedToday != null || slot?.isRest == true)) ...[
-                      const SizedBox(height: 4),
-                      Text(nextHint, style: small),
-                    ],
                     const SizedBox(height: 8),
                     if (finishedToday != null)
                       OutlinedButton.icon(
@@ -1136,22 +1126,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (scheduled != null)
-                        TextButton(
-                          onPressed: opening ? null : choose,
-                          child: Text(t('Choose workout', '選擇訓練')),
-                        ),
                     ],
-                    SkipLogRow(
-                      db: db,
-                      kind: SkipKind.workout,
-                      day: day,
-                      logged:
-                          finishedToday != null ||
-                          active != null ||
-                          slot?.isRest == true,
-                      onChanged: () => setState(() {}),
-                    ),
                   ],
                   detail: [
                     if (active != null && exercises.isNotEmpty)
@@ -1197,10 +1172,32 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             : t('No workout scheduled today.', '今天沒有安排訓練。'),
                         style: small,
                       ),
-                    if (nextHint != null && finishedToday != null) ...[
+                    if (nextHint != null) ...[
                       const SizedBox(height: 6),
                       Text(nextHint, style: small),
                     ],
+                    if (scheduled != null && finishedToday == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: opening ? null : choose,
+                          child: Text(t('Choose workout', '選擇訓練')),
+                        ),
+                      ),
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.workout,
+                      day: day,
+                      logged:
+                          finishedToday != null ||
+                          active != null ||
+                          slot?.isRest == true,
+                      onChanged: () => setState(() {}),
+                    ),
                   ],
                 ),
               ),
@@ -1228,7 +1225,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             TextSpan(
                               text: number(total.kcal),
                               style: const TextStyle(
-                                fontSize: 22,
+                                fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -.8,
                                 fontFeatures: [FontFeature.tabularFigures()],
@@ -1261,7 +1258,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                 color: target.kcal - total.kcal >= 0
                                     ? c.primary
                                     : c.error,
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -1271,97 +1268,122 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           ),
                       ],
                     ),
-                    if (target != null && target.kcal > 0) ...[
+                    if (nutritionDisplayOf(db) == NutritionDisplay.donut) ...[
                       const SizedBox(height: 6),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(
-                          begin: 0,
-                          end: (total.kcal / target.kcal)
-                              .clamp(0.0, 1.0)
-                              .toDouble(),
-                        ),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 700),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, _) => LinearProgressIndicator(
-                          value: v,
-                          minHeight: 4,
-                          color: total.kcal > target.kcal ? c.error : c.primary,
-                          backgroundColor: c.outlineVariant.withValues(
-                            alpha: .55,
-                          ),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
+                      MacroDisplay(
+                        total: total,
+                        target: target,
+                        display: NutritionDisplay.donut,
+                        donutSize: 84,
+                        // Kcal total is already in the row above; the
+                        // ring centre shows progress toward the target
+                        // instead of repeating it.
+                        centerText: target == null || target.kcal <= 0
+                            ? null
+                            : '${(total.kcal / target.kcal * 100).round()}%',
+                        centerSub: target == null || target.kcal <= 0
+                            ? null
+                            : t('of target', '目標'),
                       ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        for (final (mi, m) in [
-                          (t('Protein', '蛋白質'), total.protein, target?.protein),
-                          (t('Carbs', '碳水'), total.carbs, target?.carbs),
-                          (t('Fat', '脂肪'), total.fat, target?.fat),
-                        ].indexed)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          m.$1,
-                                          style: small,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if ((m.$3 ?? 0) > 0)
-                                        Text(
-                                          '${(m.$2 / m.$3! * 100).round()}%',
-                                          style: small?.copyWith(
-                                            color: macroDisplayColor(
-                                              context,
-                                              mi,
-                                            ),
-                                            fontWeight: FontWeight.w700,
+                    ] else ...[
+                      if (target != null && target.kcal > 0) ...[
+                        const SizedBox(height: 6),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(
+                            begin: 0,
+                            end: (total.kcal / target.kcal)
+                                .clamp(0.0, 1.0)
+                                .toDouble(),
+                          ),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 700),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, v, _) => LinearProgressIndicator(
+                            value: v,
+                            minHeight: 4,
+                            color: total.kcal > target.kcal
+                                ? c.error
+                                : c.primary,
+                            backgroundColor: c.outlineVariant.withValues(
+                              alpha: .55,
+                            ),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          for (final (mi, m) in [
+                            (
+                              t('Protein', '蛋白質'),
+                              total.protein,
+                              target?.protein,
+                            ),
+                            (t('Carbs', '碳水'), total.carbs, target?.carbs),
+                            (t('Fat', '脂肪'), total.fat, target?.fat),
+                          ].indexed)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            m.$1,
+                                            style: small,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
-                                    ],
-                                  ),
-                                  Text(
-                                    m.$3 == null
-                                        ? '${number(m.$2)} g'
-                                        : '${number(m.$2)} / ${number(m.$3!)} g',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
+                                        if ((m.$3 ?? 0) > 0)
+                                          Text(
+                                            '${(m.$2 / m.$3! * 100).round()}%',
+                                            style: small?.copyWith(
+                                              color: macroDisplayColor(
+                                                context,
+                                                mi,
+                                              ),
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                       ],
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  LinearProgressIndicator(
-                                    minHeight: 4,
-                                    value: (m.$3 ?? 0) <= 0
-                                        ? 0
-                                        : (m.$2 / m.$3!)
-                                              .clamp(0.0, 1.0)
-                                              .toDouble(),
-                                    color: macroDisplayColor(context, mi),
-                                    backgroundColor: c.outlineVariant,
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                ],
+                                    Text(
+                                      m.$3 == null
+                                          ? '${number(m.$2)} g'
+                                          : '${number(m.$2)} / ${number(m.$3!)} g',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    LinearProgressIndicator(
+                                      minHeight: 4,
+                                      value: (m.$3 ?? 0) <= 0
+                                          ? 0
+                                          : (m.$2 / m.$3!)
+                                                .clamp(0.0, 1.0)
+                                                .toDouble(),
+                                      color: macroDisplayColor(context, mi),
+                                      backgroundColor: c.outlineVariant,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                     if (target == null) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
@@ -1373,25 +1395,12 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                         label: Text(s.setTargetsPrompt),
                       ),
                     ],
-                    SkipLogRow(
-                      db: db,
-                      kind: SkipKind.nutrition,
-                      day: day,
-                      logged: foodsToday.isNotEmpty,
-                      onChanged: () => setState(() {}),
-                    ),
                   ],
                   detail: [
-                    MacroDisplay(
-                      total: total,
-                      target: target,
-                      display: nutritionDisplayOf(db),
-                    ),
-                    const SizedBox(height: 10),
                     Text(
                       t('Meals', '餐別'),
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1407,6 +1416,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                           mealLabel(e.key),
                           '${number(e.value.$1)} kcal · ${t('Protein', '蛋白質')} ${number(e.value.$2)} g',
                         ),
+                    SkipLogRow(
+                      db: db,
+                      kind: SkipKind.nutrition,
+                      day: day,
+                      logged: foodsToday.isNotEmpty,
+                      onChanged: () => setState(() {}),
+                    ),
                   ],
                 ),
               ),
@@ -1423,8 +1439,8 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     Row(
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color:
@@ -1438,10 +1454,10 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                             color: theme.brightness == Brightness.dark
                                 ? const Color(0xffb7a8ff)
                                 : const Color(0xff6d28d9),
-                            size: 18,
+                            size: 20,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1453,7 +1469,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                     ? '—'
                                     : '${mins ~/ 60} h ${mins % 60} min',
                                 style: const TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 21,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -.5,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -1500,7 +1516,7 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                                                     ? 12
                                                     : 3)
                                               : (h * 3.2)
-                                                    .clamp(3.0, 32.0)
+                                                    .clamp(3.0, 40.0)
                                                     .toDouble(),
                                           width: 8,
                                           decoration: BoxDecoration(
