@@ -8,6 +8,7 @@ Widget shell({
   bool liquidGlass = true,
   bool reduceBlur = false,
   double glassBlur = defaultGlassBlur,
+  double navBarSize = defaultNavBarSize,
   Brightness brightness = Brightness.dark,
   double textScale = 1,
   ValueChanged<double>? onBottomPadding,
@@ -22,6 +23,7 @@ Widget shell({
     liquidGlass: liquidGlass,
     reduceBlur: reduceBlur,
     glassBlur: glassBlur,
+    navBarSize: navBarSize,
     destinations: [
       ShellDestination(
         label: 'Home',
@@ -210,5 +212,70 @@ void main() {
           .map((d) => d.color);
       expect(colors, contains(solid));
     }
+  });
+
+  testWidgets('nav bar size scales bar, icon, label and content padding', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    expect(clampNavBarSize(0.1), minNavBarSize);
+    expect(clampNavBarSize(9), maxNavBarSize);
+    expect(defaultNavBarSize, 1.0);
+
+    double? smallPadding, largePadding;
+    await tester.pumpWidget(
+      shell(
+        navBarSize: minNavBarSize,
+        onBottomPadding: (v) => smallPadding = v,
+      ),
+    );
+    final small = tester.getRect(find.byType(BackdropFilter));
+    expect(small.width, closeTo(340 * minNavBarSize, 1));
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.home_outlined)).size,
+      closeTo(20 * minNavBarSize, .01),
+    );
+    expect(
+      tester.widget<Text>(find.text('Home')).style?.fontSize,
+      closeTo(9.5 * minNavBarSize, .01),
+    );
+    // Smallest setting still clears the 44dp touch minimum.
+    expect(
+      tester.getSize(find.byType(InkWell).first).height,
+      greaterThanOrEqualTo(44),
+    );
+    await tester.tap(find.text('Training'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      shell(
+        navBarSize: maxNavBarSize,
+        onBottomPadding: (v) => largePadding = v,
+      ),
+    );
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    final large = tester.getRect(find.byType(BackdropFilter));
+    expect(large.height, greaterThan(small.height + 10));
+    expect(large.width, greaterThan(340));
+    expect(large.left, greaterThanOrEqualTo(10));
+    expect(390 - large.right, greaterThanOrEqualTo(10));
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.home_outlined)).size,
+      closeTo(20 * maxNavBarSize, .01),
+    );
+    // Content bottom padding grows with the bar so nothing is hidden.
+    expect(largePadding, greaterThan(smallPadding! + 10));
+
+    // Settings preview follows the same scale.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: GlassBarPreview(blur: .45, size: maxNavBarSize)),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

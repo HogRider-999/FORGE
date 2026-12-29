@@ -353,7 +353,13 @@ class _ProgressPageState extends State<ProgressPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
+          padding: EdgeInsets.fromLTRB(
+            14,
+            10,
+            14,
+            // Tracks the floating bar height (size setting).
+            MediaQuery.paddingOf(context).bottom + 20,
+          ),
           children: [
             ForgeHeading(title: s.progress),
             if (all.isEmpty) ...[

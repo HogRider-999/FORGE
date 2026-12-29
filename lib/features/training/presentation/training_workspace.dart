@@ -817,7 +817,13 @@ class _TrainingWorkspaceState extends State<TrainingWorkspace>
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 96),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                0,
+                14,
+                // Tracks the floating bar height (size setting).
+                MediaQuery.paddingOf(context).bottom + 20,
+              ),
               sliver: _StudioLibrary(
                 items: catalog!,
                 days: templates,

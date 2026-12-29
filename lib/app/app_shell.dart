@@ -16,6 +16,17 @@ class ShellDestination {
 /// Default frost level: middle, leaning clear.
 const double defaultGlassBlur = 0.45;
 
+/// Navigation bar size scale: 1.0 is the current compact bar,
+/// 0.8 noticeably smaller, 1.4 large. Height, width, icon and
+/// label all scale together; the touch slot never drops below
+/// 44dp even at the smallest size.
+const double defaultNavBarSize = 1.0;
+const double minNavBarSize = 0.8;
+const double maxNavBarSize = 1.4;
+
+double clampNavBarSize(double size) =>
+    size.clamp(minNavBarSize, maxNavBarSize).toDouble();
+
 /// Blur sigma for a frost level: 2 (nearly clear) to 38 (full frost).
 double glassBlurSigma(double blur) => 2 + 36 * blur.clamp(0.0, 1.0);
 
@@ -26,20 +37,29 @@ double glassSaturation(double blur) => 1.25 + 0.75 * blur.clamp(0.0, 1.0);
 /// appearance settings slider so the frost level is visible while
 /// dragging instead of only after leaving Settings.
 class GlassBarPreview extends StatelessWidget {
-  const GlassBarPreview({super.key, required this.blur, this.enabled = true});
+  const GlassBarPreview({
+    super.key,
+    required this.blur,
+    this.enabled = true,
+    this.size = defaultNavBarSize,
+  });
 
   final double blur;
   final bool enabled;
+
+  /// Same scale as the real bar, so the size slider previews live.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final sigma = glassBlurSigma(blur);
+    final scale = clampNavBarSize(size);
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
-        height: 64,
+        height: 44 * scale + 20,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -59,8 +79,8 @@ class GlassBarPreview extends StatelessWidget {
             ),
             Center(
               child: SizedBox(
-                width: 240,
-                height: 44,
+                width: 240 * scale,
+                height: 44 * scale,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: BackdropFilter(
@@ -89,7 +109,7 @@ class GlassBarPreview extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.home_outlined,
-                            size: 18,
+                            size: 18 * scale,
                             color: theme.colorScheme.primary,
                           ),
                           for (final icon in [
@@ -99,7 +119,7 @@ class GlassBarPreview extends StatelessWidget {
                           ])
                             Icon(
                               icon,
-                              size: 18,
+                              size: 18 * scale,
                               color: theme.colorScheme.onSurface.withValues(
                                 alpha: .88,
                               ),
@@ -133,6 +153,7 @@ class AppShell extends StatefulWidget {
     this.liquidGlass = true,
     this.reduceBlur = false,
     this.glassBlur = defaultGlassBlur,
+    this.navBarSize = defaultNavBarSize,
   });
   final VoidCallback? onHomeVisible;
 
@@ -144,6 +165,9 @@ class AppShell extends StatefulWidget {
 
   /// How frosted the glass is: 0 nearly clear, 1 full frost.
   final double glassBlur;
+
+  /// Bar size scale (see [defaultNavBarSize]).
+  final double navBarSize;
 
   final List<ShellDestination> destinations;
 
@@ -232,10 +256,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // standard text size, growing only as the label itself scales so
     // large-text users keep a readable, tappable bar without it
     // ballooning. Each slot stays well above the 44dp touch minimum.
-    final labelHeight = MediaQuery.textScalerOf(context).scale(9.5) * 1.15;
-    // Visual height shrinks one notch; slots still clear 44dp touch.
-    final height = (39.5 + labelHeight).clamp(50.0, 76.0).toDouble();
-    final margin = availableWidth < 360 ? 16.0 : 24.0;
+    final scale = clampNavBarSize(widget.navBarSize);
+    final iconSize = 20 * scale;
+    final labelSize = 9.5 * scale;
+    final innerPadding = 3 * scale;
+    final labelHeight =
+        MediaQuery.textScalerOf(context).scale(labelSize) * 1.15;
+    // Everything scales together, but the slot (height minus inner
+    // padding) never drops below the 44dp touch minimum, so the
+    // smallest setting is narrower with smaller icon/label rather
+    // than untappable.
+    final height = (39.5 * scale + labelHeight)
+        .clamp(44 + 2 * innerPadding, 44 + 2 * innerPadding + 40)
+        .toDouble();
+    // A larger bar also claims more width: side margins shrink so
+    // the capsule can actually grow on a phone-width screen.
+    final baseMargin = availableWidth < 360 ? 16.0 : 24.0;
+    final margin = (baseMargin - (scale - 1) * 35).clamp(10.0, 32.0);
     final radius = BorderRadius.circular(999);
     // Real glass, not a frosted slab: the tint is nearly gone and the
     // transparency comes from the backdrop itself. A moderate blur
@@ -305,7 +342,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
+          constraints: BoxConstraints(maxWidth: 340 * scale),
           child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -346,7 +383,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     child: SizedBox(
                       height: height,
                       child: Padding(
-                        padding: const EdgeInsets.all(3),
+                        padding: EdgeInsets.all(innerPadding),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final slotWidth =
@@ -445,7 +482,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                   children: [
                                                     Icon(
                                                       item.icon,
-                                                      size: 20,
+                                                      size: iconSize,
                                                       color: index == selected
                                                           ? colors.primary
                                                           : colors.onSurface
@@ -487,7 +524,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                         style: TextStyle(
-                                                          fontSize: 9.5,
+                                                          fontSize: labelSize,
                                                           height: 1.15,
                                                           letterSpacing: .1,
                                                           fontWeight:

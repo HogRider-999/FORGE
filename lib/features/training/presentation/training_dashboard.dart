@@ -896,7 +896,13 @@ class _TrainingDashboardState extends State<TrainingDashboard>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
+            padding: EdgeInsets.fromLTRB(
+              14,
+              10,
+              14,
+              // Tracks the floating bar height (size setting).
+              MediaQuery.paddingOf(context).bottom + 20,
+            ),
             children: [
               _Entrance(
                 index: 0,

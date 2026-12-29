@@ -757,3 +757,24 @@
   previous font size made the section taller and
   scrollUntilVisible left the buttons off-screen. Tests now
   ensureVisible + settle before tapping. No behavior change.
+
+## 2026-12-29 navigation bar size setting (local)
+- Andrew: add a way to adjust the Navigate Bar size himself.
+- Settings > Appearance, next to the glass toggle and frost
+  slider: "Navigation bar size / 導覽列大小" slider, 80%-140%
+  in 5% steps, default 100% (the current compact bar),
+  preference `nav_bar_size`. Height, max width, icon and label
+  scale together; side margins shrink as it grows so the capsule
+  can actually widen on a phone. The touch slot never drops
+  below 44dp, so the smallest size is narrower with smaller
+  icon/label instead of untappable. The glass preview above the
+  sliders follows the same scale, and the real bar updates live
+  while dragging. Settings search finds it (導覽/大小/
+  navigation/size).
+- Tab-root lists (Today/Training/Progress/More) now derive
+  bottom padding from the shell's MediaQuery padding + 20
+  instead of a fixed 96, so content clears the bar at any size
+  (same ~96 at the default size).
+- Verification: dart format clean, flutter analyze no issues,
+  TZ=UTC flutter test 351/351 passed (350 baseline + 1 new).
+  Not pushed/committed; no schema/workflow/binary changes.

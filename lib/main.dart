@@ -132,6 +132,7 @@ class _ForgeAppState extends State<ForgeApp> {
   bool liquidGlass = true;
   bool reduceBlur = false;
   double glassBlur = defaultGlassBlur;
+  double navBarSize = defaultNavBarSize;
   bool reduceAnimation = false;
   ForgeFont font = ForgeFont.inter;
   double textScale = 1;
@@ -211,6 +212,10 @@ class _ForgeAppState extends State<ForgeApp> {
         (double.tryParse(widget.database.preference('glass_blur') ?? '') ??
                 defaultGlassBlur)
             .clamp(0.0, 1.0);
+    navBarSize = clampNavBarSize(
+      double.tryParse(widget.database.preference('nav_bar_size') ?? '') ??
+          defaultNavBarSize,
+    );
     reduceAnimation = prefBool('reduce_animation', false);
     font = ForgeFont.fromKey(widget.database.preference('font_choice'));
     textScale =
@@ -526,6 +531,7 @@ class _ForgeAppState extends State<ForgeApp> {
                                   GlassBarPreview(
                                     blur: glassBlur,
                                     enabled: liquidGlass && !reduceBlur,
+                                    size: navBarSize,
                                   ),
                                   Row(
                                     children: [
@@ -555,6 +561,61 @@ class _ForgeAppState extends State<ForgeApp> {
                                       ),
                                       Text(
                                         tr(ctx, 'Frosted', '霧面'),
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr(ctx, 'Navigation bar size', '導覽列大小'),
+                                    style: Theme.of(ctx).textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tr(
+                                      ctx,
+                                      'How big the floating bar is. Drag to preview.',
+                                      '浮動導覽列的大小，拖動即時預覽',
+                                    ),
+                                    style: Theme.of(ctx).textTheme.bodySmall,
+                                  ),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        tr(ctx, 'Smaller', '更小'),
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      Expanded(
+                                        child: Slider(
+                                          value: navBarSize,
+                                          min: minNavBarSize,
+                                          max: maxNavBarSize,
+                                          divisions: 12,
+                                          label:
+                                              '${(navBarSize * 100).round()}%',
+                                          onChanged: (v) {
+                                            widget.database.setPreference(
+                                              'nav_bar_size',
+                                              v.toString(),
+                                            );
+                                            setState(() => navBarSize = v);
+                                            refresh(() {});
+                                          },
+                                        ),
+                                      ),
+                                      Text(
+                                        tr(ctx, 'Bigger', '更大'),
                                         style: Theme.of(ctx)
                                             .textTheme
                                             .bodySmall,
@@ -1018,7 +1079,7 @@ class _ForgeAppState extends State<ForgeApp> {
                 Icons.auto_awesome_outlined,
                 tr(ctx, 'Glass navigation bar', '玻璃導覽列'),
                 appearance,
-                'glass navigation bar liquid blur frost clear transparency 玻璃 導覽 導覽列 效果 模糊 霧化 霧面 透明 透明度 外觀',
+                'glass navigation bar liquid blur frost clear transparency size big small 玻璃 導覽 導覽列 效果 模糊 霧化 霧面 透明 透明度 大小 外觀',
                 () => openTool(tools[3]),
               ),
               (
@@ -1416,6 +1477,7 @@ class _ForgeAppState extends State<ForgeApp> {
           liquidGlass: liquidGlass,
           reduceBlur: reduceBlur,
           glassBlur: glassBlur,
+          navBarSize: navBarSize,
           onHomeVisible: () => updates.check(context, afterLogin: true),
           destinations: [
             ShellDestination(
@@ -1441,7 +1503,12 @@ class _ForgeAppState extends State<ForgeApp> {
               label: strings.more,
               icon: Icons.more_horiz,
               page: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  14,
+                  14,
+                  MediaQuery.paddingOf(context).bottom + 20,
+                ),
                 children: [
                   ForgeHeading(
                     title: strings.more,
