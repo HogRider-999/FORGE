@@ -749,3 +749,11 @@
   5. Nutrition week: days within ±10% of kcal target.
 - Verification: format/analyze/test below; not pushed/committed,
   no schema/workflow/binary changes.
+
+## 2026-12-29 CI test fix (local)
+- CI run for 44d9b5d failed 348 passed / 2 failed while local
+  reported 350/350. Reproduced locally: meal_plan_test
+  regenerate/copy-last-week taps missed because restoring the
+  previous font size made the section taller and
+  scrollUntilVisible left the buttons off-screen. Tests now
+  ensureVisible + settle before tapping. No behavior change.

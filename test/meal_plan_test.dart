@@ -357,6 +357,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('重新產生'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('重新產生'));
     await tester.pumpAndSettle();
     // No confirmation dialog: the new plan is already in place.
@@ -387,6 +389,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('複製上週'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('複製上週'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
