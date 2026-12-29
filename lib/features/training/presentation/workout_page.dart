@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/empty_state.dart';
 import '../../../core/forge_components.dart';
@@ -92,7 +93,7 @@ class _ElapsedClockState extends State<_ElapsedClock>
 
 enum WorkoutView { table, focus, mixed }
 
-enum _ItemAction { up, down, remove }
+enum _ItemAction { up, down, duplicate, remove }
 
 class WorkoutPage extends StatefulWidget {
   const WorkoutPage({super.key, required this.database, this.nowPlaying});
@@ -1039,6 +1040,19 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   ),
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _SaveAsTemplateButton(
+                    database: widget.database,
+                    defaultName: session.templateName == null
+                        ? tr(ctx, 'Workout', '訓練')
+                        : s.copyName(session.templateName!),
+                    entries: [
+                      for (final e in exercises) (e, controller.sets(e.id)),
+                    ],
+                    preferredProgramId: session.programId,
+                  ),
+                ),
                 Text(s.finishPrompt),
               ],
             ),
@@ -1161,12 +1175,18 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     ForgeStrings s, {
     required bool canMoveUp,
     required bool canMoveDown,
+    bool allowDuplicate = false,
     required ValueChanged<_ItemAction> onSelected,
   }) => PopupMenuButton<_ItemAction>(
     constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     tooltip: s.itemActions,
     onSelected: onSelected,
     itemBuilder: (context) => [
+      if (allowDuplicate)
+        PopupMenuItem(
+          value: _ItemAction.duplicate,
+          child: Text(tr(context, 'Duplicate this set', '複製這一組')),
+        ),
       PopupMenuItem(
         value: _ItemAction.up,
         enabled: canMoveUp,
@@ -1213,13 +1233,59 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Copy one specific set right below itself (same load/reps/type) as a
+  /// fresh pending set. "Add set" only copies the last working set, so
+  /// repeating an earlier top/drop/warm-up set meant retyping it. Effort
+  /// marks (RPE/RIR/failure/note) belong to the done set, not the copy.
+  void _duplicateSet(WorkoutExercise exercise, WorkoutSet set, int index) {
+    final latest = controller
+        .sets(exercise.id)
+        .where((v) => v.id == set.id)
+        .firstOrNull;
+    if (latest == null) return;
+    final copy = WorkoutSet(
+      id: controller.newId(),
+      loadKg: latest.loadKg,
+      repetitions: latest.repetitions,
+      durationSeconds: latest.durationSeconds,
+      distanceMeters: latest.distanceMeters,
+      type: latest.type,
+      technique: latest.technique,
+    );
+    _run(() {
+      controller.addSet(exercise.id, copy);
+      final count = controller.sets(exercise.id).length;
+      controller.moveSet(exercise.id, copy.id, (index + 1).clamp(0, count - 1));
+    });
+    if (!mounted) return;
+    if (view == WorkoutView.focus) {
+      setState(() => focusSetIndex = index + 1);
+    }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text(tr(context, 'Set copied below', '已複製到下一組')),
+          action: SnackBarAction(
+            label: tr(context, 'Undo', '復原'),
+            onPressed: () =>
+                _run(() => controller.removeSet(exercise.id, copy.id)),
+          ),
+        ),
+      );
+  }
+
   Future<void> _setAction(
     _ItemAction action,
     WorkoutExercise exercise,
     WorkoutSet set,
     int index,
   ) async {
-    if (action == _ItemAction.remove) {
+    if (action == _ItemAction.duplicate) {
+      _duplicateSet(exercise, set, index);
+    } else if (action == _ItemAction.remove) {
       _removeSetWithUndo(exercise, set, index);
       if (mounted) setState(() => focusSetIndex = 0);
     } else {
@@ -1642,6 +1708,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                     s,
                     canMoveUp: index > 0,
                     canMoveDown: index < sets.length - 1,
+                    allowDuplicate: true,
                     onSelected: (action) =>
                         _setAction(action, exercise, set, index),
                   ),
@@ -1821,13 +1888,29 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                 ),
                             ],
                           ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () => _editSet(exercise, entry),
-                            icon: const Icon(Icons.tune, size: 18),
-                            label: Text(tr(context, 'Set details', '組別細節')),
-                          ),
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                              ),
+                              onPressed: () => _editSet(exercise, entry),
+                              icon: const Icon(Icons.tune, size: 18),
+                              label: Text(tr(context, 'Set details', '組別細節')),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                              ),
+                              onPressed: () =>
+                                  _duplicateSet(exercise, entry, index),
+                              icon: const Icon(Icons.copy_outlined, size: 18),
+                              label: Text(
+                                tr(context, 'Duplicate set', '複製這一組'),
+                              ),
+                            ),
+                          ],
                         ),
                         if (!entry.completed) ...[
                           _rpeChips(
@@ -2914,6 +2997,237 @@ class _CopySummaryButtonState extends State<_CopySummaryButton> {
       ),
     );
   }
+}
+
+/// Save this workout's structure as a reusable template in a program:
+/// exercises in order, working-set counts and rep targets. Weights and
+/// effort marks stay in history — a template is the plan, not the result.
+/// Archived exercises are skipped and reported, never silently dropped.
+/// The label flips after saving (like [_CopySummaryButton]) so the
+/// confirmation is visible even inside the finish-summary dialog.
+class _SaveAsTemplateButton extends StatefulWidget {
+  const _SaveAsTemplateButton({
+    required this.database,
+    required this.defaultName,
+    required this.entries,
+    this.preferredProgramId,
+  });
+  final ForgeDatabase database;
+  final String defaultName;
+  final List<(WorkoutExercise, List<WorkoutSet>)> entries;
+  final String? preferredProgramId;
+  @override
+  State<_SaveAsTemplateButton> createState() => _SaveAsTemplateButtonState();
+}
+
+class _SaveAsTemplateButtonState extends State<_SaveAsTemplateButton> {
+  bool saved = false;
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _save() async {
+    final s = ForgeStrings.of(context);
+    final programs = ProgramRepository(widget.database);
+    final available = {
+      for (final e in ExerciseRepository(widget.database).list()) e.id,
+    };
+    final usable = [
+      for (final entry in widget.entries)
+        if (entry.$2.isNotEmpty && available.contains(entry.$1.exerciseId))
+          entry,
+    ];
+    final skipped = widget.entries
+        .where((e) => e.$2.isNotEmpty && !available.contains(e.$1.exerciseId))
+        .length;
+    if (usable.isEmpty) {
+      _snack(
+        tr(
+          context,
+          'Nothing here can be saved as a template.',
+          '這次訓練沒有可以存成範本的動作。',
+        ),
+      );
+      return;
+    }
+    final choices = programs.programs();
+    if (choices.isEmpty) {
+      _snack(
+        tr(
+          context,
+          'Create a program first, then save this as its template.',
+          '先建立一份課表，再把這次訓練存成它的範本。',
+        ),
+      );
+      return;
+    }
+    var programId =
+        choices
+            .where((p) => p.id == widget.preferredProgramId)
+            .firstOrNull
+            ?.id ??
+        choices
+            .where(
+              (p) =>
+                  p.id ==
+                  widget.database.preference('selected_training_program'),
+            )
+            .firstOrNull
+            ?.id ??
+        choices.first.id;
+    var name = widget.defaultName;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, setDialogState) => AlertDialog(
+          title: Text(tr(dialog, 'Save as template', '存為範本')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    key: const ValueKey('save_template_name'),
+                    initialValue: name,
+                    autofocus: true,
+                    decoration: InputDecoration(labelText: s.templateName),
+                    onChanged: (v) => name = v,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    tr(dialog, 'Save into program', '存到哪份課表'),
+                    style: Theme.of(dialog).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final program in choices)
+                        ChoiceChip(
+                          label: Text(program.name),
+                          selected: program.id == programId,
+                          onSelected: (_) =>
+                              setDialogState(() => programId = program.id),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr(
+                      dialog,
+                      'Keeps exercises, set counts and rep targets. '
+                          'Weights are not saved.',
+                      '保留動作、組數與次數目標，不存重量。',
+                    ),
+                    style: Theme.of(dialog).textTheme.bodySmall,
+                  ),
+                  if (skipped > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      tr(
+                        dialog,
+                        skipped == 1
+                            ? '1 archived exercise will be skipped.'
+                            : '$skipped archived exercises will be skipped.',
+                        '會略過 $skipped 個已封存的動作。',
+                      ),
+                      style: Theme.of(dialog).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey('save_template_confirm'),
+              onPressed: () {
+                if (name.trim().isEmpty) return;
+                Navigator.pop(dialog, true);
+              },
+              child: Text(tr(dialog, 'Save template', '儲存範本')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    const uuid = Uuid();
+    final templateId = uuid.v4();
+    try {
+      programs.createTemplate(templateId, programId, name.trim());
+      for (final (exercise, sets) in usable) {
+        final working = sets
+            .where((set) => set.type != TrainingSetType.warmup)
+            .toList();
+        final reps = [
+          for (final set in working)
+            if (set.repetitions != null && set.repetitions! > 0)
+              set.repetitions!.clamp(1, 999),
+        ];
+        final hasTarget =
+            exercise.targetRepsMin != null && exercise.targetRepsMax != null;
+        programs.addExercise(
+          uuid.v4(),
+          templateId,
+          exercise.exerciseId,
+          working.length.clamp(1, 20),
+          minReps: hasTarget
+              ? exercise.targetRepsMin
+              : reps.isEmpty
+              ? null
+              : reps.reduce((a, b) => a < b ? a : b),
+          maxReps: hasTarget
+              ? exercise.targetRepsMax
+              : reps.isEmpty
+              ? null
+              : reps.reduce((a, b) => a > b ? a : b),
+        );
+      }
+    } catch (_) {
+      // Never leave a half-written template behind.
+      try {
+        programs.archiveTemplate(programId, templateId);
+      } catch (_) {}
+      _snack(s.saveError);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => saved = true);
+    final programName = choices.where((p) => p.id == programId).first.name;
+    _snack(
+      tr(
+        context,
+        'Template saved to $programName'
+            '${skipped > 0 ? ' · $skipped archived skipped' : ''}',
+        '範本已存到「$programName」${skipped > 0 ? ' · 略過 $skipped 個封存動作' : ''}',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    key: const ValueKey('save_as_template'),
+    style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+    onPressed: saved ? null : _save,
+    icon: Icon(saved ? Icons.check : Icons.bookmark_add_outlined, size: 18),
+    label: Text(
+      saved
+          ? tr(context, 'Template saved', '範本已儲存')
+          : tr(context, 'Save as template', '存為範本'),
+    ),
+  );
 }
 
 class _SetDialog extends StatefulWidget {

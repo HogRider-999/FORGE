@@ -1,5 +1,20 @@
 part of 'nutrition_page.dart';
 
+/// Foods from the user's own history/favorites that can close a
+/// protein gap: at least 8 g protein a serving (below that it is not
+/// a real step toward the goal), biggest protein first, at most
+/// three. Nothing is invented — every pick is a serving the user has
+/// actually logged or starred, at the portion they used.
+List<FoodEntry> proteinGapSuggestions(List<FoodEntry> pool, double gap) {
+  if (gap <= 0) return const [];
+  final seen = <String>{};
+  final picks = [
+    for (final f in pool)
+      if (f.protein >= 8 && seen.add(f.name.trim().toLowerCase())) f,
+  ]..sort((a, b) => b.protein.compareTo(a.protein));
+  return picks.take(3).toList();
+}
+
 extension _QuickLog on _NutritionPageState {
   void undoEntry(FoodEntry food) {
     ScaffoldMessenger.of(context)
@@ -518,6 +533,18 @@ extension _QuickLog on _NutritionPageState {
         )
         .length;
     final dayEmpty = repo.foods(day).isEmpty;
+    // Protein still short today: offer the user's own high-protein
+    // foods as one-tap top-ups instead of leaving "還差 X g" as a
+    // dead number. Only once something is logged (before that the
+    // whole target is "missing" and this would just nag), only for
+    // today, and only when the gap is worth a serving.
+    final goal = repo.targetsForDay(date);
+    final proteinGap = goal == null
+        ? 0.0
+        : goal.protein - repo.totals(day).protein;
+    final proteinPicks = isToday && !dayEmpty && proteinGap >= 15
+        ? proteinGapSuggestions([...history, ...favoriteEntries], proteinGap)
+        : const <FoodEntry>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -541,6 +568,70 @@ extension _QuickLog on _NutritionPageState {
               ),
             ),
           ),
+        if (proteinPicks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            t(
+              '${_n(proteinGap)} g protein to go',
+              '再補 ${_n(proteinGap)} g 蛋白質',
+            ),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            child: Text(
+              t('From foods you already eat — tap + to log', '用你常吃的補，點 + 就記好了'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          for (final food in proteinPicks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  minTileHeight: 56,
+                  title: Text(
+                    food.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    'P ${_n(food.protein)} g · ${_n(food.kcal)} kcal'
+                    '${food.protein >= proteinGap ? t(' · one serving covers it', ' · 一份就補滿') : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  onTap: () => repeatFood(food, true),
+                  trailing: IconButton(
+                    tooltip: t('Quick add', '快速加入'),
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    icon: Icon(
+                      Icons.add_circle,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 26,
+                    ),
+                    onPressed: () => repeatFood(food, false),
+                  ),
+                ),
+              ),
+            ),
+        ],
         if (history.isNotEmpty || favoriteEntries.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(

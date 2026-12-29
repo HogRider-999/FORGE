@@ -778,3 +778,33 @@
 - Verification: dart format clean, flutter analyze no issues,
   TZ=UTC flutter test 351/351 passed (350 baseline + 1 new).
   Not pushed/committed; no schema/workflow/binary changes.
+
+## 2026-12-29 autonomous batch (local)
+- Andrew: no need to check the APK release, keep improving on my
+  own. Six improvements across training, nutrition, Today:
+  1. Save a finished workout (finish summary + history detail) as
+     a program template: exercise order, working-set counts and
+     rep targets kept, weights not stored, archived exercises
+     skipped with a plain count, failed saves clean up the
+     half-made template.
+  2. Duplicate any single set (top/drop/warmup) below itself as
+     an unfinished set with effort marks cleared, with Undo —
+     add-set only copied the last working set before.
+  3. Protein-gap one-tap top-up: when today is logged and protein
+     is 15g+ short, suggest up to 3 of his own recent/frequent/
+     favourite foods (8g+ protein, his usual portion), tap + to
+     log with Undo, tap row to adjust portion. Hidden before any
+     food is logged.
+  4. Nutrition week: closest-to-target day line (kcal deviation +
+     protein shortfall scoring, needs 2+ logged days and a
+     target), tap to jump to that day.
+  5. Today weight card expanded detail: distance to the phase
+     target weight (7-day average basis preferred, stated),
+     hidden without a phase or weight records; collapsed face
+     unchanged, no duplication.
+  6. Sleep trend: average bedtime (midnight-safe, longest segment
+     per day so naps don't skew) and total shortfall across
+     recorded nights only; manual-hours entries show shortfall
+     without inventing a bedtime.
+- Verification: format/analyze/test below; not pushed/committed,
+  no schema/workflow/binary changes.

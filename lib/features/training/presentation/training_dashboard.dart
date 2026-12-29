@@ -656,6 +656,15 @@ class _TrainingDashboardState extends State<TrainingDashboard>
             '7-day average ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} weigh-ins',
             '近 7 天平均 ${trendAvg.toStringAsFixed(1)} kg · ${weightTrend.recentCount} 天紀錄',
           );
+    // Distance to the phase goal weight, for the weight card detail.
+    // Basis is the 7-day average when there is one (one morning
+    // reading swings with water), else today's reading; the detail
+    // says which. No phase or no reading: no row, nothing invented.
+    final phase = repo.planForDay(now);
+    final goalBasis = trendAvg ?? kg?.toDouble();
+    final goalGap = phase == null || goalBasis == null
+        ? null
+        : phase.phase.finalKg - goalBasis;
     // Detail-area data, all from the same records the faces summarise.
     final weightHistory = [
       for (var back = 6; back >= 0; back--)
@@ -1007,6 +1016,28 @@ class _TrainingDashboardState extends State<TrainingDashboard>
                     ),
                   ],
                   detail: [
+                    if (goalGap != null && phase != null) ...[
+                      detailRow(
+                        t('To goal weight', '距目標體重'),
+                        goalGap.abs() < 0.05
+                            ? t(
+                                'Reached · ${number(phase.phase.finalKg)} kg',
+                                '已達目標 · ${number(phase.phase.finalKg)} kg',
+                              )
+                            : '${goalGap.abs().toStringAsFixed(1)} kg '
+                                  '${goalGap > 0 ? t('to gain', '待增加') : t('to lose', '待減少')}'
+                                  ' · ${t('goal', '目標')} ${number(phase.phase.finalKg)} kg',
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          trendAvg != null
+                              ? t('Based on your 7-day average.', '以近 7 天平均計算。')
+                              : t("Based on today's weight.", '以今天體重計算。'),
+                          style: small,
+                        ),
+                      ),
+                    ],
                     if (weightSubtitle == null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),

@@ -22,6 +22,7 @@ class NutritionWeekData {
     required this.proteinGoalEligibleDays,
     required this.kcalOnTargetDays,
     required this.kcalEligibleDays,
+    required this.bestDay,
   });
 
   /// Days with at least one food entry, out of the 7 shown.
@@ -47,6 +48,14 @@ class NutritionWeekData {
   /// how often a single day actually landed near the goal.
   final int kcalOnTargetDays;
   final int kcalEligibleDays;
+
+  /// The recorded day that landed closest to its own target: smallest
+  /// calorie deviation plus protein shortfall (protein over target is
+  /// never penalised), each as a fraction of that day's target. Null
+  /// unless at least two recorded days had kcal and protein targets —
+  /// with one day there is nothing to be "best" among. Ties go to the
+  /// most recent day.
+  final NutritionWeekDay? bestDay;
 }
 
 NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
@@ -79,6 +88,25 @@ NutritionWeekData computeNutritionWeek(List<NutritionWeekDay> days) {
         )
         .length,
     kcalEligibleDays: eligible.where((d) => d.target!.kcal > 0).length,
+    bestDay: () {
+      final candidates = [
+        for (final d in eligible)
+          if (d.target!.kcal > 0 && d.target!.protein > 0) d,
+      ];
+      if (candidates.length < 2) return null;
+      double score(NutritionWeekDay d) {
+        final total = d.total!, target = d.target!;
+        final proteinShort = target.protein - total.protein;
+        return (total.kcal - target.kcal).abs() / target.kcal +
+            (proteinShort > 0 ? proteinShort / target.protein : 0);
+      }
+
+      var best = candidates.first;
+      for (final d in candidates.skip(1)) {
+        if (score(d) <= score(best)) best = d;
+      }
+      return best;
+    }(),
   );
 }
 
@@ -536,6 +564,70 @@ class _NutritionWeekSummaryState extends State<NutritionWeekSummary> {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (data.bestDay != null) ...[
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final best = data.bestDay!;
+                  final zh =
+                      Localizations.localeOf(context).languageCode == 'zh';
+                  final weekday = (zh
+                      ? const ['一', '二', '三', '四', '五', '六', '日']
+                      : const [
+                          'Mon',
+                          'Tue',
+                          'Wed',
+                          'Thu',
+                          'Fri',
+                          'Sat',
+                          'Sun',
+                        ])[best.day.weekday - 1];
+                  final label = zh
+                      ? '${md(best.day)}（週$weekday）'
+                      : '$weekday ${md(best.day)}';
+                  final row = Row(
+                    children: [
+                      Icon(Icons.star_outline, size: 16, color: c.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            context,
+                            'Closest to target: $label · '
+                                '${n(best.total!.kcal)} kcal · '
+                                'protein ${n(best.total!.protein)} g',
+                            '最接近目標：$label · '
+                                '${n(best.total!.kcal)} kcal · '
+                                '蛋白質 ${n(best.total!.protein)} g',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (widget.onSelectDay != null)
+                        Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: c.onSurfaceVariant,
+                        ),
+                    ],
+                  );
+                  if (widget.onSelectDay == null) return row;
+                  return InkWell(
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => widget.onSelectDay!(best.day),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: row,
+                    ),
+                  );
+                },
               ),
             ],
             if (data.recordedDays < 7) ...[

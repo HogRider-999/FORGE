@@ -8,6 +8,32 @@ import '../../../infrastructure/forge_database.dart';
 import 'sleep_log_card.dart';
 import 'sleep_session_editor.dart';
 
+/// Average bedtime (minutes after midnight, local) over the longest
+/// session of each day in [sessions] — a short nap must not drag the
+/// average. Times after midnight count as past 24:00 before averaging,
+/// so 23:30 and 00:30 average to 00:00, not noon. Null when empty.
+int? averageBedtimeMinutes(List<SleepSession> sessions) {
+  final longest = <String, SleepSession>{};
+  for (final s in sessions) {
+    final old = longest[s.day];
+    if (old == null || s.hours > old.hours) longest[s.day] = s;
+  }
+  if (longest.isEmpty) return null;
+  var total = 0;
+  for (final s in longest.values) {
+    final start = s.startedAt.toLocal();
+    var minutes = start.hour * 60 + start.minute;
+    if (minutes < 12 * 60) minutes += 24 * 60;
+    total += minutes;
+  }
+  return (total / longest.length).round() % (24 * 60);
+}
+
+/// Total hours slept short of the 8h goal across [loggedNights] only.
+/// Unlogged nights are unknown, never counted as zero sleep.
+double sleepShortfallHours(List<double> loggedNights) =>
+    loggedNights.fold(0.0, (sum, h) => sum + (h < 8 ? 8 - h : 0));
+
 class SleepInsightSection extends StatelessWidget {
   const SleepInsightSection({
     super.key,
@@ -70,6 +96,14 @@ class SleepInsightSection extends StatelessWidget {
         .max(10.0, logged.fold<double>(0, (a, b) => math.max(a, b).toDouble()))
         .toDouble();
     final goal = daily == null ? '—' : '${(daily / 8 * 100).round()}%';
+    // Same 7-day window as the trend: average bedtime from the
+    // sessions in it, shortfall from the logged nightly totals.
+    final weekKeys = {for (final d in days) keyFor(d)};
+    final bedtime = averageBedtimeMinutes([
+      for (final s in sessions)
+        if (weekKeys.contains(s.day)) s,
+    ]);
+    final shortfall = sleepShortfallHours(logged);
     String fmtDay(DateTime d) => local.formatMediumDate(d);
     String stamp(DateTime d) =>
         local.formatTimeOfDay(TimeOfDay.fromDateTime(d.toLocal()));
@@ -318,6 +352,34 @@ class SleepInsightSection extends StatelessWidget {
                   color: c.onSurfaceVariant,
                 ),
               ),
+            if (logged.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                [
+                  if (bedtime != null)
+                    tr(
+                      context,
+                      'Avg bedtime ${local.formatTimeOfDay(TimeOfDay(hour: bedtime ~/ 60, minute: bedtime % 60))}',
+                      '平均入睡 ${local.formatTimeOfDay(TimeOfDay(hour: bedtime ~/ 60, minute: bedtime % 60))}',
+                    ),
+                  shortfall > 0
+                      ? tr(
+                          context,
+                          '${duration(shortfall)} short of 8h on logged nights',
+                          '已記錄晚上共少睡 ${duration(shortfall)}',
+                        )
+                      : tr(
+                          context,
+                          'Every logged night reached 8h',
+                          '已記錄的晚上都達 8 小時',
+                        ),
+                ].join('  ·  '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               height: 103 + 40 * MediaQuery.textScalerOf(context).scale(1),

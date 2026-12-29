@@ -894,6 +894,14 @@ class _HistoryDetailState extends State<WorkoutRecordPage> {
                 label: Text(tr(context, 'Do this workout again', '照這次再練一次')),
               ),
               _CopySummaryButton(text: copyText),
+              _SaveAsTemplateButton(
+                database: widget.workouts.database,
+                defaultName: session.templateName == null
+                    ? tr(context, 'Workout', '訓練')
+                    : s.copyName(session.templateName!),
+                entries: entries,
+                preferredProgramId: session.programId,
+              ),
             ],
           ),
           if (busy) const LinearProgressIndicator(),
